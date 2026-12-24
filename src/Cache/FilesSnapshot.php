@@ -53,6 +53,7 @@ class FilesSnapshot
         );
     }
 
+    /** @deprecated `new ClassBoundCache($cache, null)` replaces it. Removed in GraphQLite 9. */
     public static function alwaysUnchanged(): self
     {
         return new self([]);

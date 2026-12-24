@@ -20,6 +20,7 @@ use function array_values;
  * `astNode`.
  *
  * @internal
+ * @deprecated SchemaFactory applies the directives. Removed in GraphQLite 9.
  */
 final readonly class DirectiveInputObjectTypeMiddleware implements InputObjectTypeMiddlewareInterface
 {

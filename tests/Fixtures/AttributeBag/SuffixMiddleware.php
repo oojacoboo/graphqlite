@@ -13,14 +13,18 @@ class SuffixMiddleware implements FieldMiddlewareInterface
 {
     public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
     {
-        $suffix = $queryFieldDescriptor->getAttributes()->get(Suffix::class);
-        if ($suffix !== null) {
-            $resolver = $queryFieldDescriptor->getResolver();
-            $queryFieldDescriptor = $queryFieldDescriptor->withResolver(
-                static fn (mixed ...$arguments): string => $resolver(...$arguments) . $suffix->suffix,
-            );
+        return $fieldHandler->handle($this->processField($queryFieldDescriptor));
+    }
+
+    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor
+    {
+        $suffix = $field->getAttributes()->get(Suffix::class);
+        if ($suffix === null) {
+            return $field;
         }
 
-        return $fieldHandler->handle($queryFieldDescriptor);
+        $resolver = $field->getResolver();
+
+        return $field->withResolver(static fn (mixed ...$arguments): string => $resolver(...$arguments) . $suffix->suffix);
     }
 }

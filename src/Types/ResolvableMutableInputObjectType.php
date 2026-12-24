@@ -48,7 +48,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
      */
     private array $decoratorsParameters = [];
 
-    /** @param array{name?: string|null, description?: string|null, parseValue?: callable(array<string, mixed>): mixed, astNode?: InputObjectTypeDefinitionNode|null, extensionASTNodes?: array<int, InputObjectTypeExtensionNode>|null} $additionalConfig */
+    /** @param array{name?: string|null, description?: string|null, parseValue?: callable(array<string, mixed>): mixed, astNode?: InputObjectTypeDefinitionNode|null, extensionASTNodes?: array<int, InputObjectTypeExtensionNode>|null} $additionalConfig Removed in GraphQLite 9 */
     public function __construct(
         string $name,
         private FieldsBuilder $fieldsBuilder,

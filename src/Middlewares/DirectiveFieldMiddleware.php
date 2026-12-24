@@ -20,6 +20,7 @@ use function array_values;
  * anything but are still recorded on the field's `astNode`.
  *
  * @internal
+ * @deprecated SchemaFactory applies the directives. Removed in GraphQLite 9.
  */
 final readonly class DirectiveFieldMiddleware implements FieldMiddlewareInterface
 {

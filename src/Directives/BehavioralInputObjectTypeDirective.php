@@ -14,5 +14,9 @@ use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
  */
 interface BehavioralInputObjectTypeDirective extends InputObjectTypeDirective
 {
+    /**
+     * GraphQLite 9 has no $next: `applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class):
+     * MutableInputObjectType`.
+     */
     public function applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType;
 }

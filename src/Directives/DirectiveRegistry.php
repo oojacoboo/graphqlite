@@ -13,6 +13,7 @@ use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
 use function in_array;
@@ -106,8 +107,11 @@ final class DirectiveRegistry
         return false;
     }
 
+    /** @deprecated Use `webonyxDirectives() !== []`. Removed in GraphQLite 9. */
     public function hasAny(): bool
     {
+        Deprecation::removed('DirectiveRegistry::hasAny()', 'Use webonyxDirectives() !== [].');
+
         foreach ($this->resolvedByClass as $resolved) {
             if ($resolved->webonyxDirective !== null) {
                 return true;
@@ -159,6 +163,8 @@ final class DirectiveRegistry
      * The object-type directives applied to a class, after checking each is allowed at the OBJECT
      * location — e.g. rejecting `#[OneOf]` (an INPUT_OBJECT directive) on a `#[Type]`.
      *
+     * @deprecated directivesOn($element, ObjectTypeDirective::class) replaces it. Removed in GraphQLite 9.
+     *
      * @param ReflectionClass<object> $refClass
      *
      * @return list<ObjectTypeDirective>
@@ -175,6 +181,8 @@ final class DirectiveRegistry
     /**
      * The input-object directives applied to a class, after checking each is allowed at the
      * INPUT_OBJECT location.
+     *
+     * @deprecated directivesOn($element, InputObjectTypeDirective::class) replaces it. Removed in GraphQLite 9.
      *
      * @param ReflectionClass<object> $refClass
      *
@@ -193,6 +201,8 @@ final class DirectiveRegistry
      * The enum-type directives applied to an enum, after checking each is allowed at the ENUM
      * location.
      *
+     * @deprecated directivesOn($element, EnumTypeDirective::class) replaces it. Removed in GraphQLite 9.
+     *
      * @return list<EnumTypeDirective>
      *
      * @throws InvalidDirectiveException
@@ -207,6 +217,8 @@ final class DirectiveRegistry
     /**
      * The enum-value directives applied to an enum case, after checking each is allowed at the
      * ENUM_VALUE location.
+     *
+     * @deprecated directivesOn($element, EnumValueDirective::class) replaces it. Removed in GraphQLite 9.
      *
      * @return list<EnumValueDirective>
      *

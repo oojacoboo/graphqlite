@@ -21,6 +21,7 @@ use GraphQL\Type\Definition\UnionType;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\FieldNotFoundException;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\FromSourceFieldsInterface;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
@@ -31,10 +32,13 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\DynamicSourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
@@ -92,11 +96,14 @@ use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_keys;
 use function array_map;
 use function reset;
 
 class FieldsBuilderTest extends AbstractQueryProvider
 {
+    use CollectsDeprecations;
+
     public function testQueryProvider(): void
     {
         $controller = new TestController();
@@ -489,6 +496,35 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertCount(1, $fields);
 
         $this->assertSame('test', $fields['test']->name);
+    }
+
+    public function testDynamicSourceFieldOfAnotherClassIsDeprecated(): void
+    {
+        $fieldsBuilder = $this->buildFieldsBuilder();
+        $getFields = static fn (SourceFieldInterface $sourceField): array => $fieldsBuilder->getFields(
+            new #[Type(class: TestObject::class)] class ($sourceField) implements FromSourceFieldsInterface {
+                public function __construct(private readonly SourceFieldInterface $sourceField)
+                {
+                }
+
+                public function getSourceFields(): array
+                {
+                    return [$this->sourceField];
+                }
+            },
+        );
+
+        $notices = $this->collectDeprecations(function () use ($getFields): void {
+            $this->assertSame(['test'], array_keys($getFields(new DynamicSourceField('test'))));
+        });
+        $this->assertSame([DynamicSourceField::class . ' implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.'], $notices);
+
+        $this->assertSame([], $this->collectDeprecations(static function () use ($getFields): void {
+            $getFields(new SourceField(name: 'test'));
+            $getFields(new class (name: 'test') extends SourceField {
+            });
+            $getFields(new MagicField(name: 'magic', outputType: 'String'));
+        }));
     }
 
     public function testQueryProviderWithIterableClass(): void

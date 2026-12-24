@@ -19,6 +19,7 @@ use function array_values;
  * hook; metadata-only directives are still recorded on the type's `astNode`.
  *
  * @internal
+ * @deprecated SchemaFactory applies the directives. Removed in GraphQLite 9.
  */
 final readonly class DirectiveObjectTypeMiddleware implements ObjectTypeMiddlewareInterface
 {

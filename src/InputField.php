@@ -19,6 +19,7 @@ use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use Throwable;
 
@@ -34,6 +35,8 @@ final class InputField extends InputObjectField
     private $resolve;
 
     /**
+     * @deprecated Use {@see fromFieldDescriptor()}; in GraphQLite 9 the constructor takes the descriptor.
+     *
      * @param (Type&InputType) $type
      * @param array<string, ParameterInterface> $arguments Indexed by argument name.
      * @param mixed|null $defaultValue the default value set for this field
@@ -83,6 +86,11 @@ final class InputField extends InputObjectField
         };
 
         if ($additionalConfig !== null) {
+            Deprecation::removed(
+                'The $additionalConfig argument of InputField::__construct()',
+                'Set the values on the InputFieldDescriptor; an astNode goes on the field once it is built.',
+            );
+
             if (isset($additionalConfig['astNode'])) {
                 $config['astNode'] = $additionalConfig['astNode'];
             }
@@ -178,6 +186,10 @@ final class InputField extends InputObjectField
         );
     }
 
+    /**
+     * @deprecated A middleware returns the descriptor; elsewhere it is `new InputField($descriptor)`. Removed in
+     *     GraphQLite 9.
+     */
     public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();

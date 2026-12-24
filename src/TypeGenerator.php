@@ -46,6 +46,7 @@ class TypeGenerator
      */
     private array $explicitDescriptionSources = [];
 
+    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
     public function __construct(
         private AnnotationReader $annotationReader,
         private NamingStrategyInterface $namingStrategy,

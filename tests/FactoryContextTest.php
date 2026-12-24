@@ -15,6 +15,8 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\Validator;
 
 class FactoryContextTest extends AbstractQueryProvider
 {
+    use CollectsDeprecations;
+
     const GLOB_TTL_SECONDS = 2;
 
     public function testContext(): void
@@ -71,5 +73,15 @@ class FactoryContextTest extends AbstractQueryProvider
         $this->assertSame($context->getInputTypeValidator(), $context->inputTypeValidator);
         $this->assertSame($context->getClassFinder(), $context->classFinder);
         $this->assertSame($context->getClassFinderComputedCache(), $context->classFinderComputedCache);
+
+        $notices = $this->collectDeprecations(static function () use ($context): void {
+            foreach (['getAnnotationReader', 'getClassBoundCache', 'getCache', 'getRecursiveTypeMapper', 'getContainer'] as $getter) {
+                $context->{$getter}();
+            }
+        });
+        $this->assertSame([
+            'getAnnotationReader() on a factory context is deprecated and removed in GraphQLite 9. Use AttributeReader.',
+            'getClassBoundCache() on a factory context is deprecated and removed in GraphQLite 9. Use $context->cache.',
+        ], $notices);
     }
 }

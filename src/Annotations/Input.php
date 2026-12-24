@@ -56,6 +56,8 @@ class Input implements TypeInterface
     /**
      * Returns the fully qualified class name of the targeted class.
      *
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
+     *
      * @return class-string<object>
      */
     public function getClass(): string
@@ -67,7 +69,11 @@ class Input implements TypeInterface
         return $this->class;
     }
 
-    /** @param class-string<object> $className */
+    /**
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
+     *
+     * @param class-string<object> $className
+     */
     public function setClass(string $className): void
     {
         $this->class = $className;
@@ -111,6 +117,8 @@ class Input implements TypeInterface
     /**
      * By default there isn't support for defining the type outside
      * This is used by the #[Type] attribute with the "external" attribute.
+     *
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
      */
     public function isSelfType(): bool
     {

@@ -12,6 +12,8 @@ use TheCodingMachine\GraphQLite\Utils\Cloneable;
 /**
  * Carries a {@see MutableObjectType} through the {@see Middlewares\ObjectTypeMiddlewarePipe} so
  * {@see Directives\ObjectTypeDirective}s can decorate the type before it's registered.
+ *
+ * @deprecated The type and its class are passed on their own. Removed in GraphQLite 9.
  */
 class ObjectTypeDescriptor
 {

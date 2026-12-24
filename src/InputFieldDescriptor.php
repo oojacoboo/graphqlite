@@ -14,6 +14,7 @@ use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\Cloneable;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A class that describes a field to be created.
@@ -27,8 +28,10 @@ class InputFieldDescriptor
     /**
      * @param array<string, ParameterInterface> $parameters
      * @param callable $resolver
-     * @param bool $injectSource Whether we should inject the source as the first parameter or not.
+     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
+     * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
+     * @param bool $isUpdate Removed in GraphQLite 9; pass $hasDefaultValue and the arguments after it by name
      */
     public function __construct(
         private readonly string $name,
@@ -60,13 +63,20 @@ class InputFieldDescriptor
         return $this->with(undefinedWhenOmitted: $undefinedWhenOmitted);
     }
 
+    /** @deprecated Look at the type and the default value. Removed in GraphQLite 9. */
     public function isUpdate(): bool
     {
         return $this->isUpdate;
     }
 
+    /** @deprecated Use {@see withType()} with a nullable type and withHasDefaultValue(false). Removed in GraphQLite 9. */
     public function withIsUpdate(bool $isUpdate): self
     {
+        Deprecation::removed(
+            'InputFieldDescriptor::withIsUpdate()',
+            'Use withType() with a nullable type and withHasDefaultValue(false).',
+        );
+
         return $this->with(isUpdate: $isUpdate);
     }
 
@@ -122,21 +132,28 @@ class InputFieldDescriptor
         return $this->with(parameters: $parameters);
     }
 
+    /** @deprecated passesSource() on the original resolver replaces it. Removed in GraphQLite 9. */
     public function isInjectSource(): bool
     {
         return $this->injectSource;
     }
 
+    /** @deprecated It follows from the original resolver. Removed in GraphQLite 9. */
     public function withInjectSource(bool $injectSource): self
     {
         return $this->with(injectSource: $injectSource);
     }
 
+    /**
+     * @deprecated Check whether {@see getOriginalResolver()} is a {@see SourceConstructorParameterResolver}.
+     *     Removed in GraphQLite 9.
+     */
     public function isForConstructorHydration(): bool
     {
         return $this->forConstructorHydration;
     }
 
+    /** @deprecated It follows from the original resolver. Removed in GraphQLite 9. */
     public function withForConstructorHydration(bool $forConstructorHydration): self
     {
         return $this->with(forConstructorHydration: $forConstructorHydration);

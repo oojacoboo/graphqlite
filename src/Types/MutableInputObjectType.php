@@ -32,7 +32,11 @@ class MutableInputObjectType extends InputObjectType implements MutableInputInte
     /** @var array<callable> */
     protected array $fieldsCallables = [];
 
-    /** @var array<string, InputObjectField>|null */
+    /**
+     * @deprecated Call {@see getFields()}. Removed in GraphQLite 9.
+     *
+     * @var array<string, InputObjectField>|null
+     */
     protected array|null $finalFields = null;
 
     /** @param InputObjectConfig $config */

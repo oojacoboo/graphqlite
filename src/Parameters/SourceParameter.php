@@ -8,6 +8,8 @@ use GraphQL\Type\Definition\ResolveInfo;
 
 /**
  * Typically the first parameter of "external" fields that will be filled with the Source object.
+ *
+ * @deprecated The resolver passes the source itself. Removed in GraphQLite 9.
  */
 class SourceParameter implements ParameterInterface
 {

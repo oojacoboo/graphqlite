@@ -19,6 +19,9 @@ use function sprintf;
 
 /**
  * An object type built from the Type annotation
+ *
+ * @deprecated Check for a {@see MutableInterfaceType} whose getMappedClassName() is not null. Removed in
+ *     GraphQLite 9.
  */
 class TypeAnnotatedInterfaceType extends MutableInterfaceType
 {

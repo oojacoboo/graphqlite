@@ -70,6 +70,10 @@ class TypeHandler implements ParameterHandlerInterface
 {
     private PhpDocumentorTypeResolver $phpDocumentorTypeResolver;
 
+    /**
+     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
+     * them is optional.
+     */
     public function __construct(
         private readonly ArgumentResolver $argumentResolver,
         private readonly RootTypeMapperInterface $rootTypeMapper,
@@ -298,6 +302,9 @@ class TypeHandler implements ParameterHandlerInterface
     /**
      * Map class property to a GraphQL type.
      *
+     * GraphQLite 9 only takes the property and its docblock, for an output type; {@see mapInputProperty()} is for an
+     * input type.
+     *
      * @return (InputType&GraphQLType)|(OutputType&GraphQLType)
      *
      * @throws CannotMapTypeException
@@ -339,6 +346,8 @@ class TypeHandler implements ParameterHandlerInterface
      *
      * $acceptsNull says whether the constructor parameter or setter that receives the value accepts null.
      * It defaults to the property's own type.
+     *
+     * @param bool|null $isNullable Removed in GraphQLite 9; pass the arguments after it by name
      *
      * @throws CannotMapTypeException
      */

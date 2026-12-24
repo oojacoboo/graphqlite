@@ -16,6 +16,9 @@ use function substr;
 /**
  * A cache adapter that adds a namespace depending on the package version.
  * On each new version, the cache is automatically purged.
+ *
+ * @deprecated Use `new Psr16Cache(new Psr16Adapter($cache, 'your-prefix'))` of symfony/cache. Removed in
+ *     GraphQLite 9.
  */
 class NamespacedCache implements CacheInterface
 {

@@ -53,6 +53,10 @@ class EnumTypeMapper implements RootTypeMapperInterface
     /** @var array<string, class-string<UnitEnum>> */
     private array $nameToClassMapping;
 
+    /**
+     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
+     * them is optional.
+     */
     public function __construct(
         private readonly RootTypeMapperInterface $next,
         private readonly AnnotationReader $annotationReader,

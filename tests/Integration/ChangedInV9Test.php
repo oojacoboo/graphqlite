@@ -86,8 +86,11 @@ final class ChangedInV9Test extends AbstractQueryProvider
 
     public function testAnInterfaceKeepsWorkingWithAnAttributeThatCannotBeLoaded(): void
     {
-        $this->assertNotices([], function (): void {
-            $type = $this->getTypeGenerator()->mapAnnotatedObject(InterfaceWithBrokenAttribute::class);
+        // Built outside the closure, because its containers raise notices of their own.
+        $typeGenerator = $this->getTypeGenerator();
+
+        $this->assertNotices([], function () use ($typeGenerator): void {
+            $type = $typeGenerator->mapAnnotatedObject(InterfaceWithBrokenAttribute::class);
 
             $this->assertSame('InterfaceWithBrokenAttribute', $type->name);
         });

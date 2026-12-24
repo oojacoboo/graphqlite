@@ -79,6 +79,12 @@ final class Deprecation
         ));
     }
 
+    /** A class, method or argument that GraphQLite 9 no longer has */
+    public static function removed(string $code, string|null $advice = null): void
+    {
+        self::once($code . ' is deprecated and removed in GraphQLite 9.' . ($advice === null ? '' : ' ' . $advice));
+    }
+
     /** The "for" argument of a parameter attribute */
     public static function forArgument(string $attribute, string $for): void
     {

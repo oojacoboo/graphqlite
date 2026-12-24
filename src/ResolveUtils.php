@@ -53,6 +53,7 @@ final class ResolveUtils
         // TODO: it would be great to check if this is the actual object type we were expecting
     }
 
+    /** @deprecated Nothing replaces it. Removed in GraphQLite 9. */
     public static function assertInnerInputType(mixed $input, Type $type): void
     {
         if ($type instanceof NonNull && $input === null) {

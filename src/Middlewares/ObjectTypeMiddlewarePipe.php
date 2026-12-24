@@ -8,6 +8,7 @@ use SplQueue;
 use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
+/** @deprecated Write a directive that implements BehavioralObjectTypeDirective. Removed in GraphQLite 9. */
 final class ObjectTypeMiddlewarePipe implements ObjectTypeMiddlewareInterface
 {
     private SplQueue $pipeline;

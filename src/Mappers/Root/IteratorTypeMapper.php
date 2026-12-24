@@ -36,6 +36,8 @@ use function sprintf;
 /**
  * This root type mapper is used when one of the types (in a compound type) is an iterator.
  * In this case, if the other types are arrays, they are passed as subTypes. For instance: ResultIterator|User[] => ResultIterator<User>
+ *
+ * @deprecated {@see CompoundTypeMapper} does its work. Removed in GraphQLite 9.
  */
 class IteratorTypeMapper implements RootTypeMapperInterface
 {

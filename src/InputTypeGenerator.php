@@ -34,6 +34,7 @@ class InputTypeGenerator
     /** @var array<string, InputType> */
     private array $inputCache = [];
 
+    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
     public function __construct(
         private InputTypeUtils $inputTypeUtils,
         private FieldsBuilder $fieldsBuilder,
@@ -106,7 +107,10 @@ class InputTypeGenerator
         return $this->descriptionResolver->resolve($explicit, $docblockDerived);
     }
 
-    /** @param class-string<object> $className */
+    /**
+     * @param class-string<object> $className
+     * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
+     */
     public function mapInput(string $className, string $inputName, string|null $description, bool $isUpdate): InputType
     {
         if (! isset($this->inputCache[$inputName])) {

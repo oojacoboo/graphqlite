@@ -21,6 +21,8 @@ use function sprintf;
 
 /**
  * A query provider that aggregates several query providers together.
+ *
+ * @final
  */
 class AggregateQueryProvider implements LazyQueryProviderInterface
 {
@@ -39,6 +41,14 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
     /** @param QueryProviderInterface[] $queryProviders */
     public function __construct(iterable $queryProviders)
     {
+        // @phpstan-ignore notIdentical.alwaysFalse (the class is only documented as final until GraphQLite 9)
+        if (static::class !== self::class) {
+            Deprecation::once(sprintf(
+                '%s extends AggregateQueryProvider, which is final in GraphQLite 9. Implement QueryProviderInterface and wrap one.',
+                get_debug_type($this),
+            ));
+        }
+
         $this->queryProviders = is_array($queryProviders)
             ? $queryProviders
             : iterator_to_array($queryProviders);

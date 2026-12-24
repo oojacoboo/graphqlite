@@ -31,6 +31,9 @@ use function is_bool;
 
 /**
  * A field middleware that reads "Security" Symfony annotations.
+ *
+ * @deprecated Call setAuthenticationService() and setAuthorizationService() on SchemaFactory, which adds the checks.
+ *     Removed in GraphQLite 9.
  */
 class SecurityFieldMiddleware implements FieldMiddlewareInterface
 {

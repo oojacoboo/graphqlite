@@ -22,11 +22,13 @@ use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Mutation;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
@@ -72,6 +74,7 @@ use function array_shift;
 use function array_slice;
 use function assert;
 use function count;
+use function get_debug_type;
 use function get_parent_class;
 use function in_array;
 use function is_string;
@@ -93,6 +96,7 @@ class FieldsBuilder
     /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
     private array $checkedForAccessAttributes = [];
 
+    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
     public function __construct(
         private readonly AnnotationReader $annotationReader,
         private readonly RecursiveTypeMapperInterface $recursiveTypeMapper,
@@ -272,6 +276,7 @@ class FieldsBuilder
 
     /**
      * @param class-string<object> $className
+     * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
      *
      * @return array<string,InputField>
      *
@@ -653,12 +658,7 @@ class FieldsBuilder
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
             );
 
-            $field = $this->fieldMiddleware->process($fieldDescriptor, new class implements FieldHandlerInterface {
-                public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
-                {
-                    return QueryField::fromFieldDescriptor($fieldDescriptor);
-                }
-            });
+            $field = $this->buildField($fieldDescriptor);
 
             if ($field === null) {
                 continue;
@@ -745,12 +745,7 @@ class FieldsBuilder
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
             );
 
-            $field = $this->fieldMiddleware->process($fieldDescriptor, new class implements FieldHandlerInterface {
-                public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
-                {
-                    return QueryField::fromFieldDescriptor($fieldDescriptor);
-                }
-            });
+            $field = $this->buildField($fieldDescriptor);
 
             if ($field === null) {
                 continue;
@@ -815,6 +810,13 @@ class FieldsBuilder
 
         $queryList = [];
         foreach ($sourceFields as $sourceField) {
+            if (! $sourceField instanceof SourceField && ! $sourceField instanceof MagicField) {
+                Deprecation::once(sprintf(
+                    '%s implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.',
+                    get_debug_type($sourceField),
+                ));
+            }
+
             if (! $sourceField->shouldFetchFromMagicProperty()) {
                 try {
                     $refMethod = $this->getMethodFromPropertyName(
@@ -898,12 +900,7 @@ class FieldsBuilder
                 ->withInjectSource(false)
                 ->withMiddlewareAnnotations($sourceField->getMiddlewareAnnotations());
 
-            $field = $this->fieldMiddleware->process($fieldDescriptor, new class implements FieldHandlerInterface {
-                public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
-                {
-                    return QueryField::fromFieldDescriptor($fieldDescriptor);
-                }
-            });
+            $field = $this->buildField($fieldDescriptor);
 
             if ($field === null) {
                 continue;
@@ -1249,12 +1246,7 @@ class FieldsBuilder
                 defaultValue: $parameter->getDefaultValue(),
             );
 
-            $field = $this->inputFieldMiddleware->process($inputFieldDescriptor, new class implements InputFieldHandlerInterface {
-                public function handle(InputFieldDescriptor $inputFieldDescriptor): InputField
-                {
-                    return InputField::fromFieldDescriptor($inputFieldDescriptor);
-                }
-            });
+            $field = $this->buildInputField($inputFieldDescriptor);
 
             if ($field === null) {
                 continue;
@@ -1362,12 +1354,7 @@ class FieldsBuilder
                     && ! ($constructorParameter?->isDefaultValueAvailable() ?? $hasDefaultValue),
             );
 
-            $field = $this->inputFieldMiddleware->process($inputFieldDescriptor, new class implements InputFieldHandlerInterface {
-                public function handle(InputFieldDescriptor $inputFieldDescriptor): InputField
-                {
-                    return InputField::fromFieldDescriptor($inputFieldDescriptor);
-                }
-            });
+            $field = $this->buildInputField($inputFieldDescriptor);
 
             if ($field === null) {
                 continue;
@@ -1377,6 +1364,57 @@ class FieldsBuilder
         }
 
         return $fields;
+    }
+
+    /** The field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
+    private function buildField(QueryFieldDescriptor $descriptor): FieldDefinition|null
+    {
+        $handler = new class implements FieldHandlerInterface {
+            /** @var list<FieldDefinition> */
+            public array $built = [];
+
+            public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
+            {
+                return $this->built[] = QueryField::fromFieldDescriptor($fieldDescriptor);
+            }
+        };
+
+        $field = $this->fieldMiddleware->process($descriptor, $handler);
+        if ($field !== null && ! in_array($field, $handler->built, true)) {
+            self::noticeReplacedField($descriptor->getName());
+        }
+
+        return $field;
+    }
+
+    /** The input field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
+    private function buildInputField(InputFieldDescriptor $descriptor): InputField|null
+    {
+        $handler = new class implements InputFieldHandlerInterface {
+            /** @var list<InputField> */
+            public array $built = [];
+
+            public function handle(InputFieldDescriptor $inputFieldDescriptor): InputField
+            {
+                return $this->built[] = InputField::fromFieldDescriptor($inputFieldDescriptor);
+            }
+        };
+
+        $field = $this->inputFieldMiddleware->process($descriptor, $handler);
+        if ($field !== null && ! in_array($field, $handler->built, true)) {
+            self::noticeReplacedField($descriptor->getName());
+        }
+
+        return $field;
+    }
+
+    private static function noticeReplacedField(string $fieldName): void
+    {
+        Deprecation::once(sprintf(
+            'A middleware or directive replaced field "%s" with one it built itself, which GraphQLite 9 does not allow. '
+            . 'Change the descriptor instead, with withType(), withResolver() and the other with*() methods.',
+            $fieldName,
+        ));
     }
 
     /**

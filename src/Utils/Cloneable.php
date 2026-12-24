@@ -15,6 +15,8 @@ use function array_key_exists;
 trait Cloneable
 {
     /**
+     * Not public on the field descriptors in GraphQLite 9; call their withName(), withType() and the like there.
+     *
      * @param array<string, mixed> ...$values
      *
      * @phpcsSuppress SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint

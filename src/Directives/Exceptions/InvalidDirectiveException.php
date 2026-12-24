@@ -37,6 +37,7 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
+    /** @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9. */
     public static function phpTargetMissingForLocation(string $directiveClass, DirectiveLocation $location, string $requiredTarget): self
     {
         return new self(sprintf(
@@ -48,7 +49,11 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
-    /** @param list<DirectiveLocation> $locations */
+    /**
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
+     *
+     * @param list<DirectiveLocation> $locations
+     */
     public static function interfaceWithoutMatchingLocation(string $directiveClass, string $interface, array $locations): self
     {
         return new self(sprintf(
@@ -60,6 +65,7 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
+    /** @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9. */
     public static function locationWithoutMatchingInterface(string $directiveClass, DirectiveLocation $location, string $expectedInterface): self
     {
         return new self(sprintf(
@@ -71,7 +77,11 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
-    /** @param list<DirectiveLocation> $supportedLocations */
+    /**
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
+     *
+     * @param list<DirectiveLocation> $supportedLocations
+     */
     public static function noLocations(string $directiveClass, array $supportedLocations): self
     {
         return new self(sprintf(
@@ -84,6 +94,8 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
 
     /**
      * A custom directive declared a location GraphQLite has no way to apply it on.
+     *
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
      *
      * @param list<DirectiveLocation> $unsupportedLocations
      * @param list<DirectiveLocation> $supportedLocations

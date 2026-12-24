@@ -90,6 +90,8 @@ class Type implements TypeInterface
     /**
      * Returns the fully qualified class name of the targeted class.
      *
+     * Answers null in GraphQLite 9 when the type is its own class, which {@see isSelfType()} tells in both.
+     *
      * @return class-string<object>
      */
     public function getClass(): string
@@ -101,6 +103,7 @@ class Type implements TypeInterface
         return $this->class;
     }
 
+    /** @deprecated Pass the class to the constructor. Removed in GraphQLite 9. */
     public function setClass(string $className): void
     {
         $className = ltrim($className, '\\');

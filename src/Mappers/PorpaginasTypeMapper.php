@@ -20,6 +20,7 @@ use function is_a;
 use function str_starts_with;
 use function substr;
 
+/** @deprecated SchemaFactory adds it; Mappers\Root\PorpaginasTypeMapper replaces it. Removed in GraphQLite 9. */
 class PorpaginasTypeMapper implements TypeMapperInterface
 {
     /** @var array<string, MutableInterface&(MutableObjectType|MutableInterfaceType)> */

@@ -92,6 +92,16 @@ class AggregateQueryProviderTest extends TestCase
         $this->assertStringStartsWith(AggregateQueryProvider::class . '@anonymous only provides fields through', $notices[0]);
     }
 
+    public function testSubclassIsDeprecated(): void
+    {
+        $this->assertSame(
+            [AggregateQueryProvider::class . '@anonymous extends AggregateQueryProvider, which is final in GraphQLite 9. Implement QueryProviderInterface and wrap one.'],
+            $this->collectDeprecations(static fn () => new class ([]) extends AggregateQueryProvider {
+            }),
+        );
+        $this->assertSame([], $this->collectDeprecations(static fn () => new AggregateQueryProvider([])));
+    }
+
     public function testProviderForBothVersions(): void
     {
         $this->assertSame([], $this->collectDeprecations(function (): void {

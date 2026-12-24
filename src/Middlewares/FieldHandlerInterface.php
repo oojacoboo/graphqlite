@@ -7,7 +7,11 @@ namespace TheCodingMachine\GraphQLite\Middlewares;
 use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
-/** @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html */
+/**
+ * @deprecated Put the work of a middleware in processField(), which gets no handler. Removed in GraphQLite 9.
+ *
+ * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
+ */
 interface FieldHandlerInterface
 {
     /**

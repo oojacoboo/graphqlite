@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 /**
  * SourceFields are fields that are directly source from the base object into GraphQL.
+ *
+ * @deprecated Return or extend {@see SourceField}. Removed in GraphQLite 9.
  */
 interface SourceFieldInterface
 {

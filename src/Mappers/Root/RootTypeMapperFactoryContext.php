@@ -14,10 +14,14 @@ use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\NamingStrategyInterface;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A context class containing a number of classes created on the fly by SchemaFactory.
  * Those classes are made available to factories implementing RootTypeMapperFactoryInterface
+ *
+ * @deprecated {@see \TheCodingMachine\GraphQLite\FactoryContext} replaces it; type
+ *     `RootTypeMapperFactoryContext|FactoryContext` to support both versions. Removed in GraphQLite 9.
  */
 final class RootTypeMapperFactoryContext
 {
@@ -38,6 +42,10 @@ final class RootTypeMapperFactoryContext
     /** @deprecated Use {@see AttributeReader}, which is static. Removed in GraphQLite 9. */
     public function getAnnotationReader(): AnnotationReader
     {
+        Deprecation::once(
+            'getAnnotationReader() on a factory context is deprecated and removed in GraphQLite 9. Use AttributeReader.',
+        );
+
         return $this->annotationReader;
     }
 
@@ -92,6 +100,10 @@ final class RootTypeMapperFactoryContext
     /** @deprecated Read $context->cache. Removed in GraphQLite 9. */
     public function getClassBoundCache(): ClassBoundCache
     {
+        Deprecation::once(
+            'getClassBoundCache() on a factory context is deprecated and removed in GraphQLite 9. Use $context->cache.',
+        );
+
         return $this->classBoundCache;
     }
 }

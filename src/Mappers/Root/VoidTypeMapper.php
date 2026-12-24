@@ -16,6 +16,7 @@ use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Types\VoidType;
 
+/** @deprecated {@see NullableTypeMapperAdapter} does its work. Removed in GraphQLite 9. */
 class VoidTypeMapper implements RootTypeMapperInterface
 {
     private static VoidType $voidType;
