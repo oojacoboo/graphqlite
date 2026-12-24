@@ -97,6 +97,33 @@ final class ThrowingErrorHandlerTest extends TestCase
         );
     }
 
+    /** A union has no name to look up until the fields that return it are built, which a notice can stop */
+    public function testLaterRequestsFindAUnionByItsName(): void
+    {
+        $schema = $this->createSchema('Integration', false);
+        $query = 'fragment product on UnionProductSpecialProduct { ... on SpecialProduct { name } } { getProduct { ...product } }';
+        $raised = [];
+        $answer = null;
+
+        self::throwNotices();
+        try {
+            // Each notice fails one request
+            while ($answer === null && count($raised) < 10) {
+                try {
+                    $answer = $this->execute($schema, $query);
+                } catch (ErrorException $e) {
+                    $raised[] = $e->getMessage();
+                }
+            }
+        } finally {
+            Deprecation::forget();
+            restore_error_handler();
+        }
+
+        $this->assertNotSame([], $raised);
+        $this->assertSame(['getProduct' => ['name' => 'Special box']], $answer);
+    }
+
     /**
      * @param string $fails The query whose request fails first
      * @param list<string> $notices

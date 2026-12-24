@@ -197,6 +197,27 @@ class AggregateQueryProviderTest extends TestCase
         }
     }
 
+    /** A request for one field does not merge the lists */
+    public function testFieldsOfARequestForOneFieldAreReportedToo(): void
+    {
+        $total = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
+        $count = new FieldDefinition(['name' => 'count', 'type' => Type::int()]);
+
+        foreach (['findQuery', 'findMutation', 'findSubscription'] as $finder) {
+            $arrays = new AggregateQueryProvider([$this->providerOf(['total' => $total, 'other' => ['type' => 'Int']])]);
+            $this->assertSame(
+                [
+                    QueryProviderInterface::class . '@anonymous returns a field that is not a FieldDefinition object. '
+                    . 'GraphQLite 9 refuses it. Wrap it: new FieldDefinition([...]).',
+                ],
+                $this->collectDeprecations(fn () => $this->assertSame($total, $arrays->$finder('total'))),
+            );
+
+            $objects = new AggregateQueryProvider([$this->providerOf(['total' => $total, 'count' => $count])]);
+            $this->assertSame([], $this->collectDeprecations(fn () => $this->assertSame($count, $objects->$finder('count'))));
+        }
+    }
+
     public function testFieldThatAnotherProviderAnswersInVersion9IsReported(): void
     {
         $fields = [];

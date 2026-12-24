@@ -217,14 +217,18 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
     private function findField(string $operations, string $name, Closure $find, Closure $getAll): FieldDefinition|null
     {
         // A subclass may add or remove fields in getQueries() and its siblings.
+        // @phpstan-ignore notIdentical.alwaysFalse (the class is only documented as final until GraphQLite 9)
         if (static::class !== self::class) {
             return null;
         }
 
-        $this->completeLists[$operations] ??= array_map($getAll, array_filter(
-            $this->queryProviders,
-            fn (QueryProviderInterface $queryProvider) => ! $this->isLazy($queryProvider),
-        ));
+        if (! isset($this->completeLists[$operations])) {
+            $this->completeLists[$operations] = array_map($getAll, array_filter(
+                $this->queryProviders,
+                fn (QueryProviderInterface $queryProvider) => ! $this->isLazy($queryProvider),
+            ));
+            $this->noticeOtherThanFields($this->completeLists[$operations]);
+        }
 
         // The lists are merged by key, then webonyx indexes the result by field name. Which field wins is only certain
         // here when both are the same.
