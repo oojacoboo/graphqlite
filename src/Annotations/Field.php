@@ -27,6 +27,7 @@ class Field extends AbstractGraphQLElement
 
     /**
      * @param mixed[] $attributes
+     * @param string|null $prefetchMethod Removed in GraphQLite 9; pass the arguments after it by name
      * @param string|string[] $for
      */
     public function __construct(

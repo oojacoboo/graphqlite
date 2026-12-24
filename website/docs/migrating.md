@@ -4,6 +4,349 @@ title: Migrating
 sidebar_label: Migrating
 ---
 
+## Deprecated in 8.6
+
+GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
+does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
+move one change at a time. Everything that works in 8.5 still works, and no notice changes your schema. Each notice names the
+class, field or attribute it is about, and is raised once per process. One that names only an attribute is raised once however
+many classes use it, so search your code for the others.
+
+If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too.
+
+### Seeing every notice
+
+Some notices come only while GraphQLite scans your classes or builds a type, so a warm cache hides them. This script builds
+the whole schema on an empty cache and writes the notices to the error output. The schema it prints is
+used [when you upgrade to version 9](#migrating-from-v8-to-v9).
+
+```php title="print-schema.php"
+use GraphQL\Utils\SchemaPrinter;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+
+require __DIR__ . '/vendor/autoload.php';
+
+error_reporting(E_ALL);
+set_error_handler(static function (int $level, string $message): bool {
+    fwrite(STDERR, $message . "\n");
+
+    return true;
+}, E_USER_DEPRECATED);
+
+// Configure the factory as your application does, but with an empty cache
+$factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), $container);
+$factory->addNamespace('App');
+
+$schema = $factory->createSchema();
+$schema->assertValid();
+
+echo SchemaPrinter::doPrint($schema, ['sortTypes' => true, 'sortFields' => true]);
+```
+
+If your framework builds the `SchemaFactory` for you, clear the GraphQLite cache instead, turn on `E_USER_DEPRECATED`, and
+call `$schema->assertValid()` on the schema it gives you.
+
+Other notices come only while a query runs: when operations share a context, when an object without a `#[Type]`
+is returned for an interface, and when your own code calls something that is removed. Your test suite finds those:
+
+```console
+$ vendor/bin/phpunit --display-deprecations
+```
+
+Classes, methods and arguments that raise no notice are tagged `@deprecated`, or their docblock says what changes. PHPStan lists
+the tagged ones when `phpstan/phpstan-deprecation-rules` is installed.
+
+### New forms that work in 8.6
+
+- The attributes have a second name in the `TheCodingMachine\GraphQLite\Attributes` namespace, such as `Attributes\Query`. Both
+  names are the same class. [How to change them all at once](#the-attributes-namespace).
+- `#[SourceField]` and `#[MagicField]` take their attributes in `attributes:`, and `#[SourceField]` takes those of a parameter in
+  `parameterAttributes:`. See [external type declaration](external-type-declaration.mdx#authentication-and-authorization).
+- Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
+  returns an `AttributeBag`, or with `AttributeReader`. See [field middlewares](field-middlewares.md#attributes-parsing).
+- A field middleware can have `processField()`, and an input field middleware `processInputField()`. See
+  [supporting GraphQLite 9](field-middlewares.md#supporting-graphqlite-9).
+- A query provider can have `getFields(Operation $operation)`, and a type mapper can implement `TypeExtenderInterface`.
+- The factory contexts have public properties, such as `$context->recursiveTypeMapper`.
+- [Any object can be the GraphQL context](other-frameworks.mdx#graphqlite-context), and the PSR-15 middleware builder creates a new
+  one for each operation.
+- A directive needs no `locations:`; they [follow from the interfaces](directives.md#locations-and-interfaces) of its class.
+- `@return Closure(): ?Item` is accepted next to `Closure(): Item`.
+
+:::caution
+
+Require `^8.6` in your `composer.json` before you write `attributes:` on a `#[SourceField]` or `#[MagicField]`. GraphQLite 8.5
+ignores the list without an error, so a field with `attributes: [new Logged()]` is public there.
+
+:::
+
+### Fixed in 8.6
+
+A type that a request first loaded by name, through a fragment for instance, missed the fields that `#[ExtendType]` adds to a parent
+class that has no `#[Type]`. When the extension redefined a field to guard it, the unguarded field was served. The type now has
+the same fields however it is loaded. The two other fixes are marked `fixed` in the tables below.
+
+## Migrating from v8 to v9
+
+GraphQLite 9 is not released yet. This section lists what it changes, so that you can prepare on 8.6.
+
+1. Require `^8.6` and [clear the notices](#seeing-every-notice). Then read the rows of the tables below that are marked `none` or
+   `new`: no notice tells you about those.
+2. Run `composer update webonyx/graphql-php` while you are still on version 8. GraphQLite 9 requires `^15.52.1`.
+3. Save the printed schema with the script above: `php print-schema.php > schema-8.graphql`.
+4. List the [`Impl` types that leave the schema](#impl-types-that-leave-the-schema), and check that no client names one.
+5. Require `^9.0` and change what the tables mark with "In 9".
+6. Clear the GraphQLite cache and print the schema again: `php print-schema.php > schema-9.graphql`. Compare the two files,
+   and check every difference. Nothing else shows you that a field documented as `Closure(): Item` is no longer nullable.
+7. Generate the types of your clients again.
+
+A package that supports both versions requires `^8.6 || ^9.0`.
+
+### The Attributes namespace
+
+The attributes move from `TheCodingMachine\GraphQLite\Annotations` to `TheCodingMachine\GraphQLite\Attributes`. You can change the
+name on 8.6. The old names still work in GraphQLite 9, with a notice, and are removed in GraphQLite 10.
+
+:::caution
+
+First look for code of your own that reads GraphQLite's attributes, such as `$method->getAttributes(Mutation::class)`. PHP
+compares the name as it is written, so this finds nothing where the attribute was written under the other name. If the answer
+decides about access, a request can get through. Change it to one of these, which find both names and subclasses:
+
+```php
+$method->getAttributes(Mutation::class, ReflectionAttribute::IS_INSTANCEOF);
+
+AttributeReader::first($method, Mutation::class);
+```
+
+:::
+
+Then change all files at once:
+
+```bash
+grep -rl 'TheCodingMachine\\GraphQLite\\Annotations' src tests \
+    | xargs perl -pi -e 's/TheCodingMachine\\GraphQLite\\Annotations(?!\\(MiddlewareAnnotation|ParameterAnnotation|SourceFieldInterface|TypeInterface|Exceptions\\Incompatible))/TheCodingMachine\\GraphQLite\\Attributes/g'
+```
+
+- The command leaves out the interfaces and classes that have no name in the new namespace. The table for extension authors says
+  what replaces them. If one of them is in a grouped `use`, split that line first.
+- Two exceptions also have a new short name, which you change by hand: `TooManyAnnotationsException` becomes
+  `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`.
+- Names in strings with doubled backslashes are not found.
+
+### Impl types that leave the schema
+
+For an interface with a `#[Type]`, GraphQLite 8 always generates an object type, such as `PictureImpl` for `Picture`. GraphQLite 9
+does so only when no class with a type implements the interface. A client query with `... on PictureImpl` then fails. This lists the
+types that leave the schema:
+
+```php
+use TheCodingMachine\GraphQLite\Types\ObjectFromInterfaceType;
+
+foreach ($schema->getTypeMap() as $type) {
+    if (! $type instanceof ObjectFromInterfaceType) {
+        continue;
+    }
+
+    // Another interface below this one has an Impl type of its own, which does not count
+    foreach ($schema->getPossibleTypes($type->getInterfaces()[0]) as $possibleType) {
+        if (! $possibleType instanceof ObjectFromInterfaceType) {
+            echo $type->name, "\n";
+            break;
+        }
+    }
+}
+```
+
+### Reading the tables
+
+The "8.6" column says how 8.6 treats the old form:
+
+- `notice`: it raises a notice.
+- `tag`: the code is tagged `@deprecated`, or its docblock says what changes.
+- `new`: it raises no notice, but the new form works from 8.6 on.
+- `fixed`: 8.6 already behaves like GraphQLite 9.
+- `none`: only this guide mentions it.
+
+A form in the "After" column works on 8.6 as well, unless the row says "In 9".
+
+### Applications: attributes, SchemaFactory and the schema
+
+| 8.6 | Before | After |
+|---|---|---|
+| notice | `$factory->addControllerNamespace('App')` | `$factory->addNamespace('App')` |
+| notice | `$factory->addTypeNamespace('App')` | `$factory->addNamespace('App')` |
+| notice | `$factory->setGlobTTL(null)`, `setGlobTTL(2)` | `$factory->prodMode()`, `$factory->devMode()` |
+| notice | `#[Input(update: true)]` | A separate `#[Input]` class with <code>public string&#124;Undefined $title = Undefined::VALUE</code>. Apply only what is not `Undefined`. Don't use plain defaults: they are published and overwrite stored data. |
+| notice | An enum without `#[EnumValue]` exposes every case | `#[EnumValue]` on every case to expose |
+| none | The class scan is cached under the old key | Nothing in your code; the first request scans again |
+| notice | `#[Field(prefetchMethod: 'prefetchTags')] getTags($tags)` | `#[Field] getTags(#[Prefetch('prefetchTags')] $tags)`, with `prefetchTags()` public, and static unless the container has its class; or `#[Prefetch([TagLoader::class, 'prefetchTags'])]` |
+| tag | `#[Field([], 'title', null, null, 'PostInput')]` | `#[Field(name: 'title', for: 'PostInput')]`. If you only drop the `[]`, the value of `for` becomes the description in 9, without an error. |
+| notice | `new BasicAutoWiringContainer(...)`, `new LazyContainer([...])`, `new EmptyContainer()` | Any PSR-11 container, such as `new Picotainer([...])` |
+| notice | `#[Query] #[Logged] #[HideIfUnauthorized]` | `#[Query] #[Logged]`, which answers with an error instead; or a field middleware that returns `null` |
+| notice | `#[Logged] class OrderType` (ignored) | `#[Logged]` on each method and property. Check these fields: they were never protected. `#[Right]` and `#[Security]` alike. |
+| notice | A directive on a `#[Type]` interface (ignored) | Remove it, or put it on the classes that implement the interface |
+| notice | `#[SourceField(name: 'total')]` that finds a private `total()` | Make the method public, or name a public one with `sourceName:` |
+| notice | `$config->setContext(new Context())` | `$config->setContext(static fn () => new Context())`. When you call webonyx yourself, pass a new object for each operation. An application that runs one parsed document again and again with a shared context gets no notice, and needs the same change. |
+| new | `$builder->getConfig()->getContext()` is a `Context` | It is a closure: on 8.6 after `createMiddleware()`, in 9 from the start. Set your own: `setContext(static fn () => new AppContext())` |
+| none | A failing prefetch method runs again with an empty list, and an object listed twice is passed to it twice | In 9 it runs once and gets each object once. Key its result by object or id, not by position. |
+| notice | `#[ExtendType(name: 'PorpaginasResult_Item')]` | A class of your own with `#[Type]` that wraps the `Result` |
+| none | A class with only `#[Input]` used as an output type: `MissingAnnotationException` | In 9 `CannotMapTypeException`. Add `#[Type]` to the class. |
+| none | `... on PictureImpl { url }` | `url` on the interface, or `... on UnitPicture`. [List the types that go](#impl-types-that-leave-the-schema), and generate client types again. |
+| notice | An object without `#[Type]` returned for such an interface resolves to the `Impl` type | Add `#[Type]` to its class |
+| notice | `#[ExtendType(name: 'ContactOther')]` on a `default: false` type also extends `Contact` | In 9 it extends `ContactOther` only. Declare the fields on the class with `#[Type(class: Contact::class, name: 'ContactOther', default: false)]`, and on an `#[ExtendType(class: Contact::class)]` class too if `Contact` needs them. There is no notice when the fields also reach the type of a mapped child class. In 9, a default type gets the extensions by class before those by name. |
+| new | `@return Closure(): Item` publishes `Item` | In 9 it publishes `Item!`. Write `Closure(): ?Item` where null is possible. |
+| notice | <code>@return Feed&#124;Item</code>, with an iterable `Feed`, publishes `Feed!`; so does <code>Feed&#124;false</code> | In 9 a union of both; <code>Feed&#124;false</code> is an error. Return one type or null, or set `outputType: 'Feed'`. |
+| notice | `@return Page<Item>` publishes `[Item!]!` for a class that is not iterable | In 9 `Page!`. For a list, write `Item[]` or `outputType: '[Item!]!'`. |
+| notice | <code>@param Items&#124;Item $items</code>, with an iterable `Items` | `Items`, or <code>Items&#124;Item[]</code> |
+| none | The texts of `CannotMapTypeException` for closures and iterables | In 9 other texts; match on the class |
+| none | webonyx/graphql-php `^15.38.3` | In 9 `^15.52.1`. Run `composer update webonyx/graphql-php` before you upgrade. |
+| fixed | After `$schema->assertValid()` an input setter runs twice | Once |
+| fixed | A second `createSchema()` on one factory reuses the type mappers of the first | Each schema has its own |
+| none | The `$config` passed to `setSchemaConfig()` is filled and shared | In 9 it is copied. Use `$schema->getConfig()`. |
+| notice | `new SchemaFactory($cache, $container, $classBoundCache)`, `setClassBoundCache()` | `new SchemaFactory($cache, $container)` with `prodMode()` or `devMode()`, or a PSR-16 cache that wraps yours |
+| none | Old cache entries | In 9 every key changes; clear the GraphQLite cache when you deploy. Persisted queries are not affected. |
+| none | A cache backend that throws makes the request fail | In 9 the error is swallowed and requests become slow; monitor the cache |
+| notice | `#[Type(class: Product::class, external: true)]` | `#[Type(class: Product::class)]` |
+| none | An attribute whose parent class or interface is not installed is skipped | In 9 it makes the schema build fail. Install the package or remove the attribute. |
+| notice | `new HideParameter(for: 'id')`, `#[UseInputType(for: '$id', ...)]` | The attribute on the parameter, or `parameterAttributes: ['id' => [new HideParameter()]]` on a `#[SourceField]` |
+| notice | A parameter attribute of your own or of another package on a method, such as `#[Assertion(for: 'email', ...)]` | On the parameter. Left on the method, version 9 may ignore it and not validate. |
+| none | `#[HideParameter]` on a method: PHP's `Error` | In 9 `InvalidParameterException`. Put it on the parameter. |
+| notice | `#[SourceField(name: 'x', annotations: [new Logged(), new HideParameter(for: 'id')])]` | `#[SourceField(name: 'x', attributes: [new Logged()], parameterAttributes: ['id' => [new HideParameter()]])]`. Name `attributes:`: in 9 the first argument is the name. |
+| notice | `#[Query(['name' => 'products'])]`, and the array argument of the other attributes | `#[Query(name: 'products')]` |
+| none | `#[SourceField([], 'price')]`, `#[Security(data: '...')]`, `#[Autowire(params: 'id')]` | `#[SourceField(name: 'price')]`, `#[Security('...')]`, `#[Autowire('id')]` |
+| notice | `#[FailWith(['value' => null])]` | `#[FailWith(value: null)]` or `#[FailWith(null)]` |
+| none | `#[FailWith(values: null)]` | `#[FailWith(value: null)]` or `#[FailWith(null)]` |
+| notice | `#[Factory(['name' => 'X'])]` | `#[Factory(name: 'X', default: false)]`. Without `default: false` it becomes the default factory of its class. |
+| notice | `#[MagicField(name: 'x', phpType: 'int', annotations: [...])]` | `attributes: [...]`. **Requires `^8.6`: version 8.5 ignores it and the field is public.** |
+| new | `use TheCodingMachine\GraphQLite\Annotations\Query;` | `use TheCodingMachine\GraphQLite\Attributes\Query;`. The old name raises a notice in 9 and is removed in 10. |
+| none | Error messages that say "annotation" or `@Type` | In 9 "attribute" and `#[Type]`; match on the exception class |
+| none | `$method->getAttributes(Mutation::class)` | `$method->getAttributes(Mutation::class, ReflectionAttribute::IS_INSTANCEOF)` or `AttributeReader::first($method, Mutation::class)`. [Change it before the imports](#the-attributes-namespace). |
+
+### Extension authors: middlewares, mappers, directives, own attributes
+
+| 8.6 | Before | After |
+|---|---|---|
+| tag | `throw new FailedAssertionException()` | An exception of your own |
+| tag | A type-hint on `InputTypeProperty` | `InputTypeParameter`, its parent |
+| notice | `$inputTypeProperty->getPropertyName()` | `$refProperty->getName()` of the property you mapped |
+| notice | `$prefetchBuffer->purgeResult($source)` | Remove the call, and use a new context for each operation |
+| notice | `new InputField(..., $additionalConfig, true)` | `InputField::fromFieldDescriptor($descriptor->withUndefinedWhenOmitted(true))`. In 9 `new InputField($descriptor)`. |
+| notice | `ReflectionInterfaceUtils::getDirectlyImplementedInterfaces($class)` | Copy the method |
+| notice | `IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()` | An exception of your own |
+| notice | `$location->isTypeSystem()` | `! $location->isExecutable()`. In 9 every location left in the enum is a type system one. |
+| tag | `$input->isUpdate()` | Look at the types of the fields |
+| tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name |
+| notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withType($nullableType)->withHasDefaultValue(false)` |
+| tag | `$inputTypeGenerator->mapInput($class, $name, $description, false)`, `$fieldsBuilder->getInputFields($class, $name, false)` | In 9 without the last argument. Never pass it by name. |
+| tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String')` |
+| notice | `$descriptor->withAddedDescriptionLines('Cost: 5')` | `$descriptor->withAddedDescriptionItem('Cost: 5')`, which adds a list marker |
+| tag | `$field->getPrefetchMethod()` | Read `#[Prefetch]` from the parameters of the method |
+| tag | `InvalidPrefetchMethodRuntimeException::methodNotFound()` | `fromInvalidCallable()`, or an exception of your own |
+| tag | `catch (Containers\NotFoundException)` | `catch (Psr\Container\NotFoundExceptionInterface)` |
+| tag | `catch (IncompatibleAnnotationsException)` | Remove it |
+| notice | <code>process(QueryFieldDescriptor $d, FieldHandlerInterface $h): FieldDefinition&#124;null</code> | <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. [One class can have both](field-middlewares.md#supporting-graphqlite-9). |
+| notice | <code>process(InputFieldDescriptor $d, InputFieldHandlerInterface $h): InputField&#124;null</code> | <code>processInputField(InputFieldDescriptor $field): InputFieldDescriptor&#124;null</code>. One class can have both. |
+| none | `$built->complexityFn = $fn;`, `$built->astNode = $node;` | In 9 `$field->withComplexity($fn)`, `$field->withAstNode($node)`. `visible` and `argsMapper` have no replacement. |
+| notice | `return new FieldDefinition([...]);` in a middleware | `return $field->withType($type)->withResolver($resolver);` from `processField()`. In 9 the middlewares after yours always run. |
+| tag | `applyToField($descriptor, $next)`, `applyToObjectType($descriptor, $next)` | In 9 <code>applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code> and `applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType`; the hooks for input alike. One class cannot support both versions, so your package needs a release for 9. |
+| none | `#[Cost]` wins over the complexity of a directive, and what directives change after `$next` applies in reverse order | In 9 the directive wins, and directives apply in the order written. Swap two that change the same thing. |
+| tag | `$descriptor->isInjectSource()` | In 9 `$resolver->passesSource()` on a `ServiceResolver`. For both: `method_exists($descriptor, 'isInjectSource') && $descriptor->isInjectSource()` |
+| none | A resolver wrapper on a field of an `#[ExtendType]` class gets the source twice: `fn ($source, $sourceAgain, $name)` | In 9 once: `fn ($source, $name)`. For both, with `$parameters = $descriptor->getParameters()`: `fn ($source, ...$arguments)` where the values are `count($arguments) > count($parameters) ? array_slice($arguments, 1) : $arguments` |
+| none | `$resolver->executionSource($source)` is the type class for those fields | In 9 it is the source. Use `$resolver->callable()[0]` for the instance. |
+| tag | `QueryField::fromFieldDescriptor($d)`, `InputField::fromFieldDescriptor($d)` | A middleware returns the descriptor. Elsewhere, in 9 `new QueryField($d)`, `new InputField($d)`. |
+| tag | `$descriptor->isForConstructorHydration()` | `$descriptor->getOriginalResolver() instanceof SourceConstructorParameterResolver` |
+| tag | `$descriptor->with(name: 'x', type: $type)` | `$descriptor->withName('x')->withType($type)` |
+| none | The text of the error for a missing argument in a nested factory | In 9 it also names the field the factory is used in; match on the class |
+| new | `class AppContext implements ContextInterface` | `class AppContext`: any object, new for each operation |
+| none | A hand-built type class that overrides `assertValid()`, `toString()` and the like | In 9 the schema holds a copy of the type. Use its config, or override `getFields()`, `getInterfaces()` or `isTypeOf()`. |
+| none | The `argsMapper` of a hand-built `ObjectType` given to `StaticTypeMapper` is never called | In 9 it is called, as webonyx documents. Remove it if the resolvers expect the raw arguments. |
+| none | `canMapClassToType()` next to a `mapClassToType()` that throws | In 9 only <code>mapClassToType(string $className): MutableInterface&#124;null</code>, with null for "not mine"; the methods for inputs and names alike. Your package needs a release for 9. |
+| notice | A type mapper that answers `true` from `canExtendTypeForClass()`, `canExtendTypeForName()` or `canDecorateInputTypeForName()` | Add `TypeExtenderInterface` to its `implements` list, and let `extendTypeForClass()`, `extendTypeForName()` and `decorateInputTypeForName()` return early when nothing applies. In 9 delete the three `can*()` methods, and all six if the mapper extends nothing. |
+| tag | `mapClassToType(User::class, null)` | In 9 `mapClassToType(User::class)`. An implementation for both declares <code>OutputType&#124;null $subType = null</code>. Use a root type mapper when you need the item type. |
+| notice | A type mapper that answers for a class missing from `getSupportedClasses()` | List the class, or make the mapper a `RootTypeMapperInterface` added with `addRootTypeMapperFactory()` |
+| tag | `throw CannotMapTypeException::createForExtendType(...)`, `createForExtendName(...)`, `createForDecorateName(...)` | Return without doing anything |
+| none | `$recursiveTypeMapper->mapClassToType(Picture::class, null)` returns `PictureImpl` | In 9 it returns the interface type. To resolve a value: `mapClassToObjectType($value::class, $interfaceType)` |
+| notice | `$recursiveTypeMapper->canMapNameToType($name)` | Call `mapNameToType()` and catch `TypeNotFoundException` |
+| notice | `$recursiveTypeMapper->canMapClassToInputType($class)` | Call `mapClassToInputType()` and catch `CannotMapTypeExceptionInterface` |
+| tag | `$recursiveTypeMapper->canMapClassToType($class)` | `$recursiveTypeMapper->findClosestMatchingParent($class) !== null` |
+| tag | `$recursiveTypeMapper->getGeneratedObjectTypeFromInterfaceType($type)` | In 9 `mapClassToObjectType()` |
+| tag | `$type instanceof TypeAnnotatedObjectType` | `$type instanceof MutableObjectType && $type->getMappedClassName() !== null`; interfaces alike. This is also true for a hand-built type that is mapped to a class. |
+| tag | `$this->finalFields` in a subclass of `MutableInputObjectType` | `$this->getFields()` |
+| none | `$type->getFieldNames()` lists added fields that are not visible | In 9 it leaves them out. Use `array_keys($type->getFields())`. |
+| notice | `getQueries()`, `getMutations()` and `getSubscriptions()` in a query provider | `getFields(Operation $operation): array` with a `match`. On 8.6 keep the three methods and let them call it. Move overrides too: version 9 never calls the old ones. |
+| notice | `class MyProvider extends AggregateQueryProvider` | Implement `QueryProviderInterface` and wrap an `AggregateQueryProvider` |
+| new | `$fieldsBuilder->getQueries($controller)` | `$fieldsBuilder->getOperations($controller, Operation::Query)` |
+| notice | `return ['total' => ['type' => ..., 'resolve' => ...]];` in a query provider | `return [new FieldDefinition(['name' => 'total', 'type' => ..., 'resolve' => ...])];` |
+| notice | One field name in two query providers, where the array key decides which one is used | In 9 the last provider wins. Index the lists by field name. There is no notice when an equal key hides a field of another name, such as a renamed controller field; check for that yourself. |
+| notice | A controller with only subclasses of `#[Query]`, `#[Mutation]` or `#[Subscription]` is skipped | In 9 it is published. Check its access rules first. |
+| notice | `create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext $context)` | <code>RootTypeMapperFactoryContext&#124;FactoryContext $context</code> for both, `FactoryContext $context` in 9. See [custom types](custom-types.mdx#registering-a-custom-scalar-type-advanced). |
+| new | `$context->getRecursiveTypeMapper()` and the other getters | `$context->recursiveTypeMapper` |
+| notice | `$context->getClassBoundCache()` | `$context->cache` |
+| notice | `$context->getCache()->set('App\Type:1', ...)` | Keys without `{}()/\@:`. The same goes for what `hash()` of your own `ClassFinder` returns, which raises no notice. |
+| new | `$reader->getTypeAnnotation($class)` | `AttributeReader::first($class, Type::class)`, or `all()` |
+| notice | `$context->getAnnotationReader()` | `AttributeReader`, which is static |
+| tag | `getOutputTypeName(string $typeClassName, TypeInterface $type)` | <code>Type&#124;TypeInterface $type</code> for both, `Type $type` in 9 |
+| tag | `$type->getClass()`, `$type->setClass(...)`, `$input->getClass()` | `$type->isSelfType() ? $refClass->getName() : $type->getClass()`. An input is always the class it is on, and a naming strategy uses `$typeClassName`. |
+| notice | `class ApiType extends Type` used as `#[ApiType]` (ignored). The same for `#[ExtendType]`, `#[Factory]` and `#[Decorate]`. | In 9 it is read, and its types are published. Compare the printed schema, or stop extending the attribute. |
+| notice | A subclass of `#[UseInputType]` that names a non-null type on a setter parameter with a default: the field is optional | In 9 the field is required. Name the type without `!`. |
+| none | `new Type(class: 'Missing')` throws `ClassNotFoundException` | In 9 the class scan throws it. Check `class_exists()` yourself. Its three factory methods are removed. |
+| new | `class Audit implements MiddlewareAnnotationInterface` | `class Audit`, read with `getAttributes()`. A parameter attribute also drops `getTarget()` and `TARGET_METHOD`. |
+| new | `$annotations->getAnnotationsByType(X::class)`, `getAnnotationByType(X::class)` | `$attributes->all(X::class)`, `$attributes->get(X::class)`. `getAllAnnotations()` and `merge()` are removed; build a bag with `new AttributeBag([...])`. |
+| new | `$descriptor->getMiddlewareAnnotations()` | `$descriptor->getAttributes()`. `withMiddlewareAnnotations()` is `withAttributes()`, in 9 only. |
+| new | `mapParameter(..., ParameterAnnotations $annotations, $next)` | `mapParameter(..., AttributeBag $attributes, $next)` |
+| none | A wrong argument in an attribute that nobody reads makes the schema build fail | In 9 the attribute is never built. Register the middleware that reads it, or build it in a test. |
+| notice | `getAnnotationsByType('Optional\Package\X')` answers `[]` when the class does not exist | `class_exists(X::class) ? $attributes->all(X::class) : []` |
+| none | `catch (BadMethodCallException)` for an attribute without its name or value | In 9 `catch (ArgumentCountError)` |
+| notice | `class Dynamic implements SourceFieldInterface` | Return or extend `SourceField`, documented as `@return SourceField[]` |
+| new | `$sourceField->getMiddlewareAnnotations()`, `getParameterAnnotations()` | `getAttributes()`, `getParameterAttributes()`. In 9 `MagicField` extends `SourceField`, so test for `MagicField` first. |
+| notice | `new DirectiveDefinition(name: 'internal', locations: [DirectiveLocation::OBJECT])` | `new DirectiveDefinition(name: 'internal')`; pass `description:` and `builtIn:` by name |
+| tag | `implements DirectiveInterface` | `implements TypeSystemDirective`, or one of its children |
+| tag | `DirectiveLocation::QUERY`, `$location->isExecutable()` | `GraphQL\Language\DirectiveLocation::QUERY` of webonyx |
+| none | The locations of a directive print in the order written | In 9 they print in a fixed order, as they do on 8.6 without `locations:`. Print stored schemas again. |
+| none | A directive whose `#[Attribute]` targets do not cover its locations is refused when the schema is built | In 9 PHP refuses it where it is used; nothing to change |
+| new | `MissingAnnotationException`, `Annotations\TooManyAnnotationsException` | `MissingAttributeException`, `Attributes\TooManyAttributesException` |
+
+### Hand wiring: building the services without SchemaFactory
+
+Using `SchemaFactory` avoids every row of this table that is about a constructor.
+
+| 8.6 | Before | After |
+|---|---|---|
+| tag | `new TypeGenerator($reader, $naming, $registry, $container, $mapper, $fieldsBuilder)` | `SchemaFactory`, or every argument |
+| tag | `new InputTypeGenerator($inputTypeUtils, $fieldsBuilder)` | `SchemaFactory`, or every argument; the validator may be null |
+| tag | `new EnumTypeMapper(...)` without its last three arguments | `SchemaFactory`, or every argument |
+| tag | `new FieldsBuilder(...)` without its last two arguments | `SchemaFactory`, or add `new DescriptionResolver(true), new FieldAccessorPrefixes()` |
+| tag | `new TypeHandler(...)` without its last argument | Add `new DescriptionResolver(true)` |
+| notice | `$directiveRegistry->hasAny()` | `$directiveRegistry->webonyxDirectives() !== []` |
+| notice | `new RecursiveTypeMapper(..., ttl: 2)` | Without it; set the lifetime on the cache |
+| tag | `new InputType($class, $name, $description, false, $fieldsBuilder)` | In 9 `new InputType($class, $name, $description, $fieldsBuilder)` |
+| tag | `$pipe->pipe(new SecurityFieldMiddleware(...))`, `AuthorizationFieldMiddleware` and the versions for input | `$factory->setAuthenticationService(...)`, `$factory->setAuthorizationService(...)` |
+| tag | `new FieldMiddlewarePipe()` and the other pipes, handlers and `Directive*Middleware` classes | `$factory->addFieldMiddleware($mine)`, `$factory->addInputFieldMiddleware($mine)` |
+| notice | One of GraphQLite's own middlewares or pipes passed to `addFieldMiddleware()` or `addInputFieldMiddleware()` | Remove the call. `SchemaFactory` already adds them. |
+| tag | `new SourceParameter()`, `QueryField::paramsToArguments()`, `ResolveUtils::assertInnerInputType()` | In 9 `new ServiceResolver($callable, passesSource: true)`, `ResolveUtils::resolveParameters()`, and nothing |
+| none | `new InputTypeParameter('arg', $type, 'Text', false, null, false, $argumentResolver)` | In 9 without the last `false` |
+| tag | `$typeHandler->mapPropertyType($property, $doc, false)` | In 9 `mapPropertyType($property, $doc)`; `mapInputProperty()` for inputs |
+| tag | `$context->getPrefetchBuffer($parameter)->register(...)` | `#[Prefetch]`; the buffer becomes internal |
+| none | Added fields print before those of a hand-built type | In 9 after them. Print sorted, or update the stored schema. |
+| notice | Two `#[ExtendType]` classes add one field to a hand-built type, and the last one wins | In 9 the first one wins. Keep the field in one class. |
+| tag | `new Mappers\PorpaginasTypeMapper($mapper)` | `SchemaFactory`, or in 9 `new Mappers\Root\PorpaginasTypeMapper($next, $mapper, $typeRegistry)` above `BaseTypeMapper` |
+| notice | <code>@return HandBuilt&#124;Item[]</code>, with a hand-built type for an iterable class, publishes `[Item!]!` | In 9 `HandBuilt!`. For a list, write `HandBuilt<Item>` or `outputType: '[Item!]!'`. |
+| tag | `new MappedClass()` | Remove it |
+| tag | `new ClosureTypeMapper(...)`, `VoidTypeMapper`, `UndefinedTypeMapper` | In 9 `new NullableTypeMapperAdapter($next)`, which also has `containsUndefined()` and `replaceUndefinedWith()` |
+| tag | `new IteratorTypeMapper(...)` | In 9 `CompoundTypeMapper` does its work |
+| tag | `$cache->registerAnnotations($class, $annotations)` | In 9 `fromAnnotations()`; both cache classes are internal |
+| none | `new GlobControllerQueryProvider($fieldsBuilder, $container, $annotationReader, $finder, $cache)` | In 9 without `$annotationReader` |
+| none | `new FactoryContext(...)` by position | `SchemaFactory`, or named arguments; the order changes in 9 |
+| tag | `new SnapshotClassBoundCache($cache, ...)`, `implements ClassBoundCache` | In 9 `new ClassBoundCache($cache, new ModificationTimes())`, or `null` for no file checks. It is a final class there. |
+| tag | `new NamespacedCache($cache)` | `new Psr16Cache(new Psr16Adapter($cache, 'your-prefix'))` of symfony/cache |
+| tag | `FilesSnapshot::alwaysUnchanged()` | In 9 `new ClassBoundCache($cache, null)` |
+| none | `FilesSnapshot::for($files)`, `new SnapshotClassFinderComputedCache($cache)` | In 9 both also take a `ModificationTimes`, new for each schema build |
+| none | `new FieldsBuilder($annotationReader, ...)` and seven other constructors | `SchemaFactory` needs no change. By hand, leave the reader out in 9. |
+| tag | `$directiveRegistry->objectTypeDirectives($class)` and the three lookups for inputs, enums and enum values | In 9 `$directiveRegistry->directivesOn($class, ObjectTypeDirective::class)` |
+
 ## Migrating from v4.0 to v4.1
 
 GraphQLite follows Semantic Versioning. GraphQLite 4.1 is backward compatible with GraphQLite 4.0. See
