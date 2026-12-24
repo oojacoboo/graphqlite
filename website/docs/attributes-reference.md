@@ -15,12 +15,12 @@ Attributes are listed in alphabetical order.
 
 The `#[Assertion]` attribute  is available in the *thecodingmachine/graphqlite-symfony-validator-bridge* third party package.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorator]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorate]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
-*constraint*   | *yes       | attribute | One (or many) Symfony validation attributes.
+for            | *no*       | string | Names the parameter when the attribute is on the method, which is deprecated. Put the attribute on the parameter instead.
+*constraint*   | *yes*      | attribute | One (or many) Symfony validation attributes.
 
 ## #[Autowire]
 

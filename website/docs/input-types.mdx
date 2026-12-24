@@ -119,7 +119,7 @@ Consider the following example:
 
 ```php
 #[Input(name: 'CreateUserInput', default: true)]
-#[Input(name: 'UpdateUserInput', update: true)]
+#[Input(name: 'UpdateUserInput')]
 class UserInput
 {
 
@@ -151,9 +151,9 @@ There are 2 input types added to the `UserInput` class: `CreateUserInput` and `U
 - Field `password` will appear for both. For `CreateUserInput` it'll be the required field and for `UpdateUserInput` optional.
 - Field `age` is optional for both input types.
 
-`update: true` is deprecated and refused in GraphQLite 9.
 For partial updates, write a separate input class whose optional fields are typed with `Undefined`, and apply only the
-values that are not `Undefined`. A plain PHP default would be published and overwrite what is stored.
+values that are not `Undefined`. A plain PHP default would be published and overwrite what is stored. The `update: true`
+argument of `#[Input]` is deprecated and refused in GraphQLite 9.
 
 ### Optional input fields
 

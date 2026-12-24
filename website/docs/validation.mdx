@@ -119,8 +119,10 @@ use TheCodingMachine\GraphQLite\Validator\Annotations\Assertion;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 
 #[Query]
-#[Assertion(for: "email", constraint: new Assert\Email())]
-public function findByMail(string $email): User
+public function findByMail(
+    #[Assertion(constraint: new Assert\Email())]
+    string $email,
+): User
 {
     // ...
 }
@@ -131,7 +133,7 @@ Notice that the "constraint" parameter contains an attribute (it is an attribute
 You can also pass an array to the `constraint` parameter:
 
 ```php
-#[Assertion(for: "email", constraint: [new Assert\NotBlack(), new Assert\Email()])]
+#[Assertion(constraint: [new Assert\NotBlack(), new Assert\Email()])]
 ```
 
 ## Custom InputType Validation
