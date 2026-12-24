@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_is_list;
 use function get_debug_type;
@@ -45,6 +46,30 @@ trait ListsAttributes
         }
 
         return self::expectObjects($attributes, 'The attributes of ' . $holder);
+    }
+
+    /**
+     * @param mixed[] $attributes
+     * @param non-empty-list<string> $arguments
+     */
+    private static function deprecateArrayArgument(string $attribute, string $name, array $attributes, array $arguments): void
+    {
+        if (! array_is_list($attributes)) {
+            Deprecation::arrayArgument($attribute, $attributes, $arguments, refused: ['annotations']);
+
+            return;
+        }
+
+        if ($attributes === [] || is_object($attributes[0])) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '#[%s(name: "%s")] ignores the list it is given, because the first item is not an object; GraphQLite 9 refuses it. '
+            . 'List the attributes as objects, such as new Logged(), or remove the list.',
+            $attribute,
+            $name,
+        ));
     }
 
     /**

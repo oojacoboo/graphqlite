@@ -6,12 +6,10 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
 use function class_alias;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
 
 /**
  * The Input attribute must be put in a GraphQL input type class docblock and is used to map to the underlying PHP class
@@ -40,12 +38,14 @@ class Input implements TypeInterface
         bool|null $update = null,
     ) {
         if ($update !== null || array_key_exists('update', $attributes)) {
-            trigger_error(
-                'Using #[Input(update: ...)] is deprecated and will be removed in a future major version. '
-                . 'For partial updates, prefer nullable fields with Undefined to distinguish omitted values from explicit nulls.',
-                E_USER_DEPRECATED,
+            Deprecation::once(
+                '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional '
+                . 'fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not '
+                . 'Undefined. A plain PHP default would be published and overwrite what is stored.',
             );
         }
+
+        Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description'], refused: ['update']);
 
         $this->name = $name ?? $attributes['name'] ?? null;
         $this->default = $default ?? $attributes['default'] ?? $this->name === null;
@@ -101,7 +101,7 @@ class Input implements TypeInterface
      * Returns true if this type should behave as update resource.
      * Such input type has all fields optional and without default value in the documentation.
      *
-     * @deprecated Using #[Input(update: ...)] is deprecated; prefer nullable fields with Undefined.
+     * @deprecated Look at the types of the fields. Removed in GraphQLite 9.
      */
     public function isUpdate(): bool
     {

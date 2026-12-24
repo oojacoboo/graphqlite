@@ -30,6 +30,7 @@ use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
 use function array_filter;
@@ -43,9 +44,6 @@ use function get_class;
 use function is_a;
 use function reset;
 use function str_replace;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
 
 /** @deprecated Use {@see AttributeReader::all()} or {@see AttributeReader::first()}. Removed in GraphQLite 9. */
 class AnnotationReader
@@ -314,12 +312,12 @@ class AnnotationReader
 
         $parameterAnnotations = $this->getMethodAnnotations($method, ParameterAnnotationInterface::class);
         foreach ($parameterAnnotations as $parameterAnnotation) {
-            trigger_error(
+            Deprecation::once(
                 "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. " .
                 "Found attribute '" . $parameterAnnotation::class .
                 "' over '" . $method->getDeclaringClass()->getName() . ':' . $method->getName() . "'. " .
-                "Please target annotation to the parameter '$" . $parameterAnnotation->getTarget() . "' instead",
-                E_USER_DEPRECATED,
+                "Please target annotation to the parameter '$" . $parameterAnnotation->getTarget() . "' instead. " .
+                'GraphQLite 9 no longer reads it there, so a validation or default it adds would stop working.',
             );
 
             $parameterAnnotationsPerParameter[$parameterAnnotation->getTarget()][] = $parameterAnnotation;

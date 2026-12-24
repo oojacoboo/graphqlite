@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
 use function is_string;
@@ -25,6 +26,8 @@ class Right implements MiddlewareAnnotationInterface
         $data = $name;
         if (is_string($data)) {
             $data = ['name' => $data];
+        } else {
+            Deprecation::arrayArgument('Right', $data, ['name'], ['value' => 'name']);
         }
         if (! isset($data['value']) && ! isset($data['name'])) {
             throw new BadMethodCallException('The #[Right] attribute must be passed a right name. For instance: "#[Right(\'my_right\')]"');

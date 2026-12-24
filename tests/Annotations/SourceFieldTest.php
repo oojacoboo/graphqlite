@@ -115,10 +115,11 @@ class SourceFieldTest extends TestCase
         $notice = '#[SourceField(name: "test", annotations: [...])] is deprecated and refused in GraphQLite 9. Pass field attributes as attributes: [...].';
         $noticeForParameters = '#[SourceField(name: "test", annotations: [...])] is deprecated and refused in GraphQLite 9. Pass field attributes as attributes: [...] and parameter attributes as parameterAttributes: ["parameterName" => [...]].';
 
-        $this->assertSame([$notice, $noticeForParameters], $this->collectDeprecations(static function (): void {
+        $hideParameter = new HideParameter(for: 'foo');
+        $this->assertSame([$notice, $noticeForParameters], $this->collectDeprecations(static function () use ($hideParameter): void {
             new SourceField(name: 'test');
             new SourceField(name: 'test', annotations: [new Logged()]);
-            new SourceField(name: 'test', annotations: [new HideParameter(for: 'foo')]);
+            new SourceField(name: 'test', annotations: [$hideParameter]);
         }));
         $this->assertContains($notice, $this->collectDeprecations(static function (): void {
             new SourceField(['name' => 'test', 'annotations' => new Logged()]);

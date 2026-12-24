@@ -41,8 +41,9 @@ final class NoDeprecationsTest extends TestCase
 
     /** Every notice that building and validating the schema of Fixtures\Integration raises. */
     private const INTEGRATION_NOTICES = [
-        'Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\ProductTypeEnum" is mapped to a GraphQL enum type but declares no #[EnumValue] attributes on any case. Every case is exposed in legacy mode; adding #[EnumValue] to any case switches the enum to opt-in mode, where only annotated cases are exposed and unannotated ones are hidden (mirroring #[Field]\'s opt-in model on classes). Add #[EnumValue] to every case you want exposed. Omit it only from cases you want hidden from the public schema.',
-        'Using #[Input(update: ...)] is deprecated and will be removed in a future major version. For partial updates, prefer nullable fields with Undefined to distinguish omitted values from explicit nulls.',
+        '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
+        '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not Undefined. A plain PHP default would be published and overwrite what is stored.',
+        'Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\ProductTypeEnum" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.',
     ];
 
     #[TestWith([true])]

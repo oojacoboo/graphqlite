@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
+use function sprintf;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Field extends AbstractGraphQLElement
@@ -42,6 +41,15 @@ class Field extends AbstractGraphQLElement
         parent::__construct($attributes, $name, $outputType);
 
         $this->prefetchMethod = $prefetchMethod ?? $attributes['prefetchMethod'] ?? null;
+        if ($this->prefetchMethod !== null) {
+            Deprecation::once(sprintf(
+                '#[Field(prefetchMethod: "%1$s")] is deprecated and refused in GraphQLite 9. Put #[Prefetch("%1$s")] on the '
+                . 'parameter that receives the prefetched data, and make %1$s() public, and static unless the container has '
+                . 'its class.',
+                $this->prefetchMethod,
+            ));
+        }
+
         $this->description = $description ?? $attributes['description'] ?? null;
         $this->inputType = $inputType ?? $attributes['inputType'] ?? null;
 
@@ -51,20 +59,12 @@ class Field extends AbstractGraphQLElement
         }
 
         $this->for = (array) $forValue;
-
-        if (! $this->prefetchMethod) {
-            return;
-        }
-
-        trigger_error(
-            "Using #[Field(prefetchMethod='" . $this->prefetchMethod . "')] on fields is deprecated in favor " .
-            "of #[Prefetch('" . $this->prefetchMethod . "')] \$data attribute on the parameter itself.",
-            E_USER_DEPRECATED,
-        );
     }
 
     /**
      * Returns the prefetch method name (the method that will be called to fetch many records at once)
+     *
+     * @deprecated Read {@see Prefetch} from the parameters of the method. Removed in GraphQLite 9.
      */
     public function getPrefetchMethod(): string|null
     {

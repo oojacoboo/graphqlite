@@ -17,6 +17,7 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_map;
 
@@ -68,8 +69,8 @@ class EnumExposureTest extends TestCase
 
     public function testFullyUnannotatedEnumExposesEveryCase(): void
     {
-        // A fully-unannotated enum stays in legacy mode; resolving it emits the opt-in advisory.
-        $this->expectUserDeprecationMessageMatches('/declares no #\[EnumValue\] attributes/');
+        Deprecation::forget();
+        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
 
         $schema = $this->buildSchema(Weekday::class);
 
@@ -87,7 +88,8 @@ class EnumExposureTest extends TestCase
     {
         // Docblock fallback off: every case is still exposed, but the docblock-derived description
         // is dropped.
-        $this->expectUserDeprecationMessageMatches('/declares no #\[EnumValue\] attributes/');
+        Deprecation::forget();
+        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
 
         $schema = $this->buildSchema(Weekday::class, docblockDescriptions: false);
 

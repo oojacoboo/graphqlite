@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
 use function ltrim;
@@ -27,6 +28,7 @@ class InjectUser implements ParameterAnnotationInterface
         }
 
         $this->for = ltrim($values['for'], '$');
+        Deprecation::forArgument('InjectUser', $this->for);
     }
 
     public function getTarget(): string

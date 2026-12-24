@@ -151,8 +151,9 @@ There are 2 input types added to the `UserInput` class: `CreateUserInput` and `U
 - Field `password` will appear for both. For `CreateUserInput` it'll be the required field and for `UpdateUserInput` optional.
 - Field `age` is optional for both input types.
 
-`update: true` is deprecated and will be removed in a future major version.
-For partial updates, prefer nullable fields with `Undefined` so you can distinguish omitted values from explicit `null`.
+`update: true` is deprecated and refused in GraphQLite 9.
+For partial updates, write a separate input class whose optional fields are typed with `Undefined`, and apply only the
+values that are not `Undefined`. A plain PHP default would be published and overwrite what is stored.
 
 ### Optional input fields
 
@@ -321,8 +322,7 @@ Let's say you want to force a parameter to be of type "ID", you can use this:
 
 ```php
 #[Factory]
-#[UseInputType(for: "$id", inputType:"ID!")]
-public function getProductById(string $id): Product
+public function getProductById(#[UseInputType("ID!")] string $id): Product
 {
     return $this->productRepository->findById($id);
 }
@@ -372,8 +372,7 @@ class ProductController
      * The "createProduct" factory will be used for this mutation.
      */
     #[Mutation]
-    #[UseInputType(for: "$product", inputType: "CreateProductInput!")]
-    public function saveProduct(Product $product): Product
+    public function saveProduct(#[UseInputType("CreateProductInput!")] Product $product): Product
     {
         // ...
     }

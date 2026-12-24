@@ -90,6 +90,7 @@ use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_map;
 use function reset;
@@ -777,6 +778,9 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testPrefetchMethod(): void
     {
+        Deprecation::forget();
+        $this->expectUserDeprecationMessageMatches('/^#\[Field\(prefetchMethod: "prefetch1"\)\] is deprecated and refused in GraphQLite 9\. /');
+
         $controller = new TestTypeWithPrefetchMethods();
 
         $queryProvider = $this->buildFieldsBuilder();

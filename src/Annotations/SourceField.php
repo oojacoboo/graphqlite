@@ -96,6 +96,7 @@ class SourceField implements SourceFieldInterface
                 ...self::expectObjects($attributesOfParameter, sprintf('The attributes of parameter "%s" in %s', $parameter, $holder)),
             ];
         }
+        self::deprecateArrayArgument('SourceField', $this->name, $attributes, ['name', 'outputType', 'phpType', 'description', 'sourceName']);
         $this->middlewareAnnotations = new MiddlewareAnnotations($middlewareAnnotations);
         $this->parameterAnnotations = array_map(static function (array $parameterAnnotationsForAttribute): ParameterAnnotations {
             return new ParameterAnnotations($parameterAnnotationsForAttribute);

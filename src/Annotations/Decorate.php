@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
 use function is_string;
@@ -33,6 +34,7 @@ class Decorate
             throw new BadMethodCallException('The #[Decorate] attribute must be passed an input type. For instance: "#[Decorate("MyInputType")]"');
         } else {
             $this->inputTypeName = $values['value'] ?? $values['inputTypeName'];
+            Deprecation::arrayArgument('Decorate', $values, ['inputTypeName'], ['value' => 'inputTypeName']);
         }
     }
 

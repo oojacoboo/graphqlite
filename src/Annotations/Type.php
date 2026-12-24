@@ -8,7 +8,9 @@ use Attribute;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_key_exists;
 use function class_alias;
 use function class_exists;
 use function interface_exists;
@@ -50,6 +52,19 @@ class Type implements TypeInterface
         bool|null $useEnumValues = null,
         string|null $description = null,
     ) {
+        if ($external !== null || array_key_exists('external', $attributes)) {
+            Deprecation::once(
+                '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. A type is external when it names a class.',
+            );
+        }
+
+        Deprecation::arrayArgument(
+            'Type',
+            $attributes,
+            ['class', 'name', 'default', 'useEnumValues', 'description'],
+            refused: ['external'],
+        );
+
         $external = $external ?? $attributes['external'] ?? null;
         $class = $class ?? $attributes['class'] ?? null;
         if ($class !== null) {
