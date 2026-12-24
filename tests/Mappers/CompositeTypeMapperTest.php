@@ -7,21 +7,27 @@ use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
+use Porpaginas\Arrays\ArrayResult;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\PorpaginasTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\MockResolvableInputObjectType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestSelfType;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 
+use function get_debug_type;
 use function is_a;
 
 class CompositeTypeMapperTest extends AbstractQueryProvider
@@ -260,6 +266,64 @@ class CompositeTypeMapperTest extends AbstractQueryProvider
     {
         $this->assertInstanceOf(TypeExtenderInterface::class, new CompositeTypeMapper());
         $this->assertTrue(is_a(ClassFinderTypeMapper::class, TypeExtenderInterface::class, true));
+    }
+
+    /** @param list<string> $supportedClasses */
+    private function mapperForEveryClass(array $supportedClasses): TypeMapperInterface
+    {
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('canMapClassToType')->willReturn(true);
+        $typeMapper->method('mapClassToType')->willReturn($this->getTestObjectType());
+        $typeMapper->method('getSupportedClasses')->willReturn($supportedClasses);
+
+        return $typeMapper;
+    }
+
+    public function testOnlyTheFirstClassThatAMapperDoesNotListIsReported(): void
+    {
+        $typeMapper = $this->mapperForEveryClass([TestObject::class]);
+        $composite = new CompositeTypeMapper();
+        $composite->addTypeMapper($typeMapper);
+
+        $this->assertSame(
+            [
+                get_debug_type($typeMapper) . ' maps ' . TestObject2::class . ' but does not list it in getSupportedClasses(). '
+                . 'GraphQLite 9 only asks a type mapper about the classes it lists. List it, or map it with a root type mapper '
+                . '(SchemaFactory::addRootTypeMapperFactory()).',
+            ],
+            $this->collectDeprecations(static function () use ($composite): void {
+                $composite->mapClassToType(TestObject::class, null);
+                $composite->mapClassToType(TestObject2::class, null);
+                $composite->mapClassToType(TestSelfType::class, null);
+            }),
+        );
+    }
+
+    public function testMappersThatListTheirClassesRaiseNothing(): void
+    {
+        $this->assertSame([], $this->collectDeprecations(function (): void {
+            $composite = new CompositeTypeMapper();
+            $composite->addTypeMapper(new StaticTypeMapper([TestObject::class => $this->getTestObjectType()]));
+            // GraphQLite 9 changes this one itself, also inside another composite
+            $nested = new CompositeTypeMapper();
+            $nested->addTypeMapper(new PorpaginasTypeMapper($this->getTypeMapper()));
+            $composite->addTypeMapper($nested);
+
+            $composite->mapClassToType(TestObject::class, null);
+            $this->assertSame(
+                'PorpaginasResult_TestObject',
+                $composite->mapClassToType(ArrayResult::class, $this->getTestObjectType())->name,
+            );
+
+            // A list that grows between two calls
+            $typeMapper = $this->createStub(TypeMapperInterface::class);
+            $typeMapper->method('canMapClassToType')->willReturn(true);
+            $typeMapper->method('mapClassToType')->willReturn($this->getTestObjectType());
+            $typeMapper->method('getSupportedClasses')->willReturn([TestObject2::class], [TestObject2::class, TestSelfType::class]);
+            $composite->addTypeMapper($typeMapper);
+            $composite->mapClassToType(TestObject2::class, null);
+            $composite->mapClassToType(TestSelfType::class, null);
+        }));
     }
 }
 

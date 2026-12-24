@@ -9,12 +9,15 @@ use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\Proxys\MutableObjectTypeAdapter;
+use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\StaticTypeMapper\Types\TestLegacyObject;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
 
 class MutableObjectTypeAdapterTest extends TestCase
 {
+
+    use CollectsDeprecations;
 
     private function getAdapter(): MutableObjectTypeAdapter
     {
@@ -162,4 +165,23 @@ class MutableObjectTypeAdapterTest extends TestCase
         $adapter->getFields();
     }
 
+    public function testTheLastOfTwoAddedFieldsWinsAndIsReported(): void
+    {
+        $this->assertSame(
+            [
+                'Field "bar" is added to type "TestLegacyObject" by more than one #[ExtendType] class. The last one is used now, '
+                . 'the first one in GraphQLite 9. Keep it in one class.',
+            ],
+            $this->collectDeprecations(function (): void {
+                $type = $this->getAdapter();
+                $type->addFields(static fn () => ['bar' => ['type' => Type::int()], 'foo' => ['type' => Type::string()]]);
+                $type->addFields(static fn () => ['bar' => ['type' => Type::string()], 'baz' => ['type' => Type::string()]]);
+                $type->freeze();
+
+                $this->assertSame(Type::string(), $type->getField('bar')->getType());
+                // Replacing a field of the type itself means the same in GraphQLite 9
+                $this->assertSame(Type::string(), $type->getField('foo')->getType());
+            }),
+        );
+    }
 }

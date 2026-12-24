@@ -8,6 +8,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_filter;
 use function array_pop;
@@ -41,9 +42,14 @@ class ParameterAnnotations extends AttributeBag
      */
     public function getAnnotationsByType(string $className): array
     {
-        return array_filter($this->given, static function (object $annotation) use ($className) {
+        $annotations = array_filter($this->given, static function (object $annotation) use ($className) {
             return $annotation instanceof ParameterAnnotationInterface && $annotation instanceof $className;
         });
+        if ($annotations === []) {
+            Deprecation::unknownAttributeClass($className);
+        }
+
+        return $annotations;
     }
 
     /**

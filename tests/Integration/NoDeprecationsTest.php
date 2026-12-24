@@ -44,6 +44,7 @@ final class NoDeprecationsTest extends TestCase
         '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
         '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not Undefined. A plain PHP default would be published and overwrite what is stored.',
         'Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\ProductTypeEnum" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.',
+        'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types\ExtendedContactOtherType extends type "ContactOther" by name, and its fields are also added to the default type of TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Contact. GraphQLite 9 only extends the named type. Declare the fields on the class that has the #[Type] of "ContactOther" instead, and on an #[ExtendType(class: ...)] class as well if the default type needs them.',
     ];
 
     #[TestWith([true])]

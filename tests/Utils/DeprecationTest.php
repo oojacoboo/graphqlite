@@ -23,4 +23,12 @@ final class DeprecationTest extends TestCase
         $this->assertSame(['First', 'Second'], $this->collectDeprecations($raise));
         $this->assertSame(['First', 'Second'], $this->collectDeprecations($raise), 'Raised again after forget()');
     }
+
+    public function testATopicIsRaisedOnce(): void
+    {
+        $this->assertSame(['First'], $this->collectDeprecations(static function (): void {
+            Deprecation::once('First', topic: 'keys');
+            Deprecation::once('Second', topic: 'keys');
+        }));
+    }
 }

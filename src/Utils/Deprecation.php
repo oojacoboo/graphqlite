@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Utils;
 
+use Throwable;
+
 use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
 use function array_map;
+use function class_exists;
 use function implode;
+use function interface_exists;
 use function sprintf;
+use function strrpos;
+use function substr;
 use function trigger_error;
 
 use const E_USER_DEPRECATED;
@@ -25,13 +31,15 @@ final class Deprecation
     /** @var array<string, true> */
     private static array $raised = [];
 
-    public static function once(string $message): void
+    /** @param string|null $topic Raises only the first notice of this topic, for texts that can be without number */
+    public static function once(string $message, string|null $topic = null): void
     {
-        if (isset(self::$raised[$message])) {
+        $key = $topic ?? $message;
+        if (isset(self::$raised[$key])) {
             return;
         }
 
-        self::$raised[$message] = true;
+        self::$raised[$key] = true;
         trigger_error($message, E_USER_DEPRECATED);
     }
 
@@ -80,6 +88,30 @@ final class Deprecation
             $attribute,
             $for,
         ));
+    }
+
+    /** Attributes were asked for by a class name, and none was found */
+    public static function unknownAttributeClass(string $className): void
+    {
+        try {
+            if (class_exists($className) || interface_exists($className)) {
+                return;
+            }
+        } catch (Throwable) {
+            // It exists but cannot be loaded, which 8.5 did not notice.
+            return;
+        }
+
+        self::once(sprintf(
+            'Attributes of class "%s" were asked for, which does not exist. GraphQLite 9 throws. Check class_exists() first.',
+            $className,
+        ));
+    }
+
+    /** The name of an attribute as it is written on an element */
+    public static function shortName(string $className): string
+    {
+        return substr($className, (int) strrpos('\\' . $className, '\\'));
     }
 
     /** Lets every notice be raised again, for tests. */

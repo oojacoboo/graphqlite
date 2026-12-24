@@ -13,6 +13,7 @@ use function array_filter;
 use function array_map;
 use function array_merge;
 use function array_reverse;
+use function count;
 use function get_debug_type;
 use function is_array;
 use function iterator_to_array;
@@ -83,7 +84,10 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
             return [];
         }
 
-        return array_merge(...$queriesArray);
+        $queries = array_merge(...$queriesArray);
+        $this->noticeOtherFieldsInVersion9($queriesArray, $queries);
+
+        return $queries;
     }
 
     /** @return QueryField[] */
@@ -96,7 +100,10 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
             return [];
         }
 
-        return array_merge(...$mutationsArray);
+        $mutations = array_merge(...$mutationsArray);
+        $this->noticeOtherFieldsInVersion9($mutationsArray, $mutations);
+
+        return $mutations;
     }
 
     /** @return QueryField[] */
@@ -109,7 +116,86 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
             return [];
         }
 
-        return array_merge(...$subscriptionsArray);
+        $subscriptions = array_merge(...$subscriptionsArray);
+        $this->noticeOtherFieldsInVersion9($subscriptionsArray, $subscriptions);
+
+        return $subscriptions;
+    }
+
+    /**
+     * @param array<array<FieldDefinition>> $lists By the key of their provider
+     * @param array<FieldDefinition> $merged
+     */
+    private function noticeOtherFieldsInVersion9(array $lists, array $merged): void
+    {
+        if ($this->noticeOtherThanFields($lists) || count($lists) < 2) {
+            return;
+        }
+
+        $usedByVersion9 = [];
+        foreach ($lists as $fields) {
+            $usedByVersion9 = array_merge($usedByVersion9, self::indexByName($fields));
+        }
+
+        foreach (self::indexByName($merged) as $name => $field) {
+            if ($field === $usedByVersion9[$name]) {
+                continue;
+            }
+
+            Deprecation::once(sprintf(
+                'Field "%s" comes from more than one query provider. GraphQLite 9 always uses the last one and ignores array keys, '
+                . 'which gives another field than now. Index the lists by field name, or remove the duplicate.',
+                $name,
+            ));
+        }
+    }
+
+    /** @param array<array<mixed>> $lists By the key of their provider */
+    private function noticeOtherThanFields(array $lists): bool
+    {
+        $found = false;
+        foreach ($lists as $key => $fields) {
+            foreach ($fields as $field) {
+                if ($field instanceof FieldDefinition) {
+                    continue;
+                }
+
+                $found = true;
+                // A nested aggregate has named the provider itself.
+                if ($this->queryProviders[$key]::class !== self::class) {
+                    Deprecation::once(sprintf(
+                        '%s returns a field that is not a FieldDefinition object. GraphQLite 9 refuses it. Wrap it: '
+                        . 'new FieldDefinition([...]).',
+                        get_debug_type($this->queryProviders[$key]),
+                    ));
+                }
+
+                break;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The field each name leads to when webonyx reads the list
+     *
+     * @param array<FieldDefinition> $fields
+     *
+     * @return array<string, FieldDefinition>
+     */
+    private static function indexByName(array $fields): array
+    {
+        $fieldsByName = [];
+        foreach ($fields as $field) {
+            if (! isset($field->name)) {
+                continue;
+            }
+
+            $fieldsByName[$field->name] = $field;
+        }
+
+        return $fieldsByName;
     }
 
     public function findQuery(string $name): FieldDefinition|null

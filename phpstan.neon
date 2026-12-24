@@ -12,13 +12,13 @@ parameters:
         -
            message: '#phpDocumentor\\Reflection\\(Types\\Collection|PseudoTypes\\Generic)#'
            identifier: class.notFound
-           path: src/Mappers/Parameters/TypeHandler.php
+           paths:
+               - src/Mappers/Parameters/TypeHandler.php
+               - src/Mappers/Root/BaseTypeMapper.php
         -
            message: '#phpDocumentor\\Reflection\\PseudoTypes\\Generic#'
            identifier: class.notFound
-           paths:
-               - src/Mappers/Root/BaseTypeMapper.php
-               - src/Mappers/Root/IteratorTypeMapper.php
+           path: src/Mappers/Root/IteratorTypeMapper.php
         - "#PHPDoc tag \\@throws with type Psr\\\\Container\\\\ContainerExceptionInterface is not subtype of Throwable#"
         - "#Parameter .* of class ReflectionMethod constructor expects string(\\|null)?, object\\|string given.#"
         - "#PHPDoc tag @throws with type Psr\\\\SimpleCache\\\\InvalidArgumentException is not subtype of Throwable#"

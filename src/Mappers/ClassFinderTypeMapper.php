@@ -23,9 +23,12 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_reduce;
 use function assert;
+use function sprintf;
+use function str_starts_with;
 
 /**
  * Analyzes classes and uses the @Type annotation to find the types automatically.
@@ -157,6 +160,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                         throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendType);
                     }
                     $extendClassName = $targetType->getMappedClassName();
+                    $this->noticeExtensionByName($refClass->getName(), $typeName, $extendClassName);
                 }
 
                 // FIXME: $extendClassName === NULL!!!!!!
@@ -174,6 +178,37 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         );
 
         return $this->globExtendTypeMapperCache;
+    }
+
+    /** @param class-string<object>|null $extendClassName The class the extended type is mapped to */
+    private function noticeExtensionByName(string $extendingClassName, string $typeName, string|null $extendClassName): void
+    {
+        if ($extendClassName === null) {
+            if (str_starts_with($typeName, 'PorpaginasResult_')) {
+                Deprecation::once(sprintf(
+                    '%s extends the generated type "%s", which GraphQLite 9 refuses. Return a class of your own with #[Type] that '
+                    . 'wraps the result, and put the field there.',
+                    $extendingClassName,
+                    $typeName,
+                ));
+            }
+
+            return;
+        }
+
+        $defaultType = $this->getMaps()->getTypeByObjectClass($extendClassName);
+        if ($defaultType === null || $defaultType === $this->getMaps()->getTypeByGraphQLTypeName($typeName)) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '%1$s extends type "%2$s" by name, and its fields are also added to the default type of %3$s. GraphQLite 9 only '
+            . 'extends the named type. Declare the fields on the class that has the #[Type] of "%2$s" instead, and on an '
+            . '#[ExtendType(class: ...)] class as well if the default type needs them.',
+            $extendingClassName,
+            $typeName,
+            $extendClassName,
+        ));
     }
 
     /**

@@ -7,11 +7,15 @@ namespace TheCodingMachine\GraphQLite\Types;
 use GraphQL\Type\Definition\ResolveInfo;
 use InvalidArgumentException;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function get_class;
+use function get_debug_type;
 use function gettype;
 use function is_object;
+use function sprintf;
 
 /**
  * An object type built from the Type annotation
@@ -86,6 +90,20 @@ class TypeAnnotatedInterfaceType extends MutableInterfaceType
 
         if ($this->recursiveTypeMapper->canMapClassToType($className)) {
             return $this->recursiveTypeMapper->mapClassToType($className, null);
+        }
+
+        $interfaceName = $this->getMappedClassName();
+        if (
+            $interfaceName !== null
+            && $this->recursiveTypeMapper instanceof RecursiveTypeMapper
+            && $this->recursiveTypeMapper->hasMappedImplementation($interfaceName)
+        ) {
+            Deprecation::once(sprintf(
+                '%s was returned for GraphQL interface "%s" but has no GraphQL type, while other classes implementing it have one. '
+                . 'GraphQLite 9 throws here. Add #[Type] to it.',
+                get_debug_type($objectValue),
+                $this->name,
+            ));
         }
 
         return $this->recursiveTypeMapper->getGeneratedObjectTypeFromInterfaceType($this);

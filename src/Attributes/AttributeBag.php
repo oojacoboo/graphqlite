@@ -8,6 +8,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function assert;
 use function count;
@@ -61,6 +62,10 @@ class AttributeBag
             }
 
             $found[] = $attribute;
+        }
+
+        if ($found === []) {
+            Deprecation::unknownAttributeClass($attributeClass);
         }
 
         return $found;

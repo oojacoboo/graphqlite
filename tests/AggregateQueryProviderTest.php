@@ -2,6 +2,9 @@
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use GraphQL\Type\Definition\FieldDefinition;
+use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
@@ -129,6 +132,102 @@ class AggregateQueryProviderTest extends TestCase
             $this->assertSame([$field], $aggregate->getFields(Operation::Query));
             $this->assertSame([], $aggregate->getFields(Operation::Mutation));
             $this->assertSame([], $aggregate->getFields(Operation::Subscription));
+        }));
+    }
+
+    /** @param array<mixed> $fields */
+    private function providerOf(array $fields): QueryProviderInterface
+    {
+        return new class ($fields) implements QueryProviderInterface {
+            /** @param array<mixed> $fields */
+            public function __construct(private readonly array $fields)
+            {
+            }
+
+            public function getFields(Operation $operation): array
+            {
+                return $this->fields;
+            }
+
+            public function getQueries(): array
+            {
+                return $this->fields;
+            }
+
+            public function getMutations(): array
+            {
+                return $this->fields;
+            }
+
+            public function getSubscriptions(): array
+            {
+                return $this->fields;
+            }
+        };
+    }
+
+    #[TestWith([['total' => ['type' => 'Int']]])]
+    #[TestWith([[['name' => 'total', 'type' => 'Int']]])]
+    public function testFieldThatIsNotAnObjectIsReported(array $fields): void
+    {
+        $field = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
+        $aggregate = new AggregateQueryProvider([
+            $this->providerOf([$field]),
+            new AggregateQueryProvider([$this->providerOf($fields)]),
+        ]);
+
+        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $getter) {
+            $this->assertSame(
+                [
+                    QueryProviderInterface::class . '@anonymous returns a field that is not a FieldDefinition object. '
+                    . 'GraphQLite 9 refuses it. Wrap it: new FieldDefinition([...]).',
+                ],
+                $this->collectDeprecations(fn () => $this->assertCount(2, $aggregate->$getter())),
+            );
+        }
+    }
+
+    public function testFieldThatAnotherProviderAnswersInVersion9IsReported(): void
+    {
+        $fields = [];
+        foreach (['first', 'second', 'third'] as $description) {
+            $fields[] = new FieldDefinition(['name' => 'total', 'type' => Type::int(), 'description' => $description]);
+        }
+        // The key "total" keeps its place in front of the second field, so the second one is used now
+        $aggregate = new AggregateQueryProvider([
+            $this->providerOf(['total' => $fields[0]]),
+            $this->providerOf([$fields[1]]),
+            $this->providerOf(['total' => $fields[2]]),
+        ]);
+
+        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $getter) {
+            $this->assertSame(
+                [
+                    'Field "total" comes from more than one query provider. GraphQLite 9 always uses the last one and ignores '
+                    . 'array keys, which gives another field than now. Index the lists by field name, or remove the duplicate.',
+                ],
+                $this->collectDeprecations(fn () => $this->assertSame(['total' => $fields[2], 0 => $fields[1]], $aggregate->$getter())),
+            );
+        }
+    }
+
+    public function testDuplicateFieldThatStaysTheSameRaisesNothing(): void
+    {
+        $first = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
+        $second = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
+        $third = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
+
+        $this->assertSame([], $this->collectDeprecations(function () use ($first, $second, $third): void {
+            // Indexed by field name, as the notice asks for
+            $indexed = new AggregateQueryProvider([
+                $this->providerOf(['total' => $first]),
+                $this->providerOf(['total' => $second]),
+                $this->providerOf(['total' => $third]),
+            ]);
+            $this->assertSame(['total' => $third], $indexed->getQueries());
+
+            $withoutKeys = new AggregateQueryProvider([$this->providerOf([$first]), $this->providerOf([$second])]);
+            $this->assertSame([$first, $second], $withoutKeys->getQueries());
         }));
     }
 }

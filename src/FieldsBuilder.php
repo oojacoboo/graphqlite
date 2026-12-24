@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use Attribute;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\NonNull;
@@ -20,9 +21,12 @@ use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\Mutation;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
@@ -52,9 +56,11 @@ use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
+use Throwable;
 
 use function array_diff_key;
 use function array_fill_keys;
@@ -72,6 +78,7 @@ use function is_string;
 use function key;
 use function reset;
 use function rtrim;
+use function sprintf;
 use function trim;
 
 use const PHP_EOL;
@@ -82,6 +89,9 @@ use const PHP_EOL;
 class FieldsBuilder
 {
     private TypeHandler $typeMapper;
+
+    /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
+    private array $checkedForAccessAttributes = [];
 
     public function __construct(
         private readonly AnnotationReader $annotationReader,
@@ -274,6 +284,7 @@ class FieldsBuilder
     public function getInputFields(string $className, string $inputName, bool $isUpdate = false): array
     {
         $refClass = new ReflectionClass($className);
+        $this->noticeAccessAttributesOnClass($refClass);
 
         /** @var ReflectionMethod[]|ReflectionProperty[] $reflectorByFields */
         $reflectorByFields = [];
@@ -434,6 +445,8 @@ class FieldsBuilder
     private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $injectSource, string|null $typeName = null, string|null $declaredName = null): array
     {
         $refClass = new ReflectionClass($controller);
+        $this->noticeAccessAttributesOnClass($refClass);
+
         /** @var array<string, FieldDefinition> $queryList */
         $queryList = [];
 
@@ -501,6 +514,47 @@ class FieldsBuilder
         }
 
         return $queryList;
+    }
+
+    /** @param ReflectionClass<object> $refClass */
+    private function noticeAccessAttributesOnClass(ReflectionClass $refClass): void
+    {
+        for ($class = $refClass; $class !== false; $class = $class->getParentClass()) {
+            if (isset($this->checkedForAccessAttributes[$class->getName()])) {
+                return;
+            }
+
+            $this->checkedForAccessAttributes[$class->getName()] = true;
+            foreach (AnnotationReader::namesOf($class, Security::class, Logged::class, Right::class) as $attribute) {
+                if (self::isAllowedOnClasses($attribute)) {
+                    continue;
+                }
+
+                Deprecation::once(sprintf(
+                    '#[%s] on class %s has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each '
+                    . 'method or property it is meant for.',
+                    Deprecation::shortName($attribute),
+                    $class->getName(),
+                ));
+            }
+        }
+    }
+
+    /**
+     * Whether the attribute may be put on a class, so that its author reads it there; GraphQLite's own may not
+     *
+     * @param class-string<object> $attribute
+     */
+    private static function isAllowedOnClasses(string $attribute): bool
+    {
+        try {
+            $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
+
+            return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
+        } catch (Throwable) {
+            // PHP refuses to build this attribute, which 8.5 never did.
+            return true;
+        }
     }
 
     /**
@@ -769,6 +823,16 @@ class FieldsBuilder
                     );
                 } catch (FieldNotFoundException $e) {
                     throw FieldNotFoundException::wrapWithCallerInfo($e, $refClass->getName());
+                }
+
+                if (! $refMethod->isPublic()) {
+                    Deprecation::once(sprintf(
+                        '#[SourceField(name: "%s")] uses %s::%s(), which is not public. GraphQLite 9 skips it. Make the method public, or '
+                        . 'name another one with sourceName.',
+                        $sourceField->getName(),
+                        $objectRefClass->getName(),
+                        $refMethod->getName(),
+                    ));
                 }
 
                 $docBlockObj = $this->docBlockFactory->create($refMethod);
@@ -1156,7 +1220,7 @@ class FieldsBuilder
                 $type = $args[$name]->getType();
                 // A setter is not called when its field is omitted, so its PHP default never becomes the GraphQL
                 // default; a field whose setter has one can only be optional by being nullable.
-                if (($isUpdate || $this->isOptionalBySetterDefault($parameters, $name)) && $type instanceof NonNull) {
+                if ($type instanceof NonNull && ($isUpdate || $this->isOptionalBySetterDefault($parameters, $name))) {
                     $type = $type->getWrappedType();
                 }
             }
@@ -1316,7 +1380,7 @@ class FieldsBuilder
     }
 
     /**
-     * Whether a setter's own default makes its field optional; a type named with #[UseInputType] is published as written
+     * Whether a setter's own default makes its non-null field optional; a type named with #[UseInputType] is published as written
      *
      * @param ReflectionParameter[] $parameters
      */
@@ -1324,7 +1388,23 @@ class FieldsBuilder
     {
         foreach ($parameters as $parameter) {
             if ($parameter->getName() === $name) {
-                return $parameter->isDefaultValueAvailable() && AnnotationReader::named($parameter, UseInputType::class) === null;
+                if (! $parameter->isDefaultValueAvailable() || AnnotationReader::named($parameter, UseInputType::class) !== null) {
+                    return false;
+                }
+
+                foreach (AnnotationReader::namesOf($parameter, UseInputType::class) as $attribute) {
+                    Deprecation::once(sprintf(
+                        '#[%s] on parameter $%s of %s::%s() extends #[UseInputType] and names a type that is not null, but the field '
+                        . 'is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so '
+                        . 'the field becomes required. Name the type without "!" to keep it optional.',
+                        Deprecation::shortName($attribute),
+                        $name,
+                        $parameter->getDeclaringClass()?->getName(),
+                        $parameter->getDeclaringFunction()->getName(),
+                    ));
+                }
+
+                return true;
             }
         }
 

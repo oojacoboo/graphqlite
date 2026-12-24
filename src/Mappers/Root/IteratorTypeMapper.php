@@ -18,16 +18,20 @@ use phpDocumentor\Reflection\PseudoTypes\Generic;
 use phpDocumentor\Reflection\Type;
 use phpDocumentor\Reflection\Types\Array_;
 use phpDocumentor\Reflection\Types\Compound;
+use phpDocumentor\Reflection\Types\Iterable_;
+use phpDocumentor\Reflection\Types\Null_;
 use phpDocumentor\Reflection\Types\Object_;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function assert;
 use function count;
 use function iterator_to_array;
+use function sprintf;
 
 /**
  * This root type mapper is used when one of the types (in a compound type) is an iterator.
@@ -68,6 +72,16 @@ class IteratorTypeMapper implements RootTypeMapperInterface
         }
         assert($result instanceof OutputType);
         assert(! $result instanceof NonNull);
+        if ($this->leavesOutMembers($type)) {
+            Deprecation::once(sprintf(
+                'The %s %s of %s is published as "%s", leaving out its other members. GraphQLite 9 publishes a union of '
+                . 'all of them or refuses it. Return one type, or set outputType.',
+                $reflector instanceof ReflectionProperty ? 'type' : 'return type',
+                $type,
+                self::describe($reflector),
+                $result->toString(),
+            ));
+        }
 
         return $result;
     }
@@ -94,7 +108,48 @@ class IteratorTypeMapper implements RootTypeMapperInterface
             return $this->next->toGraphQLInputType($type, $subType, $argumentName, $reflector, $docBlockObj);
         }
         assert($result instanceof InputType);
+        if ($this->leavesOutMembers($type)) {
+            Deprecation::once(sprintf(
+                '%s has type %s and is published as "%s". GraphQLite 9 refuses it as an input union. Keep one '
+                . 'class, or one class and one array.',
+                $reflector instanceof ReflectionProperty
+                    ? 'Property ' . self::describe($reflector)
+                    : 'Parameter $' . $argumentName . ' of ' . self::describe($reflector),
+                $type,
+                $result->toString(),
+            ));
+        }
+
         return $result;
+    }
+
+    /**
+     * Whether a compound with an iterable class has more members than the class and the array of its items
+     *
+     * @param Compound<Type> $type
+     */
+    private function leavesOutMembers(Compound $type): bool
+    {
+        $members = [];
+        foreach ($type as $member) {
+            if ($member instanceof Null_ || ($member instanceof Iterable_ && (string) $member === 'iterable')) {
+                continue;
+            }
+
+            $members[] = $member;
+        }
+
+        if (count($members) !== 2) {
+            return count($members) > 2;
+        }
+
+        return $this->getTypeInArray($members[0]) === null && $this->getTypeInArray($members[1]) === null;
+    }
+
+    private static function describe(ReflectionMethod|ReflectionProperty $reflector): string
+    {
+        return $reflector->getDeclaringClass()->getName() . '::'
+            . ($reflector instanceof ReflectionProperty ? '$' . $reflector->getName() : $reflector->getName() . '()');
     }
 
     /**

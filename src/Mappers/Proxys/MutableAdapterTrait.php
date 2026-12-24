@@ -12,8 +12,11 @@ use GraphQL\Type\Definition\ObjectType;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use function array_intersect_key;
 use function array_keys;
 use function get_class;
+use function sprintf;
 
 /**
  * @internal
@@ -116,15 +119,21 @@ trait MutableAdapterTrait
             }
 
             $this->finalFields = $this->type->getFields();
+            $addedFields = [];
             foreach ($this->fieldsCallables as $fieldsCallable) {
-                /**
-                 * @var FieldDefinition[] $fields
-                 */
-                $fields =  FieldDefinition::defineFieldMap($this, $fieldsCallable()) + $this->finalFields;
+                /** @var array<string,FieldDefinition> $fields */
+                $fields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
+                foreach (array_keys(array_intersect_key($fields, $addedFields)) as $fieldName) {
+                    Deprecation::once(sprintf(
+                        'Field "%s" is added to type "%s" by more than one #[ExtendType] class. The last one is used now, the first one '
+                        . 'in GraphQLite 9. Keep it in one class.',
+                        $fieldName,
+                        $this->name,
+                    ));
+                }
 
-
-
-                $this->finalFields = $fields;
+                $addedFields += $fields;
+                $this->finalFields = $fields + $this->finalFields;
             }
             if (empty($this->finalFields)) {
                 throw NoFieldsException::create($this->name);

@@ -9,6 +9,8 @@ use DateInterval;
 use Psr\SimpleCache\CacheInterface;
 use Psr\SimpleCache\InvalidArgumentException;
 use function md5;
+use function sprintf;
+use function strpbrk;
 use function substr;
 
 /**
@@ -37,7 +39,7 @@ class NamespacedCache implements CacheInterface
      */
     public function get($key, $default = null):mixed
     {
-        return $this->cache->get($this->namespace . $key, $default);
+        return $this->cache->get($this->namespacedKey($key), $default);
     }
 
     /**
@@ -55,7 +57,7 @@ class NamespacedCache implements CacheInterface
      */
     public function set($key, $value, $ttl = null): bool
     {
-        return $this->cache->set($this->namespace . $key, $value, $ttl);
+        return $this->cache->set($this->namespacedKey($key), $value, $ttl);
     }
 
     /**
@@ -69,7 +71,7 @@ class NamespacedCache implements CacheInterface
      */
     public function delete($key): bool
     {
-        return $this->cache->delete($this->namespace . $key);
+        return $this->cache->delete($this->namespacedKey($key));
     }
 
     /**
@@ -121,7 +123,7 @@ class NamespacedCache implements CacheInterface
     {
         $namespacedValues = [];
         foreach ($values as $key => $value) {
-            $namespacedValues[$this->namespace . $key] = $value;
+            $namespacedValues[$this->namespacedKey($key)] = $value;
         }
 
         return $this->cache->setMultiple($namespacedValues, $ttl);
@@ -156,7 +158,7 @@ class NamespacedCache implements CacheInterface
      */
     public function has($key): bool
     {
-        return $this->cache->has($this->namespace . $key);
+        return $this->cache->has($this->namespacedKey($key));
     }
 
     /**
@@ -168,9 +170,23 @@ class NamespacedCache implements CacheInterface
     {
         $namespacedKeys = [];
         foreach ($keys as $key) {
-            $namespacedKeys[] = $this->namespace . $key;
+            $namespacedKeys[] = $this->namespacedKey($key);
         }
 
         return $namespacedKeys;
+    }
+
+    private function namespacedKey(mixed $key): string
+    {
+        $key = (string) $key;
+        if (strpbrk($key, '{}()/\\@:') !== false) {
+            // Keys can be without number in a long-running worker, so only the first one is reported.
+            Deprecation::once(sprintf(
+                'Cache key "%s" contains one of {}()/\@: which PSR-16 reserves. GraphQLite 9 refuses it. Replace them.',
+                $key,
+            ), topic: self::class);
+        }
+
+        return $this->namespace . $key;
     }
 }

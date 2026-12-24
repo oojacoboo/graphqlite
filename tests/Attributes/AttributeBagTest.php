@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 use Attribute;
 use GraphQL\GraphQL;
 use GraphQL\Utils\SchemaPrinter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -18,6 +19,7 @@ use TheCodingMachine\GraphQLite\Annotations\Cost;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Right;
@@ -31,6 +33,7 @@ use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
 final class AttributeBagTest extends TestCase
 {
@@ -184,5 +187,33 @@ class TaggedElements
 
     public function parameters(#[Unmarked('parameter')] #[HideParameter] #[ForField] int $tagged = 0): void
     {
+    }
+
+    /** @param callable(string): mixed $ask */
+    #[DataProvider('askProvider')]
+    public function testAskingForAClassThatDoesNotExistIsReported(callable $ask): void
+    {
+        $this->assertSame(
+            ['Attributes of class "Optional\Package\Tag" were asked for, which does not exist. GraphQLite 9 throws. Check class_exists() first.'],
+            $this->collectDeprecations(static fn () => $ask('Optional\Package\Tag')),
+        );
+        $this->assertSame([], $this->collectDeprecations(static function () use ($ask): void {
+            // Exists but is not found, as a class and as an interface
+            $ask(Right::class);
+            $ask(MiddlewareAnnotationInterface::class);
+            // Exists but cannot be loaded, because the package of its interface is not installed
+            $ask(Broken::class);
+        }));
+    }
+
+    /** @return iterable<string, array{callable(string): mixed}> */
+    public static function askProvider(): iterable
+    {
+        yield 'AttributeBag::all()' => [(new AttributeBag())->all(...)];
+        yield 'AttributeBag::get()' => [(new AttributeBag())->get(...)];
+        yield 'MiddlewareAnnotations::getAnnotationsByType()' => [(new MiddlewareAnnotations([]))->getAnnotationsByType(...)];
+        yield 'MiddlewareAnnotations::getAnnotationByType()' => [(new MiddlewareAnnotations([]))->getAnnotationByType(...)];
+        yield 'ParameterAnnotations::getAnnotationsByType()' => [(new ParameterAnnotations([]))->getAnnotationsByType(...)];
+        yield 'ParameterAnnotations::getAnnotationByType()' => [(new ParameterAnnotations([]))->getAnnotationByType(...)];
     }
 }

@@ -31,6 +31,7 @@ use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
 use function array_diff_key;
 use function array_filter;
@@ -43,6 +44,7 @@ use function count;
 use function get_class;
 use function is_a;
 use function reset;
+use function sprintf;
 use function str_replace;
 
 /** @deprecated Use {@see AttributeReader::all()} or {@see AttributeReader::first()}. Removed in GraphQLite 9. */
@@ -85,6 +87,64 @@ class AnnotationReader
     }
 
     /**
+     * The names of the attributes that are one of the given classes or extend it, found without building them
+     *
+     * For the notices only: an attribute whose own parent or interface is not installed is left out, because 8.5 never
+     * loaded it.
+     *
+     * @internal
+     *
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter $element
+     * @param class-string<object> ...$annotationClasses
+     *
+     * @return list<class-string<object>>
+     */
+    public static function namesOf(
+        ReflectionClass|ReflectionMethod|ReflectionParameter $element,
+        string ...$annotationClasses,
+    ): array {
+        $names = [];
+        foreach ($element->getAttributes() as $attribute) {
+            $name = $attribute->getName();
+            foreach ($annotationClasses as $annotationClass) {
+                try {
+                    if (! is_a($name, $annotationClass, true)) {
+                        continue;
+                    }
+                } catch (Throwable) {
+                    break;
+                }
+
+                $names[] = $name;
+                break;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * An attribute that extends the one that was looked for, where only that very class is read
+     *
+     * @param ReflectionClass<object>|ReflectionMethod $element
+     * @param class-string<object> $annotationClass
+     */
+    private static function noticeSubclass(ReflectionClass|ReflectionMethod $element, string $annotationClass): void
+    {
+        foreach (self::namesOf($element, $annotationClass) as $name) {
+            Deprecation::once(sprintf(
+                '#[%s] on %s extends #[%s] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the '
+                . 'printed schema when you upgrade, or stop extending the attribute.',
+                Deprecation::shortName($name),
+                $element instanceof ReflectionMethod
+                    ? $element->getDeclaringClass()->getName() . '::' . $element->getName() . '()'
+                    : $element->getName(),
+                Deprecation::shortName($annotationClass),
+            ));
+        }
+    }
+
+    /**
      * Returns a class annotation. Does not look in the parent class.
      *
      * @param ReflectionClass<object> $refClass
@@ -100,6 +160,8 @@ class AnnotationReader
     {
         $attribute = self::named($refClass, $annotationClass);
         if (! $attribute) {
+            self::noticeSubclass($refClass, $annotationClass);
+
             return null;
         }
         $instance = $attribute->newInstance();
@@ -122,6 +184,9 @@ class AnnotationReader
         $attribute = self::named($refMethod, $annotationClass);
         if (! $attribute) {
             $this->methodAnnotationCache[$cacheKey] = null;
+            if ($annotationClass === Factory::class || $annotationClass === Decorate::class) {
+                self::noticeSubclass($refMethod, $annotationClass);
+            }
 
             return null;
         }

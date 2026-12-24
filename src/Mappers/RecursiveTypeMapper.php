@@ -23,6 +23,7 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ObjectFromInterfaceType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use Throwable;
 use TypeError;
 
 use function array_flip;
@@ -31,6 +32,8 @@ use function assert;
 use function class_implements;
 use function get_parent_class;
 use function in_array;
+use function interface_exists;
+use function is_subclass_of;
 
 /**
  * This class wraps a TypeMapperInterface into a RecursiveTypeMapperInterface.
@@ -39,6 +42,8 @@ use function in_array;
  */
 class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 {
+    private const INTERFACE_MAP_CACHE_KEY = 'recursiveTypeMapper_interfaceToClassNameMap';
+
     /**
      * An array mapping a class name to the MappedClass instance (useful to know if the class has children)
      *
@@ -63,6 +68,9 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 
     /** @var array<string, class-string<object>> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
     private array|null $interfaceToClassNameMap = null;
+
+    /** @var array<string, bool> Key: a PHP interface, value: whether a mapped class implements it */
+    private array $mappedImplementations = [];
 
     public function __construct(
         private TypeMapperInterface $typeMapper,
@@ -196,7 +204,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     private function getInterfaceToClassNameMap(): array
     {
         if ($this->interfaceToClassNameMap === null) {
-            $key = 'recursiveTypeMapper_interfaceToClassNameMap';
+            $key = self::INTERFACE_MAP_CACHE_KEY;
             $this->interfaceToClassNameMap = $this->cache->get($key);
             if ($this->interfaceToClassNameMap === null) {
                 $this->interfaceToClassNameMap = $this->buildInterfaceToClassNameMap();
@@ -207,6 +215,38 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         }
 
         return $this->interfaceToClassNameMap;
+    }
+
+    /**
+     * Whether a class with a GraphQL type implements the PHP interface; another interface below it does not count.
+     *
+     * @internal
+     */
+    public function hasMappedImplementation(string $interfaceName): bool
+    {
+        return $this->mappedImplementations[$interfaceName] ??= $this->findMappedImplementation($interfaceName);
+    }
+
+    private function findMappedImplementation(string $interfaceName): bool
+    {
+        // The cached map saves loading every class when nothing is mapped below the interface. It is not built here,
+        // because that maps types.
+        $map = $this->interfaceToClassNameMap ?? $this->cache->get(self::INTERFACE_MAP_CACHE_KEY);
+        if ($map !== null && ! in_array($interfaceName, $map, true)) {
+            return false;
+        }
+
+        foreach ($this->typeMapper->getSupportedClasses() as $className) {
+            try {
+                if (is_subclass_of($className, $interfaceName) && ! interface_exists($className)) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // A class that cannot be loaded does not matter to the value being resolved.
+            }
+        }
+
+        return false;
     }
 
     public function getGeneratedObjectTypeFromInterfaceType(MutableInterfaceType $type): MutableObjectType
