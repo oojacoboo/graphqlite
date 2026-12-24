@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations\Exceptions;
 
 use InvalidArgumentException;
 
+use function class_alias;
 use function sprintf;
 
 class ClassNotFoundException extends InvalidArgumentException
@@ -25,3 +26,5 @@ class ClassNotFoundException extends InvalidArgumentException
         return new self($e->getMessage() . " defined in #[ExtendType] attribute of class '" . $className . "'");
     }
 }
+
+class_alias(ClassNotFoundException::class, 'TheCodingMachine\GraphQLite\Attributes\Exceptions\ClassNotFoundException');

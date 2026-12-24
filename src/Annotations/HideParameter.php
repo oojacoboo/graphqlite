@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function ltrim;
 
 /**
@@ -36,3 +37,5 @@ class HideParameter implements ParameterAnnotationInterface
         return $this->for;
     }
 }
+
+class_alias(HideParameter::class, 'TheCodingMachine\GraphQLite\Attributes\HideParameter');

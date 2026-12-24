@@ -11,14 +11,19 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\QueryField;
+use WeakMap;
 
 use function assert;
+use function is_object;
 
 /**
  * Typically the first parameter of "self" fields or the second parameter of "external" fields that will be filled with the data fetched from the prefetch method.
  */
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
+    /** @var WeakMap<object, PrefetchBuffer>|null By GraphQL context, so an operation's data goes away with its context */
+    private WeakMap|null $buffers = null;
+
     /**
      * @param callable $resolver
      * @param array<string, ParameterInterface> $parameters Indexed by argument name.
@@ -36,13 +41,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         assert($source !== null);
 
-        // The PrefetchBuffer must be tied to the current request execution. The only object we have for this is $context
-        // $context MUST be a ContextInterface
-        if (! $context instanceof ContextInterface) {
-            throw new GraphQLRuntimeException('When using "prefetch", you should ensure that the GraphQL execution "context" (passed to the GraphQL::executeQuery method) is an instance of \TheCodingMachine\GraphQLite\Context\Context');
-        }
-
-        $prefetchBuffer = $context->getPrefetchBuffer($this);
+        $prefetchBuffer = $this->bufferFor($context);
         $prefetchBuffer->register($source, $args, $info);
 
         // The way this works is simple: GraphQL first iterates over every requested field and calls ->resolve()
@@ -59,6 +58,25 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
 
             return $prefetchBuffer->getResult($source, $args, $info);
         });
+    }
+
+    /** The buffer of the operation being executed; the context is the only object that belongs to it */
+    private function bufferFor(mixed $context): PrefetchBuffer
+    {
+        if ($context instanceof ContextInterface) {
+            return $context->getPrefetchBuffer($this);
+        }
+
+        if (! is_object($context)) {
+            throw new GraphQLRuntimeException(
+                'A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for '
+                . 'instance new \TheCodingMachine\GraphQLite\Context\Context().',
+            );
+        }
+
+        $buffers = $this->buffers ??= new WeakMap();
+
+        return $buffers[$context] ??= new PrefetchBuffer();
     }
 
     /** @param array<string, mixed> $args */

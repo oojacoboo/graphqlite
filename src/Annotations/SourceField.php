@@ -6,9 +6,13 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_map;
+use function class_alias;
 use function is_array;
+use function sprintf;
 
 /**
  * SourceFields are fields that are directly source from the base object into GraphQL.
@@ -16,6 +20,8 @@ use function is_array;
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class SourceField implements SourceFieldInterface
 {
+    use ListsAttributes;
+
     private string $name;
 
     private string|null $outputType = null;
@@ -32,10 +38,12 @@ class SourceField implements SourceFieldInterface
     private array $parameterAnnotations;
 
     /**
-     * @param mixed[] $attributes
-     * @param array<MiddlewareAnnotationInterface|ParameterAnnotationInterface> $annotations
+     * @param mixed[] $attributes The attributes of the field, as a list of objects
+     * @param array<MiddlewareAnnotationInterface|ParameterAnnotationInterface> $annotations Deprecated: use $attributes
+     * and $parameterAttributes. Removed in GraphQLite 9.
+     * @param array<string, list<object>> $parameterAttributes Key: the name of the parameter
      */
-    public function __construct(array $attributes = [], string|null $name = null, string|null $outputType = null, string|null $phpType = null, string|null $description = null, string|null $sourceName = null, array $annotations = [])
+    public function __construct(array $attributes = [], string|null $name = null, string|null $outputType = null, string|null $phpType = null, string|null $description = null, string|null $sourceName = null, array $annotations = [], array $parameterAttributes = [])
     {
         $name = $name ?? $attributes['name'] ?? null;
         if ($name === null) {
@@ -51,7 +59,12 @@ class SourceField implements SourceFieldInterface
         if ($this->outputType && $this->phpType) {
             throw new BadMethodCallException('In a #[SourceField] attribute, you cannot use the outputType and the phpType at the same time. For instance: "#[SourceField(name: \'phone\', outputType: \'String!\')]" or "#[SourceField(name: \'phone\', phpType: \'string\')]"');
         }
-        $middlewareAnnotations = [];
+        $holder = sprintf('#[SourceField(name: "%s")]', $this->name);
+        $middlewareAnnotations = self::listedAttributes(
+            $attributes,
+            $holder,
+            'Pass it as parameterAttributes: ["parameterName" => [...]].',
+        );
         $parameterAnnotations = [];
         $annotations = $annotations ?: $attributes['annotations'] ?? [];
         if (! is_array($annotations)) {
@@ -65,6 +78,23 @@ class SourceField implements SourceFieldInterface
             } else {
                 throw new BadMethodCallException('The #[SourceField] attribute\'s "annotations" attribute must be passed an array of annotations implementing either MiddlewareAnnotationInterface or ParameterAnnotationInterface."');
             }
+        }
+        if ($annotations !== []) {
+            Deprecation::once(sprintf(
+                '#[SourceField(name: "%s", annotations: [...])] is deprecated and refused in GraphQLite 9. Pass field attributes '
+                . 'as attributes: [...]%s.',
+                $this->name,
+                $parameterAnnotations === []
+                    ? ''
+                    : ' and parameter attributes as parameterAttributes: ["parameterName" => [...]]',
+            ));
+        }
+        foreach ($parameterAttributes as $parameter => $attributesOfParameter) {
+            $parameterAnnotations[$parameter] = [
+                ...$parameterAnnotations[$parameter] ??
+            [],
+                ...self::expectObjects($attributesOfParameter, sprintf('The attributes of parameter "%s" in %s', $parameter, $holder)),
+            ];
         }
         $this->middlewareAnnotations = new MiddlewareAnnotations($middlewareAnnotations);
         $this->parameterAnnotations = array_map(static function (array $parameterAnnotationsForAttribute): ParameterAnnotations {
@@ -110,12 +140,28 @@ class SourceField implements SourceFieldInterface
         return $this->sourceName;
     }
 
+    public function getAttributes(): AttributeBag
+    {
+        return $this->middlewareAnnotations;
+    }
+
+    /** @return array<string, AttributeBag> Key: the name of the parameter */
+    public function getParameterAttributes(): array
+    {
+        return $this->parameterAnnotations;
+    }
+
+    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
     public function getMiddlewareAnnotations(): MiddlewareAnnotations
     {
         return $this->middlewareAnnotations;
     }
 
-    /** @return array<string, ParameterAnnotations> Key: the name of the attribute */
+    /**
+     * @deprecated Use {@see getParameterAttributes()}. Removed in GraphQLite 9.
+     *
+     * @return array<string, ParameterAnnotations> Key: the name of the attribute
+     */
     public function getParameterAnnotations(): array
     {
         return $this->parameterAnnotations;
@@ -126,3 +172,5 @@ class SourceField implements SourceFieldInterface
         return false;
     }
 }
+
+class_alias(SourceField::class, 'TheCodingMachine\GraphQLite\Attributes\SourceField');

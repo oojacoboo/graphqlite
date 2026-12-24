@@ -7,6 +7,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
+use function class_alias;
+
 /**
  * Factories are methods used to declare GraphQL input types.
  */
@@ -64,3 +66,5 @@ class Factory
         return $this->description;
     }
 }
+
+class_alias(Factory::class, 'TheCodingMachine\GraphQLite\Attributes\Factory');

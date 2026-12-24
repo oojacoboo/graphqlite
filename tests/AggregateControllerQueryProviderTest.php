@@ -4,6 +4,7 @@ namespace TheCodingMachine\GraphQLite\Tests;
 
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\AggregateControllerQueryProvider;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
 
 class AggregateControllerQueryProviderTest extends AbstractQueryProvider
@@ -39,5 +40,12 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
 
         $subscriptions = $aggregateQueryProvider->getSubscriptions();
         $this->assertCount(2, $subscriptions);
+
+        $this->assertSame(array_keys($queries), array_keys($aggregateQueryProvider->getFields(Operation::Query)));
+        $this->assertSame(array_keys($mutations), array_keys($aggregateQueryProvider->getFields(Operation::Mutation)));
+        $this->assertSame(array_keys($subscriptions), array_keys($aggregateQueryProvider->getFields(Operation::Subscription)));
+        $this->assertSame(array_keys($queries), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Query)));
+        $this->assertSame(array_keys($mutations), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Mutation)));
+        $this->assertSame(array_keys($subscriptions), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Subscription)));
     }
 }

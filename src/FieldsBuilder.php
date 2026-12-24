@@ -116,12 +116,34 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
+    public function getOperations(object $controller, Operation $operation): array
+    {
+        return match ($operation) {
+            Operation::Query => $this->getQueries($controller),
+            Operation::Mutation => $this->getMutations($controller),
+            Operation::Subscription => $this->getSubscriptions($controller),
+        };
+    }
+
+    /**
+     * @deprecated Use {@see getOperations()} with Operation::Query. Removed in GraphQLite 9.
+     *
+     * @return array<string, FieldDefinition>
+     *
+     * @throws ReflectionException
+     * @throws CannotMapTypeExceptionInterface
+     * @throws InvalidArgumentException
+     *
+     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
+     */
     public function getQueries(object $controller): array
     {
         return $this->getFieldsByAnnotations($controller, Query::class, false);
     }
 
     /**
+     * @deprecated Use {@see getOperations()} with Operation::Mutation. Removed in GraphQLite 9.
+     *
      * @return array<string, FieldDefinition>
      *
      * @throws ReflectionException
@@ -136,6 +158,8 @@ class FieldsBuilder
     }
 
     /**
+     * @deprecated Use {@see getOperations()} with Operation::Subscription. Removed in GraphQLite 9.
+     *
      * @return array<string, FieldDefinition>
      *
      * @throws ReflectionException
@@ -982,15 +1006,18 @@ class FieldsBuilder
         if (! empty($additionalParameterAnnotations)) {
             $refParameter = reset($refParameters);
             foreach ($additionalParameterAnnotations as $parameterName => $parameterAnnotations) {
-                foreach ($parameterAnnotations->getAllAnnotations() as $annotation) {
-                    $refMethod = $refParameter->getDeclaringFunction();
-                    assert($refMethod instanceof ReflectionMethod);
-                    throw InvalidParameterException::parameterNotFoundFromSourceField(
-                        $refParameter->getName(),
-                        $annotation::class,
-                        $refMethod,
-                    );
+                $annotation = $parameterAnnotations->firstGiven();
+                if ($annotation === null) {
+                    continue;
                 }
+
+                $refMethod = $refParameter->getDeclaringFunction();
+                assert($refMethod instanceof ReflectionMethod);
+                throw InvalidParameterException::parameterNotFoundFromSourceField(
+                    $refParameter->getName(),
+                    $annotation::class,
+                    $refMethod,
+                );
             }
         }
 
@@ -1297,7 +1324,7 @@ class FieldsBuilder
     {
         foreach ($parameters as $parameter) {
             if ($parameter->getName() === $name) {
-                return $parameter->isDefaultValueAvailable() && $parameter->getAttributes(UseInputType::class) === [];
+                return $parameter->isDefaultValueAvailable() && AnnotationReader::named($parameter, UseInputType::class) === null;
             }
         }
 

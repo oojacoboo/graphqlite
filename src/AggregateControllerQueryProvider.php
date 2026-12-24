@@ -21,6 +21,8 @@ use function sort;
  */
 class AggregateControllerQueryProvider implements QueryProviderInterface
 {
+    use QueryProviderFields;
+
     /**
      * @param iterable<string>   $controllers          A list of controllers name in the container.
      * @param ContainerInterface $controllersContainer The container we will fetch controllers from.

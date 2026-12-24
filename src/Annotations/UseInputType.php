@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function is_string;
 use function ltrim;
 
@@ -57,3 +58,5 @@ class UseInputType implements ParameterAnnotationInterface
         return $this->inputType;
     }
 }
+
+class_alias(UseInputType::class, 'TheCodingMachine\GraphQLite\Attributes\UseInputType');

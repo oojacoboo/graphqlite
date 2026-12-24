@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\InputFieldDirective;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -16,7 +15,6 @@ final class SanitizedDirective implements InputFieldDirective
     {
         return new DirectiveDefinition(
             name: 'sanitized',
-            locations: [DirectiveLocation::INPUT_FIELD_DEFINITION],
         );
     }
 }

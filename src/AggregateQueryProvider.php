@@ -6,19 +6,25 @@ namespace TheCodingMachine\GraphQLite;
 
 use Closure;
 use GraphQL\Type\Definition\FieldDefinition;
+use ReflectionClass;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_filter;
 use function array_map;
 use function array_merge;
 use function array_reverse;
+use function get_debug_type;
 use function is_array;
 use function iterator_to_array;
+use function sprintf;
 
 /**
  * A query provider that aggregates several query providers together.
  */
 class AggregateQueryProvider implements LazyQueryProviderInterface
 {
+    use QueryProviderFields;
+
     /** @var QueryProviderInterface[] */
     private array $queryProviders;
 
@@ -35,6 +41,36 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
         $this->queryProviders = is_array($queryProviders)
             ? $queryProviders
             : iterator_to_array($queryProviders);
+
+        foreach ($this->queryProviders as $queryProvider) {
+            if (! self::hasFieldsBehindGettersOnly($queryProvider)) {
+                continue;
+            }
+
+            Deprecation::once(sprintf(
+                '%s only provides fields through getQueries(), getMutations() and getSubscriptions(), which GraphQLite 9 no '
+                . 'longer calls. Add getFields(Operation $operation) and let the three methods call it.',
+                get_debug_type($queryProvider),
+            ));
+        }
+    }
+
+    /** Whether getFields() is missing, or declared above a getter that overrides what it answers */
+    private static function hasFieldsBehindGettersOnly(QueryProviderInterface $queryProvider): bool
+    {
+        $refClass = new ReflectionClass($queryProvider);
+        if (! $refClass->hasMethod('getFields')) {
+            return true;
+        }
+
+        $fieldsClass = $refClass->getMethod('getFields')->getDeclaringClass();
+        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $getter) {
+            if ($refClass->getMethod($getter)->getDeclaringClass()->isSubclassOf($fieldsClass)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return QueryField[] */

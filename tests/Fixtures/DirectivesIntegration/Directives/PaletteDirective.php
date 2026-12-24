@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
 
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -20,7 +19,6 @@ final class PaletteDirective implements EnumTypeDirective
     {
         return new DirectiveDefinition(
             name: 'palette',
-            locations: [DirectiveLocation::ENUM],
         );
     }
 }

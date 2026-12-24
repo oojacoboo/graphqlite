@@ -209,7 +209,7 @@ name           | *yes*       | string | The name of the field.
 phpType     | *no*(*)       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If not set, no description will be shown.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
 
 (*) **Note**: `outputType` and `phpType` are mutually exclusive. You MUST provide one of them.
 
@@ -292,7 +292,8 @@ name           | *yes*       | string | The name of the field.
 phpType        | *no*       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If it's empty PHP doc comment of the method in the source class is used instead.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
+parameterAttributes | *no*  | array\<string, array\<object\>\>  | The attributes that apply to a parameter of the method, with the name of the parameter as the key. Needs GraphQLite 8.6.
 
 **Note**: `outputType` and `phpType` are mutually exclusive.
 

@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function ltrim;
 
 /**
@@ -36,3 +37,5 @@ class InjectUser implements ParameterAnnotationInterface
         return $this->for;
     }
 }
+
+class_alias(InjectUser::class, 'TheCodingMachine\GraphQLite\Attributes\InjectUser');

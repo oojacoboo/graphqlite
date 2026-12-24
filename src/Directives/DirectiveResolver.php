@@ -13,7 +13,12 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 
+use function array_filter;
 use function array_map;
+use function array_values;
+use function is_a;
+
+use const ARRAY_FILTER_USE_KEY;
 
 /**
  * Turns a validated directive class into the pieces the registry caches: its constructor arguments,
@@ -25,6 +30,34 @@ use function array_map;
  */
 final class DirectiveResolver
 {
+    /** The location each interface puts a directive on, in the order they are published */
+    public const FAMILY_LOCATIONS = [
+        FieldDirective::class => DirectiveLocation::FIELD_DEFINITION,
+        InputFieldDirective::class => DirectiveLocation::INPUT_FIELD_DEFINITION,
+        ObjectTypeDirective::class => DirectiveLocation::OBJECT,
+        InputObjectTypeDirective::class => DirectiveLocation::INPUT_OBJECT,
+        EnumTypeDirective::class => DirectiveLocation::ENUM,
+        EnumValueDirective::class => DirectiveLocation::ENUM_VALUE,
+    ];
+
+    /**
+     * The locations the definition lists, or those of the interfaces the class implements when it lists none
+     *
+     * @return list<DirectiveLocation>
+     */
+    public static function locations(string $directiveClass, DirectiveDefinition $definition): array
+    {
+        if ($definition->locations !== []) {
+            return $definition->locations;
+        }
+
+        return array_values(array_filter(
+            self::FAMILY_LOCATIONS,
+            static fn (string $interface): bool => is_a($directiveClass, $interface, true),
+            ARRAY_FILTER_USE_KEY,
+        ));
+    }
+
     /**
      * @param class-string<TypeSystemDirective> $directiveClass
      *
@@ -38,7 +71,7 @@ final class DirectiveResolver
         // Built-in directives are declared by webonyx, so there's no directive to register for them.
         $webonyxDirective = $definition->builtIn
             ? null
-            : self::buildWebonyxDirective($definition, $arguments, self::isRepeatable($reflection));
+            : self::buildWebonyxDirective($definition, self::locations($directiveClass, $definition), $arguments, self::isRepeatable($reflection));
 
         return new ResolvedDirective($definition, $arguments, $webonyxDirective);
     }
@@ -115,8 +148,11 @@ final class DirectiveResolver
         return (DirectiveReflection::attributeFlags($reflection) & Attribute::IS_REPEATABLE) === Attribute::IS_REPEATABLE;
     }
 
-    /** @param list<ResolvedDirectiveArgument> $arguments */
-    private static function buildWebonyxDirective(DirectiveDefinition $definition, array $arguments, bool $repeatable): WebonyxDirective
+    /**
+     * @param list<DirectiveLocation> $locations
+     * @param list<ResolvedDirectiveArgument> $arguments
+     */
+    private static function buildWebonyxDirective(DirectiveDefinition $definition, array $locations, array $arguments, bool $repeatable): WebonyxDirective
     {
         $argsConfig = [];
         foreach ($arguments as $argument) {
@@ -132,7 +168,7 @@ final class DirectiveResolver
 
         $config = [
             'name' => $definition->name,
-            'locations' => array_map(static fn (DirectiveLocation $loc) => $loc->value, $definition->locations),
+            'locations' => array_map(static fn (DirectiveLocation $loc) => $loc->value, $locations),
             'isRepeatable' => $repeatable,
             'args' => $argsConfig,
         ];

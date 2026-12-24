@@ -5,10 +5,15 @@ namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\MockObject\MockObject;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
+use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\MockResolvableInputObjectType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use GraphQL\Type\Definition\InputObjectType;
@@ -17,8 +22,12 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 
+use function is_a;
+
 class CompositeTypeMapperTest extends AbstractQueryProvider
 {
+    use CollectsDeprecations;
+
     /**
      * @var CompositeTypeMapper
      */
@@ -213,4 +222,47 @@ class CompositeTypeMapperTest extends AbstractQueryProvider
         $this->expectException(CannotMapTypeException::class);
         $this->composite->mapNameToType('NotExists');
     }
+
+    #[TestWith(['canExtendTypeForClass', 'extendTypeForClass'])]
+    #[TestWith(['canExtendTypeForName', 'extendTypeForName'])]
+    #[TestWith(['canDecorateInputTypeForName', 'decorateInputTypeForName'])]
+    public function testExtendingWithoutTheInterfaceIsDeprecated(string $asks, string $extends): void
+    {
+        $type = $extends === 'decorateInputTypeForName'
+            ? new MockResolvableInputObjectType(['name' => 'TestObjectInput', 'fields' => []])
+            : new MutableObjectType(['name' => 'TestObject', 'fields' => []]);
+        $extend = function (TypeMapperInterface&MockObject $typeMapper, bool $applies) use ($asks, $extends, $type): array {
+            $typeMapper->method($asks)->willReturn($applies);
+            $typeMapper->expects($applies ? $this->once() : $this->never())->method($extends);
+            $composite = new CompositeTypeMapper();
+            $composite->addTypeMapper($typeMapper);
+
+            return $this->collectDeprecations(static fn () => $composite->{$extends}(TestObject::class, $type));
+        };
+
+        $typeMapper = $this->createMock(TypeMapperInterface::class);
+        $this->assertSame(
+            [
+                $typeMapper::class . ' extends or decorates types without implementing ' . TypeExtenderInterface::class
+                . '. GraphQLite 9 only asks mappers that do, and no longer calls canExtendTypeForClass(), canExtendTypeForName() '
+                . 'or canDecorateInputTypeForName() first.',
+            ],
+            $extend($typeMapper, true),
+        );
+        // A mapper that never extends has nothing to change
+        $this->assertSame([], $extend($this->createMock(TypeMapperInterface::class), false));
+
+        $typeMapper = $this->createMock(ExtendingTypeMapperInterface::class);
+        $this->assertSame([], $extend($typeMapper, true));
+    }
+
+    public function testTheMappersOfTheLibraryImplementTheInterface(): void
+    {
+        $this->assertInstanceOf(TypeExtenderInterface::class, new CompositeTypeMapper());
+        $this->assertTrue(is_a(ClassFinderTypeMapper::class, TypeExtenderInterface::class, true));
+    }
+}
+
+interface ExtendingTypeMapperInterface extends TypeMapperInterface, TypeExtenderInterface
+{
 }

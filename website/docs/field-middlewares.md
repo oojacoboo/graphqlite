@@ -53,8 +53,7 @@ class QueryFieldDescriptor
     public function withAddedDescriptionItem(string $item): self { /* ... */ }
     /** @deprecated Use withAddedDescriptionItem() */
     public function withAddedDescriptionLines(string $description): self { /* ... */ }
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations { /* ... */ }
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self { /* ... */ }
+    public function getAttributes(): AttributeBag { /* ... */ }
     public function getOriginalResolver(): ResolverInterface { /* ... */ }
     public function getResolver(): callable { /* ... */ }
     public function withResolver(callable $resolver): self { /* ... */ }
@@ -85,9 +84,12 @@ using the name runs the field that declares it, without the guards of the rename
 
 ## Attributes parsing
 
-Take a look at the `QueryFieldDescriptor::getMiddlewareAnnotations()`.
+Take a look at the `QueryFieldDescriptor::getAttributes()`.
 
-It returns the list of attributes applied to your field that implements the `MiddlewareAnnotationInterface`.
+It returns an `AttributeBag` with the attributes applied to your field: those on the method or property, and those passed in the
+"attributes" argument of a `#[SourceField]` or `#[MagicField]`. Ask it for an attribute by class: `get()` returns the attribute, or
+`null` if the field doesn't have it, and `all()` returns a list, for an attribute that can be repeated. The class can be a parent class
+or an interface of the attribute.
 
 Let's imagine you want to add a `#[OnlyDebug]` attribute that displays a field/query/mutation only in debug mode (and
 hides the field in production). That could be useful, right?
@@ -98,15 +100,14 @@ First, we have to define the attribute.
 namespace App\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class OnlyDebug implements MiddlewareAnnotationInterface
+class OnlyDebug
 {
 }
 ```
 
-Apart from being a classical attribute, this class implements the `MiddlewareAnnotationInterface`. This interface is a "marker" interface. It does not have any methods. It is just used to tell GraphQLite that this attribute is to be used by middlewares.
+It's a regular PHP attribute; it doesn't have to implement or extend anything.
 
 Now, we can write a middleware that will act upon this attribute.
 
@@ -125,12 +126,7 @@ class OnlyDebugFieldMiddleware implements FieldMiddlewareInterface
 {
     public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): ?FieldDefinition
     {
-        $annotations = $queryFieldDescriptor->getMiddlewareAnnotations();
-
-        /**
-         * @var OnlyDebug $onlyDebug
-         */
-        $onlyDebug = $annotations->getAnnotationByType(OnlyDebug::class);
+        $onlyDebug = $queryFieldDescriptor->getAttributes()->get(OnlyDebug::class);
 
         if ($onlyDebug !== null && !DEBUG) {
             // If the onlyDebug attribute is present, returns null.
@@ -150,3 +146,15 @@ GraphQLite, you can register the field middleware using:
 ```php
 $schemaFactory->addFieldMiddleware(new OnlyDebugFieldMiddleware());
 ```
+
+Input fields work the same way, with an `InputFieldMiddlewareInterface` and `InputFieldDescriptor::getAttributes()`.
+
+To read attributes outside a middleware, for instance from a class, use `AttributeReader`:
+
+```php
+use TheCodingMachine\GraphQLite\AttributeReader;
+
+$onlyDebug = AttributeReader::first(new ReflectionMethod(ProductController::class, 'products'), OnlyDebug::class);
+```
+
+`AttributeReader::all()` returns every attribute of the class instead of the first one.

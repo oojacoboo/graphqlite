@@ -11,7 +11,6 @@ use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -24,12 +23,12 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\User;
 
 use function array_unique;
 use function array_values;
-use function class_exists;
 use function json_decode;
 use function sort;
 
@@ -99,7 +98,7 @@ final class NoDeprecationsTest extends TestCase
 
     private function createSchema(string $fixtures, CacheInterface $cache, bool $devMode): Schema
     {
-        return (new SchemaFactory($cache, $this->createContainer()))
+        return (new SchemaFactory($cache, new AutowiringContainer()))
             ->devMode($devMode)
             ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\' . $fixtures)
             ->setAuthenticationService(new class implements AuthenticationServiceInterface {
@@ -120,25 +119,6 @@ final class NoDeprecationsTest extends TestCase
                 }
             })
             ->createSchema();
-    }
-
-    /** The containers of the library are deprecated themselves, hence one of its own. */
-    private function createContainer(): ContainerInterface
-    {
-        return new class implements ContainerInterface {
-            /** @var array<string, object> */
-            private array $services = [];
-
-            public function get(string $id): object
-            {
-                return $this->services[$id] ??= new $id();
-            }
-
-            public function has(string $id): bool
-            {
-                return class_exists($id);
-            }
-        };
     }
 
     private function assertOperationsWork(MiddlewareInterface $middleware): void

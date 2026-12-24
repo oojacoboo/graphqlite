@@ -37,7 +37,7 @@ Each middleware is passed number of objects describing the parameter:
 - a PHP `ReflectionParameter` object representing the parameter being manipulated
 - a `phpDocumentor\Reflection\DocBlock` instance (useful to analyze the `@param` comment if any)
 - a `phpDocumentor\Reflection\Type` instance (useful to analyze the type if the argument)
-- a `TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations` instance. This is a collection of all custom annotations that apply to this specific argument (more on that later)
+- a `TheCodingMachine\GraphQLite\Attributes\AttributeBag` instance. This is a collection of all attributes that apply to this specific argument (more on that later)
 - a `$next` handler to pass the argument resolving to the next middleware.
 
 Parameter resolution is done in 2 passes.
@@ -47,15 +47,19 @@ On the first pass, middlewares are traversed. They must return a `TheCodingMachi
 ```php
 interface ParameterMiddlewareInterface
 {
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, ?Type $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $next): ParameterInterface;
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, ?Type $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface;
 }
 ```
+
+The fourth argument of the interface itself is still typed `ParameterAnnotations`, a deprecated subclass of `AttributeBag`. Your class may
+use the wider type.
 
 Then, resolution actually happen by executing the resolver (this is the second pass).
 
 ## Attributes parsing
 
-If you plan to use attributes while resolving arguments, your attribute class should extend the [`ParameterAnnotationInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Annotations/ParameterAnnotationInterface.php)
+Any attribute of the parameter can be used while resolving arguments. It is a regular PHP attribute, and doesn't have to implement or
+extend anything.
 
 For instance, if we want GraphQLite to inject a service in an argument, we can use `#[Autowire]`.
 
@@ -68,23 +72,10 @@ use Attribute;
 
 /**
  * Use this attribute to autowire a service from the container into a given parameter of a field/query/mutation.
- *
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class Autowire implements ParameterAnnotationInterface
+class Autowire
 {
-    /**
-     * @var string
-     */
-    public $for;
-
-    /**
-     * The getTarget method must return the name of the argument
-     */
-    public function getTarget(): string
-    {
-        return $this->for;
-    }
 }
 ```
 
@@ -103,15 +94,15 @@ class ContainerParameterHandler implements ParameterMiddlewareInterface
         $this->container = $container;
     }
 
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, ?Type $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $next): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, ?Type $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
-        // The $parameterAnnotations object can be used to fetch any attribute implementing ParameterAnnotationInterface
-        $autowire = $parameterAnnotations->getAnnotationByType(Autowire::class);
+        // The $attributes object can be used to fetch any attribute of the parameter
+        $autowire = $attributes->get(Autowire::class);
 
         if ($autowire === null) {
             // If there is no matching attribute, this middleware cannot handle the parameter. Let's ask
             // the next middleware in the chain (using the $next object)
-            return $next->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+            return $next->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
         }
 
         // We found a #[Autowire] attribute, let's return a parameter resolver.

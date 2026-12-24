@@ -8,6 +8,7 @@ use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 
+use function class_alias;
 use function class_exists;
 use function interface_exists;
 use function ltrim;
@@ -72,3 +73,5 @@ class ExtendType
         return $this->description;
     }
 }
+
+class_alias(ExtendType::class, 'TheCodingMachine\GraphQLite\Attributes\ExtendType');

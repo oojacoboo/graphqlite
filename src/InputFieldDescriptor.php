@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
@@ -167,11 +168,19 @@ class InputFieldDescriptor
         return $this->with(descriptionItems: [...$this->descriptionItems, $item]);
     }
 
+    /** The attributes of the field, with or without a library interface */
+    public function getAttributes(): AttributeBag
+    {
+        return $this->middlewareAnnotations;
+    }
+
+    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
     public function getMiddlewareAnnotations(): MiddlewareAnnotations
     {
         return $this->middlewareAnnotations;
     }
 
+    /** @deprecated withAttributes() replaces it in GraphQLite 9, where this method is removed. */
     public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
     {
         return $this->with(middlewareAnnotations: $middlewareAnnotations);

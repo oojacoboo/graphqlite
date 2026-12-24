@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 
+use function class_alias;
+
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
 class Cost implements MiddlewareAnnotationInterface
 {
@@ -21,3 +23,5 @@ class Cost implements MiddlewareAnnotationInterface
     ) {
     }
 }
+
+class_alias(Cost::class, 'TheCodingMachine\GraphQLite\Attributes\Cost');

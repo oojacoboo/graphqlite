@@ -4,22 +4,34 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations;
 
+use ReflectionMethod;
+use ReflectionParameter;
+use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+
 use function array_filter;
 use function array_pop;
 use function count;
+use function is_a;
+use function reset;
 
 /**
  * A list of annotations that implement the ParameterAnnotation interface
+ *
+ * @deprecated Use {@see AttributeBag}, which reads attributes without a library interface too. Removed in GraphQLite 9.
  */
-class ParameterAnnotations
+class ParameterAnnotations extends AttributeBag
 {
-    /** @param array<int,ParameterAnnotationInterface> $annotations */
-    public function __construct(private array $annotations)
+    /** @param array<int, object> $annotations */
+    public function __construct(array $annotations, ReflectionMethod|ReflectionProperty|ReflectionParameter|null $element = null)
     {
+        parent::__construct($annotations, $element);
     }
 
     /**
      * Return annotations of the $className type
+     *
+     * @deprecated Use {@see AttributeBag::all()}. Removed in GraphQLite 9.
      *
      * @param class-string<T> $className
      *
@@ -29,13 +41,15 @@ class ParameterAnnotations
      */
     public function getAnnotationsByType(string $className): array
     {
-        return array_filter($this->annotations, static function (ParameterAnnotationInterface $annotation) use ($className) {
-            return $annotation instanceof $className;
+        return array_filter($this->given, static function (object $annotation) use ($className) {
+            return $annotation instanceof ParameterAnnotationInterface && $annotation instanceof $className;
         });
     }
 
     /**
      * Returns at most 1 annotation of the $className type.
+     *
+     * @deprecated Use {@see AttributeBag::get()}. Removed in GraphQLite 9.
      *
      * @param class-string<T> $className
      *
@@ -58,14 +72,33 @@ class ParameterAnnotations
         return array_pop($annotations);
     }
 
-    /** @return array<int,ParameterAnnotationInterface> */
+    /**
+     * @deprecated Ask for the class you need with {@see AttributeBag::all()}. Removed in GraphQLite 9.
+     *
+     * @return array<int,ParameterAnnotationInterface>
+     */
     public function getAllAnnotations(): array
     {
-        return $this->annotations;
+        return array_filter(
+            $this->given,
+            static fn (object $annotation): bool => $annotation instanceof ParameterAnnotationInterface,
+        );
     }
 
+    /** @deprecated Build one with every attribute: new AttributeBag([...]). Removed in GraphQLite 9. */
     public function merge(ParameterAnnotations $parameterAnnotations): void
     {
-        $this->annotations = [...$this->annotations, ...$parameterAnnotations->annotations];
+        $this->given = [...$this->given, ...$parameterAnnotations->given];
+    }
+
+    /** @internal */
+    public function firstGiven(): object|null
+    {
+        return reset($this->given) ?: null;
+    }
+
+    protected function isGiven(string $attributeName): bool
+    {
+        return is_a($attributeName, ParameterAnnotationInterface::class, true);
     }
 }

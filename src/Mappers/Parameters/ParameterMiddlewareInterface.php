@@ -12,6 +12,9 @@ use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 /**
  * Processes a parameter for a given query/mutation/field/factory.
+ *
+ * An implementation may type the fourth argument as {@see \TheCodingMachine\GraphQLite\Attributes\AttributeBag}, which
+ * ParameterAnnotations extends and which is its type in GraphQLite 9.
  */
 interface ParameterMiddlewareInterface
 {

@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 
+use function class_alias;
 use function trigger_error;
 
 use const E_USER_DEPRECATED;
@@ -86,3 +87,5 @@ class Field extends AbstractGraphQLElement
         return $this->inputType;
     }
 }
+
+class_alias(Field::class, 'TheCodingMachine\GraphQLite\Attributes\Field');

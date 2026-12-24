@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function is_string;
 use function ltrim;
 
@@ -50,3 +51,5 @@ class Autowire implements ParameterAnnotationInterface
         return $this->identifier;
     }
 }
+
+class_alias(Autowire::class, 'TheCodingMachine\GraphQLite\Attributes\Autowire');

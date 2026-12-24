@@ -12,12 +12,15 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_map;
 use function array_merge;
 use function array_unique;
+use function get_debug_type;
+use function sprintf;
 
-class CompositeTypeMapper implements TypeMapperInterface
+class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     /** @var array<int,TypeMapperInterface> */
     private array $typeMappers = [];
@@ -190,6 +193,7 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->extendTypeForClass($className, $type);
         }
     }
@@ -224,6 +228,7 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->extendTypeForName($typeName, $type);
         }
     }
@@ -254,7 +259,22 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->decorateInputTypeForName($typeName, $type);
         }
+    }
+
+    private static function expectTypeExtender(TypeMapperInterface $typeMapper): void
+    {
+        if ($typeMapper instanceof TypeExtenderInterface) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '%s extends or decorates types without implementing %s. GraphQLite 9 only asks mappers that do, and no longer '
+            . 'calls canExtendTypeForClass(), canExtendTypeForName() or canDecorateInputTypeForName() first.',
+            get_debug_type($typeMapper),
+            TypeExtenderInterface::class,
+        ));
     }
 }

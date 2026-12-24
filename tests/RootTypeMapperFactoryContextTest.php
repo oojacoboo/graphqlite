@@ -47,5 +47,14 @@ class RootTypeMapperFactoryContextTest extends AbstractQueryProvider
         $this->assertSame($classFinder, $context->getClassFinder());
         $this->assertSame($classFinderComputedCache, $context->getClassFinderComputedCache());
         $this->assertSame($classBoundCache, $context->getClassBoundCache());
+
+        $this->assertSame($context->getTypeResolver(), $context->typeResolver);
+        $this->assertSame($context->getNamingStrategy(), $context->namingStrategy);
+        $this->assertSame($context->getTypeRegistry(), $context->typeRegistry);
+        $this->assertSame($context->getRecursiveTypeMapper(), $context->recursiveTypeMapper);
+        $this->assertSame($context->getContainer(), $context->container);
+        $this->assertSame($context->getCache(), $context->cache);
+        $this->assertSame($context->getClassFinder(), $context->classFinder);
+        $this->assertSame($context->getClassFinderComputedCache(), $context->classFinderComputedCache);
     }
 }

@@ -101,7 +101,7 @@ of each property manually.
 
 ### Authentication and authorization
 
-You may also check for logged users or users with a specific right using the "annotations" argument.
+You may also check for logged users or users with a specific right using the "attributes" argument.
 
 ```php
 use TheCodingMachine\GraphQLite\Annotations\Type;
@@ -113,13 +113,32 @@ use App\Entities\Product;
 
 #[Type(class: Product::class)]
 #[SourceField(name: "name")]
-#[SourceField(name: "price", annotations: [new Logged(), new Right("CAN_ACCESS_Price"), new FailWith(null)])]
+#[SourceField(name: "price", attributes: [new Logged(), new Right("CAN_ACCESS_Price"), new FailWith(null)])]
 class ProductType extends AbstractAnnotatedObjectType
 {
 }
 ```
 
-Any attributes described in the [Authentication and authorization page](authentication-authorization.mdx), or any attribute this is actually a ["field middleware"](field-middlewares.md) can be used in the `#[SourceField]` "annotations" argument.
+Any attributes described in the [Authentication and authorization page](authentication-authorization.mdx), or any attribute this is actually a ["field middleware"](field-middlewares.md) can be used in the `#[SourceField]` "attributes" argument. `#[MagicField]` takes the same argument.
+
+<div class="alert alert--warning">
+    A list of attributes in the "attributes" argument needs GraphQLite 8.6. Earlier releases ignore it without an error, which leaves
+    the field <strong>public</strong>, so require <code>^8.6</code> in your <code>composer.json</code> first. The "annotations" argument
+    they use instead is deprecated.
+</div>
+
+### Attributes of a parameter
+
+If the method behind a `#[SourceField]` takes parameters, pass their attributes in the "parameterAttributes" argument, with
+the name of the parameter as the key:
+
+```php
+#[Type(class: Product::class)]
+#[SourceField(name: "price", parameterAttributes: ["currency" => [new HideParameter()]])]
+class ProductType
+{
+}
+```
 
 ## Declaring fields dynamically (without attributes)
 
@@ -143,7 +162,7 @@ class ProductType implements FromSourceFieldsInterface
         // You may want to enable fields conditionally based on feature flags...
         if (ENABLE_STATUS_GLOBALLY) {
             return [
-                new SourceField(['name'=>'status', 'annotations'=>[new Logged()]]),
+                new SourceField(name: 'status', attributes: [new Logged()]),
             ];
         } else {
             return [];

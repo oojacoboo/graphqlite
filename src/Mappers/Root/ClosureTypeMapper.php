@@ -68,6 +68,9 @@ class ClosureTypeMapper implements RootTypeMapperInterface
             throw CannotMapTypeException::createForUnexpectedClosureParameters();
         }
 
+        // The field is published nullable either way; the return type may say so
+        $returnType = NullableTypeMapperAdapter::getNonNullableType($returnType) ?? $returnType;
+
         return $this->topRootTypeMapper->toGraphQLOutputType($returnType, null, $reflector, $docBlockObj);
     }
 

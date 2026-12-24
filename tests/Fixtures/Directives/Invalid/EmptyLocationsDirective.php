@@ -16,7 +16,6 @@ final class EmptyLocationsDirective implements TypeSystemDirective
     {
         return new DirectiveDefinition(
             name: 'emptyLocations',
-            locations: [],
         );
     }
 }

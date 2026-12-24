@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations\Exceptions;
 use BadMethodCallException;
 use ReflectionMethod;
 
+use function class_alias;
 use function sprintf;
 
 class InvalidParameterException extends BadMethodCallException
@@ -21,3 +22,5 @@ class InvalidParameterException extends BadMethodCallException
         return new self(sprintf('Could not find parameter "%s" declared in annotation "%s". This annotation is itself declared in a SourceField attribute targeting resolver "%s::%s()".', $parameter, $annotationClass, $reflectionMethod->getDeclaringClass()->getName(), $reflectionMethod->getName()));
     }
 }
+
+class_alias(InvalidParameterException::class, 'TheCodingMachine\GraphQLite\Attributes\Exceptions\InvalidParameterException');

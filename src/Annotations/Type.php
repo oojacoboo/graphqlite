@@ -9,6 +9,7 @@ use RuntimeException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
+use function class_alias;
 use function class_exists;
 use function interface_exists;
 use function ltrim;
@@ -144,3 +145,5 @@ class Type implements TypeInterface
         return $this->description;
     }
 }
+
+class_alias(Type::class, 'TheCodingMachine\GraphQLite\Attributes\Type');

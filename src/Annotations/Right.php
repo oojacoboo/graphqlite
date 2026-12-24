@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function is_string;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
@@ -36,3 +37,5 @@ class Right implements MiddlewareAnnotationInterface
         return $this->name;
     }
 }
+
+class_alias(Right::class, 'TheCodingMachine\GraphQLite\Attributes\Right');

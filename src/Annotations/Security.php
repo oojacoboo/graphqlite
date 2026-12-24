@@ -9,6 +9,7 @@ use BadMethodCallException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 use function array_key_exists;
+use function class_alias;
 use function is_string;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
@@ -169,3 +170,5 @@ class Security implements MiddlewareAnnotationInterface
         return $this->message ?? 'Access denied.';
     }
 }
+
+class_alias(Security::class, 'TheCodingMachine\GraphQLite\Attributes\Security');

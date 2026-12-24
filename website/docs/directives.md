@@ -143,7 +143,6 @@ namespace App\GraphQL\Directives;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY)]
@@ -153,7 +152,6 @@ final class Internal implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'internal',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
             description: 'The field is meant for internal clients only.',
         );
     }
@@ -185,9 +183,8 @@ class Product
 
 ### Locations and interfaces
 
-A directive declares where it can be used through `DirectiveDefinition::$locations`. GraphQLite
-currently supports six locations, each paired with an interface and with the PHP attribute targets
-the class must allow:
+The interfaces a directive implements decide where it can be used. GraphQLite currently supports six
+locations, each paired with an interface and with the PHP attribute targets the class must allow:
 
 | Location                 | Interface                  | Used on                                                       | Required `#[Attribute]` targets                         |
 |--------------------------|----------------------------|---------------------------------------------------------------|---------------------------------------------------------|
@@ -200,8 +197,7 @@ the class must allow:
 
 All the interfaces live in the `TheCodingMachine\GraphQLite\Directives` namespace.
 
-A directive can support several locations by implementing several interfaces and listing every
-matching location:
+A directive can support several locations by implementing several interfaces:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -213,17 +209,14 @@ final class Owner implements ObjectTypeDirective, InputObjectTypeDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(
-            name: 'owner',
-            locations: [DirectiveLocation::OBJECT, DirectiveLocation::INPUT_OBJECT],
-        );
+        return new DirectiveDefinition(name: 'owner');
     }
 }
 ```
 
-The interfaces and the locations must agree, and the PHP targets must cover every location. Any
-mismatch throws an `InvalidDirectiveException` when the schema is built, with a message that says
-what to fix.
+This one is published as `directive @owner(team: String!) on OBJECT | INPUT_OBJECT`. The PHP targets must
+cover every location; a missing one throws an `InvalidDirectiveException` when the schema is built, with a
+message that says what to fix.
 
 A directive on a class, an enum or an enum case is also checked where it is used. Placing it on one
 its locations don't cover, such as `#[OneOf]` on a `#[Type]` class or on an enum case, throws an
@@ -231,13 +224,11 @@ its locations don't cover, such as `#[OneOf]` on a `#[Type]` class or on an enum
 `#[EnumValue]`: their directives are never applied, but a misplaced one still fails the build.
 Directives on fields and input fields are not checked this way.
 
-These six are the only locations a directive can declare. A directive that lists any other location
-(a type-system one such as `INTERFACE` or `ARGUMENT_DEFINITION`, or an executable one such as `FIELD`), or
-that lists no location at all, throws an `InvalidDirectiveException` naming the class, the unsupported
-locations and the supported ones. Without this check, the directive would be published in the schema
-but never applied. A `builtIn: true` directive (see [naming rules](#naming-rules)) may also list the
-other locations of webonyx/graphql-php's definition of it, because webonyx publishes that definition,
-but it still needs one of the six.
+A directive class that implements none of these interfaces throws an `InvalidDirectiveException`, because
+it could never be applied.
+
+Listing the locations as well, with `DirectiveDefinition::$locations`, is deprecated. A list must agree with
+the interfaces, or the schema build throws an `InvalidDirectiveException`.
 
 ### Arguments
 
@@ -256,10 +247,7 @@ final class CacheControl implements FieldDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(
-            name: 'cacheControl',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
-        );
+        return new DirectiveDefinition(name: 'cacheControl');
     }
 }
 ```
@@ -290,7 +278,7 @@ final class Audit implements FieldDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'audit', locations: [DirectiveLocation::FIELD_DEFINITION]);
+        return new DirectiveDefinition(name: 'audit');
     }
 }
 ```
@@ -360,7 +348,6 @@ use Attribute;
 use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
@@ -369,7 +356,7 @@ final class Uppercase implements BehavioralFieldDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'uppercase', locations: [DirectiveLocation::FIELD_DEFINITION]);
+        return new DirectiveDefinition(name: 'uppercase');
     }
 
     public function applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): FieldDefinition|null
@@ -419,7 +406,7 @@ final class Experimental implements BehavioralObjectTypeDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'experimental', locations: [DirectiveLocation::OBJECT]);
+        return new DirectiveDefinition(name: 'experimental');
     }
 
     public function applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType
@@ -447,7 +434,7 @@ final class Beta implements BehavioralEnumValueDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'beta', locations: [DirectiveLocation::ENUM_VALUE]);
+        return new DirectiveDefinition(name: 'beta');
     }
 
     public function applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase
@@ -485,7 +472,6 @@ final class MyOneOf implements BehavioralInputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: 'oneOf',
-            locations: [DirectiveLocation::INPUT_OBJECT],
             builtIn: true,
         );
     }
@@ -498,15 +484,13 @@ final class MyOneOf implements BehavioralInputObjectTypeDirective
 ```
 
 A `builtIn: true` directive reuses the definition that webonyx/graphql-php already declares, so its
-name must be one webonyx defines, and its locations must be among the ones webonyx defines for it;
+name must be one webonyx defines, and its interfaces must match locations webonyx defines for it;
 otherwise it throws an `InvalidDirectiveException`. Its arguments must match webonyx's as well.
 
 ### Limitations
 
 - Only the six locations above can be applied from PHP. Directives on arguments, interfaces, unions,
-  scalars and the schema are not supported yet, and declaring one of those locations throws an
-  `InvalidDirectiveException`.
+  scalars and the schema are not supported yet.
 - Arguments are limited to `string`, `int`, `float` and `bool`. Enums, lists and input objects are
   not supported yet.
-- Executable directives (the ones clients put in their queries, such as `@skip`) cannot be defined:
-  declaring an executable location throws an `InvalidDirectiveException`.
+- Executable directives (the ones clients put in their queries, such as `@skip`) cannot be defined.

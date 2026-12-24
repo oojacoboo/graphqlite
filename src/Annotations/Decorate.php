@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 
+use function class_alias;
 use function is_string;
 
 /**
@@ -40,3 +41,5 @@ class Decorate
         return $this->inputTypeName;
     }
 }
+
+class_alias(Decorate::class, 'TheCodingMachine\GraphQLite\Attributes\Decorate');

@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesSwappingEnumCase\
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesSwappingEnumCase\Models\Coin;
 
@@ -19,7 +18,6 @@ final class SwapCaseDirective implements BehavioralEnumValueDirective
     {
         return new DirectiveDefinition(
             name: 'swapCase',
-            locations: [DirectiveLocation::ENUM_VALUE],
         );
     }
 

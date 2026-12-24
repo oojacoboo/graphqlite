@@ -30,7 +30,7 @@ use function assert;
 /**
  * Analyzes classes and uses the @Type annotation to find the types automatically.
  */
-class ClassFinderTypeMapper implements TypeMapperInterface
+class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     private GlobTypeMapperCache|null $globTypeMapperCache = null;
     private GlobExtendTypeMapperCache|null $globExtendTypeMapperCache = null;

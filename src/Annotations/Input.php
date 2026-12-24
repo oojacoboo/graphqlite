@@ -8,6 +8,7 @@ use Attribute;
 use RuntimeException;
 
 use function array_key_exists;
+use function class_alias;
 use function trigger_error;
 
 use const E_USER_DEPRECATED;
@@ -116,3 +117,5 @@ class Input implements TypeInterface
         return true;
     }
 }
+
+class_alias(Input::class, 'TheCodingMachine\GraphQLite\Attributes\Input');

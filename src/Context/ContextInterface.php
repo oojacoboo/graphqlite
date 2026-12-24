@@ -10,6 +10,8 @@ use TheCodingMachine\GraphQLite\PrefetchBuffer;
 /**
  * A context class that should be passed to the Webonyx executor.
  *
+ * @deprecated Any object can be the context. Removed in GraphQLite 9.
+ *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */
 interface ContextInterface

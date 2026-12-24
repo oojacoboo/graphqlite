@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use DateTimeImmutable;
+use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\BooleanType;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\FloatType;
@@ -29,7 +30,11 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
+use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
@@ -86,6 +91,7 @@ use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
 
+use function array_map;
 use function reset;
 
 class FieldsBuilderTest extends AbstractQueryProvider
@@ -881,6 +887,37 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $fields = $queryProvider->getFields($controller);
     }
 
+    public function testParameterAttributesOnNonExistingParameterInSourceField(): void
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('This annotation is itself declared in a SourceField attribute targeting resolver "' . TestObject::class . '::getSibling()"');
+        // An attribute without a library interface is no exception
+        $this->buildFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'sibling', parameterAttributes: ['id' => [new stdClass()]])] class {
+        });
+    }
+
+    public function testSourceFieldTakesParameterAttributesInEitherForm(): void
+    {
+        $arguments = [];
+        foreach (
+            [
+                new #[Type(class: SourceWithParameters::class), SourceField(name: 'text')] class {
+                },
+                new #[Type(class: SourceWithParameters::class), SourceField(name: 'text', annotations: [new HideParameter(for: 'length'), new UseInputType(for: 'mark', inputType: 'ID')])] class {
+                },
+                new #[Type(class: SourceWithParameters::class), SourceField(name: 'text', parameterAttributes: ['length' => [new HideParameter()], 'mark' => [new UseInputType('ID')]])] class {
+                },
+            ] as $controller
+        ) {
+            $arguments[] = array_map(
+                static fn (Argument $argument): string => $argument->name . ': ' . $argument->getType(),
+                $this->buildFieldsBuilder()->getFields($controller)['text']->args,
+            );
+        }
+
+        $this->assertSame([['length: Int!', 'mark: String!'], ['mark: ID'], ['mark: ID']], $arguments);
+    }
+
     public function testMagicField(): void
     {
         $controller = new TestTypeWithMagicProperty();
@@ -957,5 +994,13 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertTrue( $inputFields['deprecatedField']->isDeprecated());
         $this->assertNull( $inputFields['name']->deprecationReason);
         $this->assertFalse( $inputFields['name']->isDeprecated());
+    }
+}
+
+class SourceWithParameters
+{
+    public function getText(int $length = 3, string $mark = '!'): string
+    {
+        return $mark;
     }
 }

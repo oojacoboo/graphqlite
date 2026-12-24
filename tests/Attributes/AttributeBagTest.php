@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
+
+use Attribute;
+use GraphQL\GraphQL;
+use GraphQL\Utils\SchemaPrinter;
+use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use ReflectionParameter;
+use ReflectionProperty;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\Annotations\Cost;
+use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException;
+use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
+
+final class AttributeBagTest extends TestCase
+{
+    use CollectsDeprecations;
+
+    public function testReadsTheElementBeforeTheGivenAttributes(): void
+    {
+        $given = new Unmarked('given');
+        $bag = new AttributeBag([$given, new Logged()], new ReflectionMethod(TaggedElements::class, 'method'));
+
+        $unmarked = $bag->all(Unmarked::class);
+        $this->assertCount(3, $unmarked);
+        $this->assertSame(['first', 'second', 'given'], [$unmarked[0]->name, $unmarked[1]->name, $unmarked[2]->name]);
+        $this->assertSame($given, $unmarked[2]);
+        // On its own the bag reads marked attributes from the element as well
+        $this->assertCount(1, $bag->all(Cost::class));
+        $this->assertSame([], $bag->all(Right::class));
+        $this->assertSame([], $bag->all('Not\Installed'));
+    }
+
+    public function testBuildsAnAttributeOnce(): void
+    {
+        $bag = new AttributeBag([], new ReflectionProperty(TaggedElements::class, 'property'));
+
+        $this->assertSame($bag->get(Unmarked::class), $bag->get(Unmarked::class));
+    }
+
+    public function testGetRefusesMoreThanOne(): void
+    {
+        $bag = new AttributeBag([], new ReflectionMethod(TaggedElements::class, 'method'));
+
+        $this->assertNull($bag->get(Right::class));
+        $this->assertInstanceOf(Cost::class, $bag->get(Cost::class));
+
+        try {
+            $bag->get(Unmarked::class);
+            $this->fail('Expected an exception.');
+        } catch (TooManyAttributesException $exception) {
+            $this->assertInstanceOf(TooManyAnnotationsException::class, $exception);
+        }
+    }
+
+    public function testReaderPassesTheElement(): void
+    {
+        $reader = new AnnotationReader();
+        $bag = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
+
+        $this->assertCount(2, $bag->all(Unmarked::class));
+        // Read by the reader already, so not a second time from the element
+        $this->assertCount(1, $bag->all(Cost::class));
+        $this->assertSame($bag->getAnnotationByType(Cost::class), $bag->get(Cost::class));
+        // Has the marker of the other collection only
+        $this->assertCount(1, $bag->all(ForParameter::class));
+
+        $property = $reader->getMiddlewareAnnotations(new ReflectionProperty(TaggedElements::class, 'property'));
+        $this->assertSame('property', $property->get(Unmarked::class)?->name);
+
+        $parameter = new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged');
+        $bag = $reader->getParameterAnnotationsPerParameter([$parameter])['tagged'];
+        $this->assertSame('parameter', $bag->get(Unmarked::class)?->name);
+        $this->assertCount(1, $bag->all(HideParameter::class));
+        $this->assertCount(1, $bag->all(ForField::class));
+    }
+
+    public function testOldGettersAnswerMarkedAttributesOnly(): void
+    {
+        $reader = new AnnotationReader();
+        $hidden = new HideParameter();
+        $annotations = $reader->getParameterAnnotationsPerParameter([
+            new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'),
+        ])['tagged'];
+        $annotations->merge(new ParameterAnnotations([new Unmarked('merged'), $hidden]));
+
+        $this->assertSame([], $annotations->getAnnotationsByType(Unmarked::class));
+        $this->assertCount(2, $annotations->getAnnotationsByType(HideParameter::class));
+        $this->assertCount(2, $annotations->getAllAnnotations());
+        $this->assertContains($hidden, $annotations->getAllAnnotations());
+        $this->assertCount(2, $annotations->all(Unmarked::class));
+
+        $middlewareAnnotations = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
+        $this->assertSame([], $middlewareAnnotations->getAnnotationsByType(Unmarked::class));
+        $this->assertNull($middlewareAnnotations->getAnnotationByType(ForParameter::class));
+    }
+
+    public function testMiddlewaresReadAttributesWithoutALibraryInterface(): void
+    {
+        $notices = $this->collectDeprecations(function (): void {
+            $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+                ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag')
+                ->setAuthenticationService(new VoidAuthenticationService())
+                ->addFieldMiddleware(new SuffixMiddleware())
+                ->addParameterMiddleware(new FixedMiddleware())
+                ->createSchema();
+            $schema->assertValid();
+
+            $sdl = SchemaPrinter::doPrint($schema);
+            $this->assertStringContainsString('hello: String!', $sdl);
+            $this->assertStringContainsString('text(mark: String!): String!', $sdl);
+
+            $result = GraphQL::executeQuery($schema, '{ hello greeting { text(mark: ".") magic } }', null, new Context());
+            $this->assertSame(
+                ['data' => ['hello' => 'Hello World!', 'greeting' => ['text' => 'Hello reader.?', 'magic' => 'magic?']]],
+                $result->toArray(),
+            );
+
+            foreach (['secret', 'magicSecret'] as $guarded) {
+                $refused = GraphQL::executeQuery($schema, '{ greeting { ' . $guarded . ' } }', null, new Context());
+                $this->assertSame('You need to be logged to access this field', $refused->toArray()['errors'][0]['message']);
+            }
+        });
+
+        $this->assertSame([], $notices);
+    }
+}
+
+#[Attribute(Attribute::TARGET_ALL | Attribute::IS_REPEATABLE)]
+class Unmarked
+{
+    public function __construct(public readonly string $name)
+    {
+    }
+}
+
+#[Attribute]
+class ForParameter implements ParameterAnnotationInterface
+{
+    public function getTarget(): string
+    {
+        return 'tagged';
+    }
+}
+
+#[Attribute]
+class ForField implements MiddlewareAnnotationInterface
+{
+}
+
+class TaggedElements
+{
+    #[Unmarked('property')]
+    public string $property = '';
+
+    #[Unmarked('first')]
+    #[Cost]
+    #[ForParameter]
+    #[Unmarked('second')]
+    #[NotInstalled]
+    public function method(): void
+    {
+    }
+
+    public function parameters(#[Unmarked('parameter')] #[HideParameter] #[ForField] int $tagged = 0): void
+    {
+    }
+}

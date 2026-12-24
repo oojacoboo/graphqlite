@@ -48,5 +48,11 @@ parameters:
         -
            message: '#Call to an undefined method object::__toString\(\)#'
            path : src/Types/ID.php
+        # The class these files declare is never run; Composer's class map and static analysis read it
+        -
+           identifier: if.alwaysFalse
+           paths:
+               - src/Attributes/*
+               - src/MissingAttributeException.php
         -
            identifier: missingType.generics

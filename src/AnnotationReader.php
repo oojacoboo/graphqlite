@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite;
 
 use ReflectionAttribute;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -41,12 +42,17 @@ use function count;
 use function get_class;
 use function is_a;
 use function reset;
+use function str_replace;
 use function trigger_error;
 
 use const E_USER_DEPRECATED;
 
+/** @deprecated Use {@see AttributeReader::all()} or {@see AttributeReader::first()}. Removed in GraphQLite 9. */
 class AnnotationReader
 {
+    private const OLD_NAMESPACE = 'TheCodingMachine\GraphQLite\Annotations\\';
+    private const NEW_NAMESPACE = 'TheCodingMachine\GraphQLite\Attributes\\';
+
     /** @var array<string, (object|null)> */
     private array $methodAnnotationCache = [];
 
@@ -55,6 +61,30 @@ class AnnotationReader
 
     /** @var array<string, array<object>> */
     private array $propertyAnnotationsCache = [];
+
+    /**
+     * The attribute under its old or its new name, compared as written: a subclass is not found, and no class is loaded
+     *
+     * @internal
+     *
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter|ReflectionClassConstant $element
+     * @param class-string<T> $annotationClass
+     *
+     * @return ReflectionAttribute<T>|null
+     *
+     * @template T of object
+     */
+    public static function named(
+        ReflectionClass|ReflectionMethod|ReflectionParameter|ReflectionClassConstant $element,
+        string $annotationClass,
+    ): ReflectionAttribute|null {
+        /** @var class-string<T> $oldName */
+        $oldName = str_replace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $annotationClass);
+        /** @var class-string<T> $newName */
+        $newName = str_replace(self::OLD_NAMESPACE, self::NEW_NAMESPACE, $annotationClass);
+
+        return $element->getAttributes($oldName)[0] ?? $element->getAttributes($newName)[0] ?? null;
+    }
 
     /**
      * Returns a class annotation. Does not look in the parent class.
@@ -70,7 +100,7 @@ class AnnotationReader
      */
     private function getClassAnnotation(ReflectionClass $refClass, string $annotationClass): object|null
     {
-        $attribute = $refClass->getAttributes($annotationClass)[0] ?? null;
+        $attribute = self::named($refClass, $annotationClass);
         if (! $attribute) {
             return null;
         }
@@ -91,7 +121,7 @@ class AnnotationReader
             return $this->methodAnnotationCache[$cacheKey];
         }
 
-        $attribute = $refMethod->getAttributes($annotationClass)[0] ?? null;
+        $attribute = self::named($refMethod, $annotationClass);
         if (! $attribute) {
             $this->methodAnnotationCache[$cacheKey] = null;
 
@@ -210,7 +240,7 @@ class AnnotationReader
      */
     public function getEnumValueAnnotation(ReflectionEnumUnitCase $refCase): EnumValue|null
     {
-        $attribute = $refCase->getAttributes(EnumValue::class)[0] ?? null;
+        $attribute = self::named($refCase, EnumValue::class);
         if ($attribute === null) {
             return null;
         }
@@ -323,13 +353,13 @@ class AnnotationReader
             ];
         }
 
-        return array_map(
-            static function (array $parameterAnnotations): ParameterAnnotations {
-                /** @var ParameterAnnotationInterface[] $parameterAnnotations */
-                return new ParameterAnnotations($parameterAnnotations);
-            },
-            $parameterAnnotationsPerParameter,
-        );
+        $attributesPerParameter = [];
+        foreach ($refParameters as $refParameter) {
+            $name = $refParameter->getName();
+            $attributesPerParameter[$name] = new ParameterAnnotations($parameterAnnotationsPerParameter[$name], $refParameter);
+        }
+
+        return $attributesPerParameter;
     }
 
     /**
@@ -395,7 +425,7 @@ class AnnotationReader
             $middlewareAnnotations = $this->getPropertyAnnotations($reflection, MiddlewareAnnotationInterface::class);
         }
 
-        return new MiddlewareAnnotations($middlewareAnnotations);
+        return new MiddlewareAnnotations($middlewareAnnotations, $reflection);
     }
 
     /**

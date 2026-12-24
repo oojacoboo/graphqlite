@@ -28,6 +28,8 @@ use function array_filter;
  */
 final class GlobControllerQueryProvider implements LazyQueryProviderInterface
 {
+    use QueryProviderFields;
+
     private const OPERATIONS = [Query::class, Mutation::class, Subscription::class];
 
     /**

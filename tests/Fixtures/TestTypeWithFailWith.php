@@ -10,7 +10,7 @@ use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 
 #[Type(class: TestObject::class)]
-#[SourceField(name: 'test', annotations: [new Right(name: 'FOOBAR'), new FailWith(null)])]
+#[SourceField(name: 'test', attributes: [new Right(name: 'FOOBAR'), new FailWith(null)])]
 class TestTypeWithFailWith
 {
 }

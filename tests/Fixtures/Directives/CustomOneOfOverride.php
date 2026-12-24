@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives;
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralInputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
@@ -20,7 +19,6 @@ final class CustomOneOfOverride implements BehavioralInputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: 'oneOf',
-            locations: [DirectiveLocation::INPUT_OBJECT],
             builtIn: true,
         );
     }
