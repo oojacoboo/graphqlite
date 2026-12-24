@@ -19,7 +19,8 @@ use function reset;
 /**
  * A list of annotations that implement the ParameterAnnotation interface
  *
- * @deprecated Use {@see AttributeBag}, which reads attributes without a library interface too. Removed in GraphQLite 9.
+ * Removed in GraphQLite 9: type against {@see AttributeBag}, its parent, which reads attributes without a library interface
+ * too.
  */
 class ParameterAnnotations extends AttributeBag
 {

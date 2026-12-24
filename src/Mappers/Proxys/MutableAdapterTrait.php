@@ -10,6 +10,7 @@ use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Types\DropsFailedExtension;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
@@ -24,6 +25,7 @@ use function sprintf;
  */
 trait MutableAdapterTrait
 {
+    use DropsFailedExtension;
 
     private ObjectType|InterfaceType $type;
     private ?string $className =null;

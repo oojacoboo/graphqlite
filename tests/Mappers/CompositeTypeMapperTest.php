@@ -8,6 +8,7 @@ use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Porpaginas\Arrays\ArrayResult;
+use RuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
@@ -27,6 +28,7 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 
+use function count;
 use function get_debug_type;
 use function is_a;
 
@@ -312,21 +314,41 @@ class CompositeTypeMapperTest extends AbstractQueryProvider
         $this->assertCount(1, $this->collectDeprecations(static fn () => $composite->mapClassToType(TestObject2::class, null)));
     }
 
-    public function testAClassWithAnotherTypeThanItsListedParentIsReported(): void
+    /** Asking for the type of the listed class again would never end while that type is being built */
+    public function testTheTypeOfAListedClassIsNotAskedForAgain(): void
     {
-        $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('canMapClassToType')->willReturn(true);
-        $typeMapper->method('mapClassToType')->willReturnCallback(static fn (string $className) => new MutableObjectType([
-            'name' => $className === TestObject::class ? 'Parent' : 'Child',
-            'fields' => [],
-        ]));
-        $typeMapper->method('getSupportedClasses')->willReturn([TestObject::class]);
-        $composite = new CompositeTypeMapper();
-        $composite->addTypeMapper($typeMapper);
         $child = new class ('test') extends TestObject {
         };
+        $composite = new CompositeTypeMapper();
+        $asked = [];
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('canMapClassToType')->willReturn(true);
+        $typeMapper->method('getSupportedClasses')->willReturn([TestObject::class]);
+        $typeMapper->method('mapClassToType')->willReturnCallback(static function (string $className) use ($child, $composite, &$asked): MutableObjectType {
+            $asked[] = $className;
+            if (count($asked) > 2) {
+                throw new RuntimeException('Asked again');
+            }
 
-        $this->assertCount(1, $this->collectDeprecations(static fn () => $composite->mapClassToType($child::class, null)));
+            return $className === TestObject::class
+                ? new MutableObjectType(['name' => 'Parent', 'fields' => ['child' => $composite->mapClassToType($child::class, null)]])
+                : new MutableObjectType(['name' => 'Child', 'fields' => []]);
+        });
+        $composite->addTypeMapper($typeMapper);
+
+        $this->assertSame([], $this->collectDeprecations(static fn () => $composite->mapClassToType(TestObject::class, null)));
+        $this->assertSame([TestObject::class, $child::class], $asked);
+    }
+
+    public function testAClassThatDoesNotExistIsMapped(): void
+    {
+        $composite = new CompositeTypeMapper();
+        $composite->addTypeMapper($this->mapperForEveryClass([TestObject::class]));
+
+        // Listing it would fail, so there is no notice
+        $this->assertSame([], $this->collectDeprecations(function () use ($composite): void {
+            $this->assertSame('TestObject', $composite->mapClassToType('Not\Existing', null)->name);
+        }));
     }
 
     public function testMappersThatListTheirClassesRaiseNothing(): void

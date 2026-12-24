@@ -301,11 +301,11 @@ final class DeprecatedFormsTest extends TestCase
         ];
         yield 'A list without objects on SourceField' => [
             static fn () => new SourceField([Logged::class], name: 'price'),
-            ['#[SourceField(name: "price")] ignores the list it is given, because the first item is not an object; GraphQLite 9 refuses it. List the attributes as objects, such as new Logged(), or remove the list.'],
+            ['#[SourceField(name: "price")] ignores the items in its list that are not attributes of a field; GraphQLite 9 refuses them. List the attributes as objects, such as new Logged(), and remove the rest.'],
         ];
         yield 'A list without objects on MagicField' => [
             static fn () => new MagicField([Logged::class], name: 'price', phpType: 'int'),
-            ['#[MagicField(name: "price")] ignores the list it is given, because the first item is not an object; GraphQLite 9 refuses it. List the attributes as objects, such as new Logged(), or remove the list.'],
+            ['#[MagicField(name: "price")] ignores the items in its list that are not attributes of a field; GraphQLite 9 refuses them. List the attributes as objects, such as new Logged(), and remove the rest.'],
         ];
     }
 

@@ -17,6 +17,8 @@ use function assert;
 
 trait MutableTrait
 {
+    use DropsFailedExtension;
+
     private string|null $status = null;
 
     /** @var array<int,callable> */

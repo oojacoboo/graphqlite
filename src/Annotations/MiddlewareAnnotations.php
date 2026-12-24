@@ -18,7 +18,8 @@ use function is_a;
 /**
  * A list of annotations that implement the MiddlewareAnnotation interface
  *
- * @deprecated Use {@see AttributeBag}, which reads attributes without a library interface too. Removed in GraphQLite 9.
+ * Removed in GraphQLite 9: type against {@see AttributeBag}, its parent, which reads attributes without a library interface
+ * too.
  */
 class MiddlewareAnnotations extends AttributeBag
 {

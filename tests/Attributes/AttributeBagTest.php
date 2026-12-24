@@ -133,6 +133,21 @@ final class AttributeBagTest extends TestCase
         $this->assertCount(1, unserialize($serialized)->all(Logged::class));
     }
 
+    public function testSerializesThePropertiesOfASubclass(): void
+    {
+        $annotations = new CachedAnnotations([new Logged()], new ReflectionMethod(TaggedElements::class, 'method'));
+        $annotations->label = 'mine';
+        $annotations->rename('private');
+        $annotations->all(Logged::class);
+
+        $annotations = unserialize(serialize($annotations));
+
+        $this->assertInstanceOf(CachedAnnotations::class, $annotations);
+        $this->assertCount(1, $annotations->all(Logged::class));
+        $this->assertSame([], $annotations->all(Unmarked::class));
+        $this->assertSame(['mine', 'private'], [$annotations->label, $annotations->name()]);
+    }
+
     public function testOldGettersAnswerMarkedAttributesOnly(): void
     {
         $reader = new AnnotationReader();
@@ -250,5 +265,22 @@ class TaggedElements
 
     public function parameters(#[Unmarked('parameter')] #[HideParameter] #[ForField] int $tagged = 0): void
     {
+    }
+}
+
+class CachedAnnotations extends MiddlewareAnnotations
+{
+    public string $label = '';
+
+    private string $name = '';
+
+    public function rename(string $name): void
+    {
+        $this->name = $name;
+    }
+
+    public function name(): string
+    {
+        return $this->name;
     }
 }

@@ -25,6 +25,8 @@ use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function count;
+use function implode;
 use function restore_error_handler;
 use function set_error_handler;
 use function str_contains;
@@ -95,8 +97,58 @@ final class ThrowingErrorHandlerTest extends TestCase
         );
     }
 
-    /** @param string|array<string, mixed> $expected */
-    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected): void
+    /**
+     * @param string $fails The query whose request fails first
+     * @param list<string> $notices
+     * @param string|array<string, mixed> $expected The answer to $query
+     */
+    #[DataProvider('failedExtensionProvider')]
+    public function testAFailedExtensionIsNotAddedTwice(string $fixtures, string $fails, string $query, array $notices, string|array $expected): void
+    {
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('getSupportedClasses')->willReturn([]);
+        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
+        $typeMapper->method('canExtendTypeForClass')->willReturnCallback(static fn (string $className): bool => $className === Lamp::class);
+        $schema = $this->createSchema($fixtures, false, $typeMapper);
+
+        $raised = [];
+        $answers = [];
+        self::throwNotices();
+        try {
+            foreach ([$fails, $query, $query, $query] as $request) {
+                try {
+                    $answers[] = $this->execute($schema, $request);
+                } catch (ErrorException $e) {
+                    $raised[] = $e->getMessage();
+                }
+            }
+        } finally {
+            Deprecation::forget();
+            restore_error_handler();
+        }
+
+        $this->assertCount(count($notices), $raised, implode("\n", $raised));
+        foreach ($notices as $position => $notice) {
+            $this->assertStringContainsString($notice, $raised[$position]);
+        }
+        $this->assertSame([$expected, $expected], $answers);
+    }
+
+    /** @return iterable<string, array{string, string, string, list<string>, string|array<string, mixed>}> */
+    public static function failedExtensionProvider(): iterable
+    {
+        $mapperNotice = 'extends or decorates types without implementing';
+        $order = '{ order(order: {title: "Tea", note: "Hot"}) }';
+        foreach ([$order, '{ __type(name: "OrderInput") { name } }'] as $fails) {
+            yield 'decorator, ' . $fails => ['ThrowingErrorHandler\Decorated', $fails, $order, [$mapperNotice, 'Passing an array to #[UseInputType]'], ['order' => 'Tea, Hot']];
+        }
+        $lamp = '{ lamp { code } }';
+        foreach ([$lamp, '{ __type(name: "Lamp") { name } }'] as $fails) {
+            yield 'hand-built type, ' . $fails => ['ThrowingErrorHandler\HandBuilt', $fails, $lamp, [$mapperNotice, 'Passing an array to #[Security]'], 'Access denied.'];
+        }
+    }
+
+    private static function throwNotices(): void
     {
         set_error_handler(
             static fn (int $level, string $message, string $file): bool => str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
@@ -104,6 +156,12 @@ final class ThrowingErrorHandlerTest extends TestCase
             E_USER_DEPRECATED,
         );
         Deprecation::forget();
+    }
+
+    /** @param string|array<string, mixed> $expected */
+    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected): void
+    {
+        self::throwNotices();
 
         try {
             try {

@@ -35,14 +35,14 @@ final class Deprecation
     /** @param string|null $topic Raises only the first notice of this topic, for texts that can be without number */
     public static function once(string $message, string|null $topic = null): void
     {
-        // The name of an anonymous class holds a NUL byte, where logs cut the text off, and the path of its file.
-        $message = (string) preg_replace('/\0.*?:\d+\$[0-9a-f]+/s', '', $message);
         $key = $topic ?? $message;
         if (isset(self::$raised[$key])) {
             return;
         }
 
         self::$raised[$key] = true;
+        // The name of an anonymous class holds a NUL byte, where logs cut the text off, and the path of its file.
+        $message = (string) preg_replace('/\0.*?:\d+\$[0-9a-f]+/s', '', $message);
         trigger_error($message, E_USER_DEPRECATED);
     }
 
@@ -53,6 +53,7 @@ final class Deprecation
      * @param non-empty-list<string> $arguments The names of the arguments that replace the array
      * @param array<string, string> $aliases Key: another key of the array, value: the argument it stands for
      * @param list<string> $refused Keys that GraphQLite 9 has no argument for, and that raise a notice of their own
+     * @param list<int|string> $ignored Keys that are not read, in an array whose reader may expect them to be
      */
     public static function arrayArgument(
         string $attribute,
@@ -60,6 +61,7 @@ final class Deprecation
         array $arguments,
         array $aliases = [],
         array $refused = [],
+        array $ignored = [],
     ): void
     {
         if ($values === []) {
@@ -76,9 +78,10 @@ final class Deprecation
         }
 
         self::once(sprintf(
-            'Passing an array to #[%s] is deprecated and refused in GraphQLite 9. Use named arguments: %s.',
+            'Passing an array to #[%s] is deprecated and refused in GraphQLite 9. Use named arguments: %s.%s',
             $attribute,
             implode(', ', array_map(static fn (string $argument): string => $argument . ': ...', $given ?: $arguments)),
+            $ignored === [] ? '' : ' It ignores the other keys of the array: ' . implode(', ', $ignored) . '.',
         ));
     }
 

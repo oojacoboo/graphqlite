@@ -17,6 +17,8 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
 use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
@@ -212,6 +214,8 @@ final class RemovedInV9Test extends TestCase
             InputObjectTypeDescriptor::class,
             RootTypeMapperFactoryContext::class,
             TypeInterface::class,
+            MiddlewareAnnotations::class,
+            ParameterAnnotations::class,
         ];
         foreach ($types as $type) {
             $docComment = (string) (new ReflectionClass($type))->getDocComment();

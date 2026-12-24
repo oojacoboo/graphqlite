@@ -8,7 +8,10 @@ use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
+use function array_filter;
 use function array_flip;
+use function array_is_list;
+use function array_keys;
 use function array_values;
 use function count;
 use function get_debug_type;
@@ -25,15 +28,35 @@ trait ListsAttributes
     private const OLD_ARGUMENTS = ['name', 'outputType', 'phpType', 'description', 'sourceName'];
 
     /**
-     * What the first argument holds besides the old array of arguments, whatever its keys, so that no guard is lost
+     * What the old array of arguments holds besides them, or null when the first argument is a list of attributes
      *
      * @param mixed[] $attributes
      *
-     * @return list<mixed>
+     * @return mixed[]|null
      */
-    private static function withoutOldArguments(array $attributes): array
+    private static function ignoredByOldArray(array $attributes): array|null
     {
-        return array_values(array_diff_key($attributes, array_flip([...self::OLD_ARGUMENTS, 'annotations'])));
+        $others = array_diff_key($attributes, array_flip([...self::OLD_ARGUMENTS, 'annotations']));
+
+        return count($others) < count($attributes) ? $others : null;
+    }
+
+    /**
+     * @param mixed[] $attributes
+     *
+     * @return list<object>
+     */
+    private static function fieldAttributes(array $attributes): array
+    {
+        return array_values(array_filter(
+            $attributes,
+            static fn (mixed $attribute): bool => is_object($attribute) && ! self::isForParameter($attribute),
+        ));
+    }
+
+    private static function isForParameter(mixed $attribute): bool
+    {
+        return $attribute instanceof ParameterAnnotationInterface && ! ($attribute instanceof MiddlewareAnnotationInterface);
     }
 
     /**
@@ -46,14 +69,18 @@ trait ListsAttributes
      */
     private static function listedAttributes(array $attributes, string $holder, string $parameterAdvice): array
     {
-        $attributes = self::withoutOldArguments($attributes);
-        if ($attributes === [] || ! is_object($attributes[0])) {
+        if (self::ignoredByOldArray($attributes) !== null) {
             return [];
+        }
+
+        // 8.5 ignored every list, so only one that is meant as a list of attributes is refused
+        if (! array_is_list($attributes) || ! is_object($attributes[0] ?? null)) {
+            return self::fieldAttributes($attributes);
         }
 
         foreach ($attributes as $attribute) {
             // Its middleware would never see it, and the argument it hides or fills would be published
-            if ($attribute instanceof ParameterAnnotationInterface && ! ($attribute instanceof MiddlewareAnnotationInterface)) {
+            if (is_object($attribute) && self::isForParameter($attribute)) {
                 throw new BadMethodCallException(sprintf(
                     'The attributes of %s must be attributes of the field, and %s is for a parameter. %s',
                     $holder,
@@ -69,22 +96,22 @@ trait ListsAttributes
     /** @param mixed[] $attributes */
     private static function deprecateArrayArgument(string $attribute, string $name, array $attributes): void
     {
-        $listed = self::withoutOldArguments($attributes);
-        if (count($listed) < count($attributes)) {
+        $ignored = self::ignoredByOldArray($attributes);
+        if ($ignored !== null) {
             // An empty list of annotations raises no notice of its own.
             $refused = empty($attributes['annotations']) ? [] : ['annotations'];
-            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: $refused);
+            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: $refused, ignored: array_keys($ignored));
 
             return;
         }
 
-        if ($listed === [] || is_object($listed[0])) {
+        if (count(self::fieldAttributes($attributes)) === count($attributes)) {
             return;
         }
 
         Deprecation::once(sprintf(
-            '#[%s(name: "%s")] ignores the list it is given, because the first item is not an object; GraphQLite 9 refuses it. '
-            . 'List the attributes as objects, such as new Logged(), or remove the list.',
+            '#[%s(name: "%s")] ignores the items in its list that are not attributes of a field; GraphQLite 9 refuses them. '
+            . 'List the attributes as objects, such as new Logged(), and remove the rest.',
             $attribute,
             $name,
         ));

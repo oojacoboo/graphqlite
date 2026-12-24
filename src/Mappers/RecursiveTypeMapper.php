@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
+use Closure;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\InterfaceType;
@@ -18,6 +19,7 @@ use TheCodingMachine\GraphQLite\NamingStrategyInterface;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\InterfaceFromObjectType;
 use TheCodingMachine\GraphQLite\Types\MutableInputInterface;
+use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
@@ -168,9 +170,18 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         }
     }
 
-    /** Forgets a type that could not be extended or decorated, which would stay unfrozen for everyone who asks for it later */
-    private function unregisterType(Type&NamedType $type): void
+    /** Returns what drops everything added to the type from now on; its mapper may hand out the same object again */
+    private static function savepoint(Type&NamedType $type): Closure
     {
+        return $type instanceof MutableObjectType || $type instanceof MutableInterfaceType || $type instanceof MutableInputObjectType
+            ? $type->savepoint()
+            : static fn () => null;
+    }
+
+    /** Forgets a type that could not be extended or decorated, which would stay unfrozen for everyone who asks for it later */
+    private function unregisterType(Type&NamedType $type, Closure $savepoint): void
+    {
+        $savepoint();
         $forgotten = [$type];
         $this->typeRegistry->unregisterType($type->name());
 
@@ -432,10 +443,11 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
             throw new RuntimeException('Unexpected type'); // @codeCoverageIgnore
         }
 
+        $savepoint = self::savepoint($type);
         try {
             $this->extendType($closestClassName, $type);
         } catch (Throwable $e) {
-            $this->unregisterType($type);
+            $this->unregisterType($type, $savepoint);
 
             throw $e;
         }
@@ -538,12 +550,13 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         $this->typeRegistry->registerType($type);
         $this->classToInputTypeCache[$cacheKey] = $type;
 
+        $savepoint = self::savepoint($type);
         try {
             if ($this->typeMapper->canDecorateInputTypeForName($type->name, $type)) {
                 $this->typeMapper->decorateInputTypeForName($type->name, $type);
             }
         } catch (Throwable $e) {
-            $this->unregisterType($type);
+            $this->unregisterType($type, $savepoint);
 
             throw $e;
         }
@@ -635,6 +648,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 
             $this->typeRegistry->registerType($type);
 
+            $savepoint = self::savepoint($type);
             try {
                 if ($type instanceof MutableObjectType || $type instanceof MutableInterfaceType) {
                     $className = $this->findClassWithDefaultType($type);
@@ -652,7 +666,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
                     $type->freeze();
                 }
             } catch (Throwable $e) {
-                $this->unregisterType($type);
+                $this->unregisterType($type, $savepoint);
 
                 throw $e;
             }

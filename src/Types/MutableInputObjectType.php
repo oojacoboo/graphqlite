@@ -24,6 +24,8 @@ use function is_string;
  */
 class MutableInputObjectType extends InputObjectType implements MutableInputInterface
 {
+    use DropsFailedExtension;
+
     // In pending state, we can still add fields.
     public const STATUS_PENDING = 'pending';
     public const STATUS_FROZEN  = 'frozen';

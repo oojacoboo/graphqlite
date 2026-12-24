@@ -38,6 +38,23 @@ final class DeprecationTest extends TestCase
         );
     }
 
+    public function testEveryAnonymousClassIsReported(): void
+    {
+        $first = new class {
+        };
+        $second = new class {
+        };
+
+        $this->assertSame(
+            ['class@anonymous is not protected', 'class@anonymous is not protected'],
+            $this->collectDeprecations(static function () use ($first, $second): void {
+                foreach ([$first, $second, $first] as $controller) {
+                    Deprecation::once($controller::class . ' is not protected');
+                }
+            }),
+        );
+    }
+
     public function testATopicIsRaisedOnce(): void
     {
         $this->assertSame(['First'], $this->collectDeprecations(static function (): void {

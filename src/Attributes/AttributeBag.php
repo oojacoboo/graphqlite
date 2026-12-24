@@ -7,13 +7,19 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_diff_key;
+use function array_reverse;
 use function assert;
 use function count;
+use function explode;
+use function get_mangled_object_vars;
+use function in_array;
 use function is_a;
-use function reset;
 
 /**
  * The attributes of one field, input field or parameter
@@ -36,20 +42,33 @@ class AttributeBag
     }
 
     /**
-     * Only the given attributes, as in 8.5: PHP cannot serialize the element, so what is read from it is lost
+     * Everything but the element, which PHP cannot serialize, so what is read from it is lost
      *
-     * @return array{array<int, object>}
+     * @return array<string, mixed> Key: the name of the property, after its class or "*" when it is not public
      */
     public function __serialize(): array
     {
-        return [$this->given];
+        $private = "\0" . self::class . "\0";
+
+        return array_diff_key(get_mangled_object_vars($this), [$private . 'element' => 0, $private . 'built' => 0]);
     }
 
-    /** @param non-empty-array<array<int, object>> $data From 8.5 as well, where the attributes were the only property */
+    /** @param array<string, mixed> $data From 8.5 as well, where the given attributes were a private property of the child */
     public function __unserialize(array $data): void
     {
-        $this->given = reset($data);
         $this->element = null;
+        foreach ($data as $key => $value) {
+            [$property, $class] = [...array_reverse(explode("\0", (string) $key)), '*'];
+            if ($property === 'annotations' && in_array($class, [MiddlewareAnnotations::class, ParameterAnnotations::class], true)) {
+                $property = 'given';
+            }
+
+            /** @var class-string $scope The class that can write a private property */
+            $scope = $class === '*' ? static::class : $class;
+            (function () use ($property, $value): void {
+                $this->{$property} = $value;
+            })->bindTo($this, $scope)();
+        }
     }
 
     /**

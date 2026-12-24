@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Types;
 
+use Closure;
 use GraphQL\Error\ClientAware;
 use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
 use GraphQL\Language\AST\InputObjectTypeExtensionNode;
@@ -175,6 +176,24 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         }
 
         $this->canBeInstantiatedWithoutParameters = false;
+    }
+
+    /**
+     * Returns what drops the decorators added after this call as well
+     *
+     * @internal
+     */
+    public function savepoint(): Closure
+    {
+        $dropFields = parent::savepoint();
+        $decorators = $this->decorators;
+        $canBeInstantiated = $this->canBeInstantiatedWithoutParameters;
+
+        return function () use ($dropFields, $decorators, $canBeInstantiated): void {
+            $dropFields();
+            $this->decorators = $decorators;
+            $this->canBeInstantiatedWithoutParameters = $canBeInstantiated;
+        };
     }
 
     public function isInstantiableWithoutParameters(): bool
