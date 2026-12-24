@@ -27,6 +27,7 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use Throwable;
 use TypeError;
 
+use function array_filter;
 use function array_flip;
 use function array_reverse;
 use function assert;
@@ -165,6 +166,26 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         foreach ($classes as $class) {
             $this->typeMapper->extendTypeForClass($class, $type);
         }
+    }
+
+    /** Forgets a type that could not be extended or decorated, which would stay unfrozen for everyone who asks for it later */
+    private function unregisterType(Type&NamedType $type): void
+    {
+        $forgotten = [$type];
+        $this->typeRegistry->unregisterType($type->name());
+
+        if ($type instanceof MutableInterfaceType) {
+            $objectTypeName = $this->namingStrategy->getConcreteNameFromInterfaceName($type->name);
+            if ($this->typeRegistry->hasType($objectTypeName)) {
+                $forgotten[] = $this->typeRegistry->getType($objectTypeName);
+                $this->typeRegistry->unregisterType($objectTypeName);
+            }
+        }
+
+        $isKept = static fn (Type $cached): bool => ! in_array($cached, $forgotten, true);
+        $this->classToTypeCache = array_filter($this->classToTypeCache, $isKept);
+        $this->interfaces = array_filter($this->interfaces, $isKept);
+        $this->classToInputTypeCache = array_filter($this->classToInputTypeCache, $isKept);
     }
 
     /**
@@ -411,7 +432,13 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
             throw new RuntimeException('Unexpected type'); // @codeCoverageIgnore
         }
 
-        $this->extendType($closestClassName, $type);
+        try {
+            $this->extendType($closestClassName, $type);
+        } catch (Throwable $e) {
+            $this->unregisterType($type);
+
+            throw $e;
+        }
 
         $type->freeze();
 
@@ -511,8 +538,14 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         $this->typeRegistry->registerType($type);
         $this->classToInputTypeCache[$cacheKey] = $type;
 
-        if ($this->typeMapper->canDecorateInputTypeForName($type->name, $type)) {
-            $this->typeMapper->decorateInputTypeForName($type->name, $type);
+        try {
+            if ($this->typeMapper->canDecorateInputTypeForName($type->name, $type)) {
+                $this->typeMapper->decorateInputTypeForName($type->name, $type);
+            }
+        } catch (Throwable $e) {
+            $this->unregisterType($type);
+
+            throw $e;
         }
 
         $type->freeze();
@@ -602,20 +635,26 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 
             $this->typeRegistry->registerType($type);
 
-            if ($type instanceof MutableObjectType || $type instanceof MutableInterfaceType) {
-                $className = $this->findClassWithDefaultType($type);
-                if ($className !== null) {
-                    $this->extendType($className, $type);
-                } elseif ($this->typeMapper->canExtendTypeForName($typeName, $type)) {
-                    $this->typeMapper->extendTypeForName($typeName, $type);
+            try {
+                if ($type instanceof MutableObjectType || $type instanceof MutableInterfaceType) {
+                    $className = $this->findClassWithDefaultType($type);
+                    if ($className !== null) {
+                        $this->extendType($className, $type);
+                    } elseif ($this->typeMapper->canExtendTypeForName($typeName, $type)) {
+                        $this->typeMapper->extendTypeForName($typeName, $type);
+                    }
+                    $type->freeze();
                 }
-                $type->freeze();
-            }
-            if ($type instanceof ResolvableMutableInputInterface && $type instanceof InputObjectType) {
-                if ($this->typeMapper->canDecorateInputTypeForName($typeName, $type)) {
-                    $this->typeMapper->decorateInputTypeForName($typeName, $type);
+                if ($type instanceof ResolvableMutableInputInterface && $type instanceof InputObjectType) {
+                    if ($this->typeMapper->canDecorateInputTypeForName($typeName, $type)) {
+                        $this->typeMapper->decorateInputTypeForName($typeName, $type);
+                    }
+                    $type->freeze();
                 }
-                $type->freeze();
+            } catch (Throwable $e) {
+                $this->unregisterType($type);
+
+                throw $e;
             }
 
             return $type;

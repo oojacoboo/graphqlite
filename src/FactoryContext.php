@@ -49,6 +49,12 @@ final class FactoryContext
         return $this->annotationReader;
     }
 
+    /** @internal The reader without the notice */
+    public function annotationReader(): AnnotationReader
+    {
+        return $this->annotationReader;
+    }
+
     /** @deprecated Read $context->typeResolver. Removed in GraphQLite 9. */
     public function getTypeResolver(): TypeResolver
     {

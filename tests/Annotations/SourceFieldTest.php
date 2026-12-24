@@ -3,16 +3,18 @@
 namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 
 use BadMethodCallException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 
-use function array_keys;
+use function array_filter;
 
 class SourceFieldTest extends TestCase
 {
@@ -67,26 +69,57 @@ class SourceFieldTest extends TestCase
             $this->assertSame([$logged], $sourceField->getAttributes()->all(Logged::class));
             $this->assertSame($unmarked, $sourceField->getAttributes()->get(Field::class));
             $this->assertSame([$logged], $sourceField->getMiddlewareAnnotations()->getAnnotationsByType(Logged::class));
-            $this->assertSame($autowire, $sourceField->getParameterAttributes()['foo']->get(Autowire::class));
-            $this->assertSame($unmarked, $sourceField->getParameterAttributes()['foo']->get(Field::class));
-            $this->assertSame($sourceField->getParameterAttributes(), $sourceField->getParameterAnnotations());
+            $this->assertSame(['foo' => [$autowire, $unmarked]], $sourceField->getParameterAttributes());
+            $this->assertSame($autowire, $sourceField->getParameterAnnotations()['foo']->getAnnotationByType(Autowire::class));
+            $this->assertSame($unmarked, $sourceField->getParameterAnnotations()['foo']->get(Field::class));
         }));
     }
 
     public function testAttributesNextToAnnotations(): void
     {
+        $hideFoo = new HideParameter(for: 'foo');
+        $autowire = new Autowire();
+        $hideBar = new HideParameter();
         $sourceField = new SourceField(
             [new Logged()],
             name: 'test',
-            annotations: [new Right('EDIT'), new HideParameter(for: 'foo')],
-            parameterAttributes: ['foo' => [new Autowire()], 'bar' => [new HideParameter()]],
+            annotations: [new Right('EDIT'), $hideFoo],
+            parameterAttributes: ['foo' => [$autowire], 'bar' => [$hideBar]],
         );
 
         $this->assertCount(1, $sourceField->getAttributes()->all(Logged::class));
         $this->assertCount(1, $sourceField->getAttributes()->all(Right::class));
-        $this->assertSame(['foo', 'bar'], array_keys($sourceField->getParameterAttributes()));
-        $this->assertCount(1, $sourceField->getParameterAttributes()['foo']->all(HideParameter::class));
-        $this->assertCount(1, $sourceField->getParameterAttributes()['foo']->all(Autowire::class));
+        $this->assertSame(['foo' => [$hideFoo, $autowire], 'bar' => [$hideBar]], $sourceField->getParameterAttributes());
+    }
+
+    /** @param array<mixed> $attributes */
+    #[DataProvider('unorderedAttributesProvider')]
+    public function testAnAttributeIsReadUnderAnyKey(array $attributes): void
+    {
+        $this->assertSame([], $this->collectDeprecations(function () use ($attributes): void {
+            foreach ([new SourceField($attributes, name: 'test'), new MagicField($attributes, name: 'test', phpType: 'string')] as $field) {
+                $this->assertCount(1, $field->getAttributes()->all(Logged::class));
+            }
+        }));
+    }
+
+    /** @return iterable<string, array{array<mixed>}> */
+    public static function unorderedAttributesProvider(): iterable
+    {
+        yield 'after array_filter()' => [array_filter([null, new Logged()])];
+        yield 'string key' => [['access' => new Logged()]];
+    }
+
+    public function testAnAttributeNextToTheOldArgumentsIsRead(): void
+    {
+        $this->assertSame(
+            ['Passing an array to #[SourceField] is deprecated and refused in GraphQLite 9. Use named arguments: name: ....'],
+            $this->collectDeprecations(function (): void {
+                $sourceField = new SourceField(['name' => 'test', new Logged()]);
+
+                $this->assertCount(1, $sourceField->getAttributes()->all(Logged::class));
+            }),
+        );
     }
 
     public function testAParameterAttributeOfTheFieldIsRefused(): void

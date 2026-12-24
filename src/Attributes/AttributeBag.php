@@ -13,6 +13,7 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use function assert;
 use function count;
 use function is_a;
+use function reset;
 
 /**
  * The attributes of one field, input field or parameter
@@ -30,8 +31,25 @@ class AttributeBag
      */
     public function __construct(
         protected array $given = [],
-        private readonly ReflectionMethod|ReflectionProperty|ReflectionParameter|null $element = null,
+        private ReflectionMethod|ReflectionProperty|ReflectionParameter|null $element = null,
     ) {
+    }
+
+    /**
+     * Only the given attributes, as in 8.5: PHP cannot serialize the element, so what is read from it is lost
+     *
+     * @return array{array<int, object>}
+     */
+    public function __serialize(): array
+    {
+        return [$this->given];
+    }
+
+    /** @param non-empty-array<array<int, object>> $data From 8.5 as well, where the attributes were the only property */
+    public function __unserialize(array $data): void
+    {
+        $this->given = reset($data);
+        $this->element = null;
     }
 
     /**
@@ -43,6 +61,8 @@ class AttributeBag
      */
     public function all(string $attributeClass): array
     {
+        Deprecation::loadAttributeClass($attributeClass);
+
         /** @var list<T> $found */
         $found = [];
         foreach ($this->element?->getAttributes() ?? [] as $position => $attribute) {
@@ -62,10 +82,6 @@ class AttributeBag
             }
 
             $found[] = $attribute;
-        }
-
-        if ($found === []) {
-            Deprecation::unknownAttributeClass($attributeClass);
         }
 
         return $found;

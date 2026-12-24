@@ -42,14 +42,11 @@ class ParameterAnnotations extends AttributeBag
      */
     public function getAnnotationsByType(string $className): array
     {
-        $annotations = array_filter($this->given, static function (object $annotation) use ($className) {
+        Deprecation::loadAttributeClass($className);
+
+        return array_filter($this->given, static function (object $annotation) use ($className) {
             return $annotation instanceof ParameterAnnotationInterface && $annotation instanceof $className;
         });
-        if ($annotations === []) {
-            Deprecation::unknownAttributeClass($className);
-        }
-
-        return $annotations;
     }
 
     /**

@@ -85,51 +85,21 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
     }
 
     /** @return QueryField[] */
-    public function getQueries(): array
+    public function getFields(Operation $operation): array
     {
-        $queriesArray = array_map(static function (QueryProviderInterface $queryProvider) {
-            return $queryProvider->getQueries();
+        $lists = array_map(static fn (QueryProviderInterface $queryProvider): array => match ($operation) {
+            Operation::Query => $queryProvider->getQueries(),
+            Operation::Mutation => $queryProvider->getMutations(),
+            Operation::Subscription => $queryProvider->getSubscriptions(),
         }, $this->queryProviders);
-        if ($queriesArray === []) {
+        if ($lists === []) {
             return [];
         }
 
-        $queries = array_merge(...$queriesArray);
-        $this->noticeOtherFieldsInVersion9($queriesArray, $queries);
+        $fields = array_merge(...$lists);
+        $this->noticeOtherFieldsInVersion9($lists, $fields);
 
-        return $queries;
-    }
-
-    /** @return QueryField[] */
-    public function getMutations(): array
-    {
-        $mutationsArray = array_map(static function (QueryProviderInterface $queryProvider) {
-            return $queryProvider->getMutations();
-        }, $this->queryProviders);
-        if ($mutationsArray === []) {
-            return [];
-        }
-
-        $mutations = array_merge(...$mutationsArray);
-        $this->noticeOtherFieldsInVersion9($mutationsArray, $mutations);
-
-        return $mutations;
-    }
-
-    /** @return QueryField[] */
-    public function getSubscriptions(): array
-    {
-        $subscriptionsArray = array_map(static function (QueryProviderInterface $queryProvider) {
-            return $queryProvider->getSubscriptions();
-        }, $this->queryProviders);
-        if ($subscriptionsArray === []) {
-            return [];
-        }
-
-        $subscriptions = array_merge(...$subscriptionsArray);
-        $this->noticeOtherFieldsInVersion9($subscriptionsArray, $subscriptions);
-
-        return $subscriptions;
+        return $fields;
     }
 
     /**

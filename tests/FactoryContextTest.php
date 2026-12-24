@@ -2,14 +2,20 @@
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use ReflectionClass;
+use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
 use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
 use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
 use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FactoryContext;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\Validator;
 
@@ -83,5 +89,38 @@ class FactoryContextTest extends AbstractQueryProvider
             'getAnnotationReader() on a factory context is deprecated and removed in GraphQLite 9. Use AttributeReader.',
             'getClassBoundCache() on a factory context is deprecated and removed in GraphQLite 9. Use $context->cache.',
         ], $notices);
+    }
+
+    public function testStaticClassListUsesTheReaderOfTheContext(): void
+    {
+        $annotationReader = new class extends AnnotationReader {
+            public function getTypeAnnotation(ReflectionClass $refClass): TypeInterface|null
+            {
+                return $refClass->getName() === stdClass::class ? new Type(class: stdClass::class) : parent::getTypeAnnotation($refClass);
+            }
+        };
+        $arrayCache = new Psr16Cache(new ArrayAdapter());
+        $context = new FactoryContext(
+            $annotationReader,
+            $this->getTypeResolver(),
+            new NamingStrategy(),
+            $this->getTypeRegistry(),
+            $this->getFieldsBuilder(),
+            $this->getTypeGenerator(),
+            $this->getInputTypeGenerator(),
+            $this->getTypeMapper(),
+            new EmptyContainer(),
+            $arrayCache,
+            null,
+            classFinder: new StaticClassFinder([]),
+            classFinderComputedCache: new HardClassFinderComputedCache($arrayCache),
+            classBoundCache: new SnapshotClassBoundCache($arrayCache, FilesSnapshot::alwaysUnchanged(...)),
+        );
+
+        $this->assertSame([], $this->collectDeprecations(function () use ($context): void {
+            $typeMapper = (new StaticClassListTypeMapperFactory([stdClass::class]))->create($context);
+
+            $this->assertTrue($typeMapper->canMapClassToType(stdClass::class));
+        }));
     }
 }

@@ -7,7 +7,10 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_is_list;
+use function array_diff_key;
+use function array_flip;
+use function array_values;
+use function count;
 use function get_debug_type;
 use function is_object;
 use function sprintf;
@@ -19,8 +22,22 @@ use function sprintf;
  */
 trait ListsAttributes
 {
+    private const OLD_ARGUMENTS = ['name', 'outputType', 'phpType', 'description', 'sourceName'];
+
     /**
-     * The first argument when it is a list of attributes, or nothing when it is the old array of arguments
+     * What the first argument holds besides the old array of arguments, whatever its keys, so that no guard is lost
+     *
+     * @param mixed[] $attributes
+     *
+     * @return list<mixed>
+     */
+    private static function withoutOldArguments(array $attributes): array
+    {
+        return array_values(array_diff_key($attributes, array_flip([...self::OLD_ARGUMENTS, 'annotations'])));
+    }
+
+    /**
+     * The first argument when it lists attributes, or nothing when it is the old array of arguments
      *
      * @param mixed[] $attributes
      * @param string $parameterAdvice What to do with an attribute that belongs to a parameter
@@ -29,7 +46,8 @@ trait ListsAttributes
      */
     private static function listedAttributes(array $attributes, string $holder, string $parameterAdvice): array
     {
-        if ($attributes === [] || ! array_is_list($attributes) || ! is_object($attributes[0])) {
+        $attributes = self::withoutOldArguments($attributes);
+        if ($attributes === [] || ! is_object($attributes[0])) {
             return [];
         }
 
@@ -48,19 +66,17 @@ trait ListsAttributes
         return self::expectObjects($attributes, 'The attributes of ' . $holder);
     }
 
-    /**
-     * @param mixed[] $attributes
-     * @param non-empty-list<string> $arguments
-     */
-    private static function deprecateArrayArgument(string $attribute, string $name, array $attributes, array $arguments): void
+    /** @param mixed[] $attributes */
+    private static function deprecateArrayArgument(string $attribute, string $name, array $attributes): void
     {
-        if (! array_is_list($attributes)) {
-            Deprecation::arrayArgument($attribute, $attributes, $arguments, refused: ['annotations']);
+        $listed = self::withoutOldArguments($attributes);
+        if (count($listed) < count($attributes)) {
+            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: ['annotations']);
 
             return;
         }
 
-        if ($attributes === [] || is_object($attributes[0])) {
+        if ($listed === [] || is_object($listed[0])) {
             return;
         }
 

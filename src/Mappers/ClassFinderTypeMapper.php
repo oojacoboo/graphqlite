@@ -130,7 +130,8 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     {
         $this->globExtendTypeMapperCache ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
-            'classToExtendAnnotations',
+            // Not the key of 8.5, whose entries have no class for the hand-built types, so that their extensions were lost
+            'classToExtendAnnotationsWithClass',
             function (ReflectionClass $refClass): GlobExtendAnnotationsCache|null {
                 // Enum's are not types
                 if ($refClass->isEnum()) {

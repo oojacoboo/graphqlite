@@ -90,6 +90,8 @@ use TheCodingMachine\GraphQLite\Utils\NamespacedCache;
 use function array_reverse;
 use function array_walk_recursive;
 use function assert;
+use function class_alias;
+use function class_exists;
 use function get_debug_type;
 use function implode;
 use function is_object;
@@ -108,6 +110,37 @@ use function substr;
  */
 class SchemaFactory
 {
+    /** What has the same name in the Annotations and the Attributes namespace */
+    private const ATTRIBUTES = [
+        'AbstractGraphQLElement',
+        'Autowire',
+        'Cost',
+        'Decorate',
+        'EnumValue',
+        'ExtendType',
+        'Factory',
+        'FailWith',
+        'Field',
+        'HideIfUnauthorized',
+        'HideParameter',
+        'InjectUser',
+        'Input',
+        'Logged',
+        'MagicField',
+        'Mutation',
+        'Prefetch',
+        'Query',
+        'Right',
+        'Security',
+        'SourceField',
+        'Subscription',
+        'Type',
+        'UseInputType',
+        'Exceptions\ClassNotFoundException',
+        'Exceptions\DuplicateDescriptionOnTypeException',
+        'Exceptions\InvalidParameterException',
+    ];
+
     /** @var array<int,string> */
     private array $namespaces = [];
 
@@ -176,7 +209,28 @@ class SchemaFactory
         private ClassBoundCache|null $classBoundCache = null,
     ) {
         $this->cacheNamespace = substr(md5(InstalledVersions::getVersion('thecodingmachine/graphqlite') ?? ''), 0, 8);
+        self::declareNewNames();
         self::noticeClassBoundCache($classBoundCache);
+    }
+
+    /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
+    private static function declareNewNames(): void
+    {
+        $names = [
+            'MissingAttributeException' => 'MissingAnnotationException',
+            'Attributes\TooManyAttributesException' => 'Annotations\TooManyAnnotationsException',
+        ];
+        foreach (self::ATTRIBUTES as $name) {
+            $names['Attributes\\' . $name] = 'Annotations\\' . $name;
+        }
+
+        foreach ($names as $newName => $oldName) {
+            if (! class_exists(__NAMESPACE__ . '\\' . $oldName, false) || class_exists(__NAMESPACE__ . '\\' . $newName, false)) {
+                continue;
+            }
+
+            class_alias(__NAMESPACE__ . '\\' . $oldName, __NAMESPACE__ . '\\' . $newName);
+        }
     }
 
     /**

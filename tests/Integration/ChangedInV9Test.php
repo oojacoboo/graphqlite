@@ -20,6 +20,7 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Http\Psr15GraphQLMiddlewareBuilder;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
@@ -28,14 +29,22 @@ use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExtension\Note;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Shared\InterfaceWithBrokenAttribute;
 
 use function array_map;
+use function basename;
+use function class_exists;
+use function glob;
 use function sort;
+use function spl_autoload_register;
+use function spl_autoload_unregister;
 
 /**
  * Code that raises no error in 8.x but means something else in GraphQLite 9
@@ -48,6 +57,14 @@ final class ChangedInV9Test extends AbstractQueryProvider
     use CollectsDeprecations;
 
     private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\\';
+
+    /** The notices about subclasses need the attribute classes loaded, and the order the finder loads them in differs. */
+    protected function setUp(): void
+    {
+        foreach (glob(__DIR__ . '/../Fixtures/ChangedInV9/Attributes/A*.php') as $file) {
+            class_exists(self::FIXTURES . 'Attributes\\' . basename($file, '.php'));
+        }
+    }
 
     public function testAccessAttributesOnAClass(): void
     {
@@ -367,6 +384,29 @@ final class ChangedInV9Test extends AbstractQueryProvider
                 );
             },
         );
+    }
+
+    public function testAttributesOfMethodsAreNotLoadedForANotice(): void
+    {
+        $loaded = [];
+        $autoloader = static function (string $className) use (&$loaded): void {
+            $loaded[] = $className;
+        };
+        spl_autoload_register($autoloader, prepend: true);
+
+        try {
+            $this->assertNotices([], function (): void {
+                $schema = $this->createSchema('OperationSubclass', static fn (SchemaFactory $factory) => $factory->setFinder(
+                    new StaticClassFinder([MixedController::class, HelperWithBrokenAttribute::class]),
+                ));
+
+                $this->assertSame(['plain' => 'plain'], $this->query($schema, '{ plain }'));
+            });
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        $this->assertNotContains(Broken::class, $loaded);
     }
 
     /** @param list<string> $expected In alphabetical order */

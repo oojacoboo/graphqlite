@@ -104,7 +104,7 @@ class MagicField implements SourceFieldInterface
                 $this->name,
             ));
         }
-        self::deprecateArrayArgument('MagicField', $this->name, $attributes, ['name', 'outputType', 'phpType', 'description', 'sourceName']);
+        self::deprecateArrayArgument('MagicField', $this->name, $attributes);
         $this->middlewareAnnotations = new MiddlewareAnnotations($middlewareAnnotations);
         $this->parameterAnnotations = array_map(
             static fn (array $parameterAnnotationsForAttribute): ParameterAnnotations => new ParameterAnnotations($parameterAnnotationsForAttribute),

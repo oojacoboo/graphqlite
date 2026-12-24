@@ -160,21 +160,9 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
     }
 
     /** @return array<string,FieldDefinition> */
-    public function getQueries(): array
+    public function getFields(Operation $operation): array
     {
-        return $this->getAggregateControllerQueryProvider()->getQueries();
-    }
-
-    /** @return array<string,FieldDefinition> */
-    public function getMutations(): array
-    {
-        return $this->getAggregateControllerQueryProvider()->getMutations();
-    }
-
-    /** @return array<string,FieldDefinition> */
-    public function getSubscriptions(): array
-    {
-        return $this->getAggregateControllerQueryProvider()->getSubscriptions();
+        return $this->getAggregateControllerQueryProvider()->getFields($operation);
     }
 
     public function findQuery(string $name): FieldDefinition|null

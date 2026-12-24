@@ -96,8 +96,8 @@ final class Deprecation
         ));
     }
 
-    /** Attributes were asked for by a class name, and none was found */
-    public static function unknownAttributeClass(string $className): void
+    /** Loads a class that attributes are asked for by, which is_a() and instanceof do not, with a notice when there is none */
+    public static function loadAttributeClass(string $className): void
     {
         try {
             if (class_exists($className) || interface_exists($className)) {

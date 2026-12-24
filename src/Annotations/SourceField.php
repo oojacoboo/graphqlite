@@ -34,6 +34,9 @@ class SourceField implements SourceFieldInterface
 
     private MiddlewareAnnotations $middlewareAnnotations;
 
+    /** @var array<string, list<object>> */
+    private array $parameterAttributes;
+
     /** @var array<string, ParameterAnnotations> */
     private array $parameterAnnotations;
 
@@ -96,8 +99,9 @@ class SourceField implements SourceFieldInterface
                 ...self::expectObjects($attributesOfParameter, sprintf('The attributes of parameter "%s" in %s', $parameter, $holder)),
             ];
         }
-        self::deprecateArrayArgument('SourceField', $this->name, $attributes, ['name', 'outputType', 'phpType', 'description', 'sourceName']);
+        self::deprecateArrayArgument('SourceField', $this->name, $attributes);
         $this->middlewareAnnotations = new MiddlewareAnnotations($middlewareAnnotations);
+        $this->parameterAttributes = $parameterAnnotations;
         $this->parameterAnnotations = array_map(static function (array $parameterAnnotationsForAttribute): ParameterAnnotations {
             return new ParameterAnnotations($parameterAnnotationsForAttribute);
         }, $parameterAnnotations);
@@ -146,10 +150,10 @@ class SourceField implements SourceFieldInterface
         return $this->middlewareAnnotations;
     }
 
-    /** @return array<string, AttributeBag> Key: the name of the parameter */
+    /** @return array<string, list<object>> Key: the name of the parameter */
     public function getParameterAttributes(): array
     {
-        return $this->parameterAnnotations;
+        return $this->parameterAttributes;
     }
 
     /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */

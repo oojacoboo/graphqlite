@@ -133,6 +133,61 @@ final class AttributeNamesTest extends AbstractQueryProvider
             PHP));
     }
 
+    public function testAttributesAreFoundByTheNewNameOfAClassLoadedWithoutItsFile(): void
+    {
+        $this->assertSame(['1', '1', '1', '1'], $this->runInNewProcess(<<<'PHP'
+            use TheCodingMachine\GraphQLite\{Annotations, Attributes};
+
+            eval('namespace TheCodingMachine\GraphQLite\Annotations;
+                #[\Attribute] class Cost {}
+                #[\Attribute] class Logged {}
+                #[\Attribute] class Right implements MiddlewareAnnotationInterface {}
+                #[\Attribute] class HideParameter implements ParameterAnnotationInterface {
+                    public function getTarget(): string { return ""; }
+                }');
+            $element = new class { #[Annotations\Cost] public function field() {} };
+            echo count((new Attributes\AttributeBag([], new ReflectionMethod($element, 'field')))->all(Attributes\Cost::class)), "\n";
+            echo count((new Attributes\AttributeBag([new Annotations\Logged()]))->all(Attributes\Logged::class)), "\n";
+            echo count((new Annotations\MiddlewareAnnotations([new Annotations\Right()]))->getAnnotationsByType(Attributes\Right::class)), "\n";
+            echo count((new Annotations\ParameterAnnotations([new Annotations\HideParameter()]))->getAnnotationsByType(Attributes\HideParameter::class)), "\n";
+            PHP));
+    }
+
+    public function testSchemaFactoryDeclaresTheNewNamesOfClassesLoadedWithoutTheirFiles(): void
+    {
+        $names = array_map(
+            static fn (array $names): array => ['TheCodingMachine\GraphQLite\\' . $names[0], 'TheCodingMachine\GraphQLite\\' . $names[1]],
+            [...self::nameProvider()],
+        );
+
+        // Neither instanceof, a type hint nor catch loads the new name
+        $this->assertSame([], $this->runInNewProcess('$names = ' . var_export($names, true) . ';' . <<<'PHP'
+            foreach ($names as [, $oldName]) {
+                eval('namespace ' . substr($oldName, 0, strrpos($oldName, '\\')) . '; class ' . substr(strrchr($oldName, '\\'), 1) . ' {}');
+            }
+            new TheCodingMachine\GraphQLite\SchemaFactory(
+                new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
+                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+            );
+            foreach ($names as [$newName]) {
+                if (! class_exists($newName, false)) {
+                    echo $newName, "\n";
+                }
+            }
+            PHP));
+    }
+
+    public function testSchemaFactoryLoadsNoAttributeClass(): void
+    {
+        $this->assertSame([], $this->runInNewProcess(<<<'PHP'
+            new TheCodingMachine\GraphQLite\SchemaFactory(
+                new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
+                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+            );
+            echo implode("\n", preg_grep('/GraphQLite.(Annotations|Attributes)./', get_declared_classes()));
+            PHP));
+    }
+
     /**
      * Not PHPUnit's process isolation, which blocks when dependencies fill its pipes with deprecations
      *

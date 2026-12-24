@@ -10,6 +10,7 @@ use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use RuntimeException;
+use Throwable;
 
 use function assert;
 use function is_string;
@@ -92,19 +93,26 @@ class MutableInputObjectType extends InputObjectType implements MutableInputInte
             }
 
             $this->finalFields = parent::getFields();
-            foreach ($this->fieldsCallables as $fieldsCallable) {
-                $fieldDefinitions = $fieldsCallable();
-                foreach ($fieldDefinitions as $name => $fieldDefinition) {
-                    assert(is_string($name));
-                    if ($fieldDefinition instanceof Type) {
-                        assert($fieldDefinition instanceof InputType);
-                        $this->finalFields[$name] = new InputObjectField(['name' => $name, 'type' => $fieldDefinition]);
-                    } else {
-                        /** @phpstan-var InputObjectFieldConfig $fieldDefinition */
-                        $fieldDefinition['name'] = $name;
-                        $this->finalFields[$name] = new InputObjectField($fieldDefinition);
+            try {
+                foreach ($this->fieldsCallables as $fieldsCallable) {
+                    $fieldDefinitions = $fieldsCallable();
+                    foreach ($fieldDefinitions as $name => $fieldDefinition) {
+                        assert(is_string($name));
+                        if ($fieldDefinition instanceof Type) {
+                            assert($fieldDefinition instanceof InputType);
+                            $this->finalFields[$name] = new InputObjectField(['name' => $name, 'type' => $fieldDefinition]);
+                        } else {
+                            /** @phpstan-var InputObjectFieldConfig $fieldDefinition */
+                            $fieldDefinition['name'] = $name;
+                            $this->finalFields[$name] = new InputObjectField($fieldDefinition);
+                        }
                     }
                 }
+            } catch (Throwable $e) {
+                // The next caller would take an incomplete list for the whole one
+                $this->finalFields = null;
+
+                throw $e;
             }
             if (empty($this->finalFields)) {
                 throw NoFieldsException::create($this->name);

@@ -8,6 +8,7 @@ use Attribute;
 use GraphQL\GraphQL;
 use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -34,6 +35,11 @@ use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
+
+use function serialize;
+use function sprintf;
+use function strlen;
+use function unserialize;
 
 final class AttributeBagTest extends TestCase
 {
@@ -96,6 +102,35 @@ final class AttributeBagTest extends TestCase
         $this->assertSame('parameter', $bag->get(Unmarked::class)?->name);
         $this->assertCount(1, $bag->all(HideParameter::class));
         $this->assertCount(1, $bag->all(ForField::class));
+    }
+
+    public function testSerializesTheGivenAttributes(): void
+    {
+        $reader = new AnnotationReader();
+        $forField = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
+        $forParameter = $reader->getParameterAnnotationsPerParameter([
+            new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'),
+        ])['tagged'];
+
+        $forField = unserialize(serialize($forField));
+        $this->assertInstanceOf(MiddlewareAnnotations::class, $forField);
+        $this->assertCount(1, $forField->getAnnotationsByType(Cost::class));
+        $this->assertInstanceOf(Cost::class, $forField->get(Cost::class));
+
+        $forParameter = unserialize(serialize($forParameter));
+        $this->assertInstanceOf(ParameterAnnotations::class, $forParameter);
+        $this->assertCount(1, $forParameter->all(HideParameter::class));
+    }
+
+    /** @param class-string<AttributeBag> $class */
+    #[TestWith([MiddlewareAnnotations::class])]
+    #[TestWith([ParameterAnnotations::class])]
+    public function testReadsWhat85Serialized(string $class): void
+    {
+        $property = "\0" . $class . "\0annotations";
+        $serialized = sprintf('O:%d:"%s":1:{%s%s}', strlen($class), $class, serialize($property), serialize([new Logged()]));
+
+        $this->assertCount(1, unserialize($serialized)->all(Logged::class));
     }
 
     public function testOldGettersAnswerMarkedAttributesOnly(): void

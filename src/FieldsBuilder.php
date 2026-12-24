@@ -132,11 +132,13 @@ class FieldsBuilder
      */
     public function getOperations(object $controller, Operation $operation): array
     {
-        return match ($operation) {
-            Operation::Query => $this->getQueries($controller),
-            Operation::Mutation => $this->getMutations($controller),
-            Operation::Subscription => $this->getSubscriptions($controller),
+        $annotationName = match ($operation) {
+            Operation::Query => Query::class,
+            Operation::Mutation => Mutation::class,
+            Operation::Subscription => Subscription::class,
         };
+
+        return $this->getFieldsByAnnotations($controller, $annotationName, false);
     }
 
     /**
@@ -152,7 +154,7 @@ class FieldsBuilder
      */
     public function getQueries(object $controller): array
     {
-        return $this->getFieldsByAnnotations($controller, Query::class, false);
+        return $this->getOperations($controller, Operation::Query);
     }
 
     /**
@@ -168,7 +170,7 @@ class FieldsBuilder
      */
     public function getMutations(object $controller): array
     {
-        return $this->getFieldsByAnnotations($controller, Mutation::class, false);
+        return $this->getOperations($controller, Operation::Mutation);
     }
 
     /**
@@ -184,7 +186,7 @@ class FieldsBuilder
      */
     public function getSubscriptions(object $controller): array
     {
-        return $this->getFieldsByAnnotations($controller, Subscription::class, false);
+        return $this->getOperations($controller, Operation::Subscription);
     }
 
     /**

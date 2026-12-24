@@ -31,7 +31,6 @@ use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
-use Throwable;
 
 use function array_diff_key;
 use function array_filter;
@@ -40,6 +39,7 @@ use function array_map;
 use function array_merge;
 use function array_values;
 use function assert;
+use function class_exists;
 use function count;
 use function get_class;
 use function is_a;
@@ -89,8 +89,7 @@ class AnnotationReader
     /**
      * The names of the attributes that are one of the given classes or extend it, found without building them
      *
-     * For the notices only: an attribute whose own parent or interface is not installed is left out, because 8.5 never
-     * loaded it.
+     * For the notices only. A subclass that is not loaded yet is left out: PHP stops when it loads a class it cannot link.
      *
      * @internal
      *
@@ -106,13 +105,11 @@ class AnnotationReader
         $names = [];
         foreach ($element->getAttributes() as $attribute) {
             $name = $attribute->getName();
+            $oldName = str_replace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $name);
+            $isLoaded = class_exists($name, false);
             foreach ($annotationClasses as $annotationClass) {
-                try {
-                    if (! is_a($name, $annotationClass, true)) {
-                        continue;
-                    }
-                } catch (Throwable) {
-                    break;
+                if ($oldName !== $annotationClass && (! $isLoaded || ! is_a($name, $annotationClass, true))) {
+                    continue;
                 }
 
                 $names[] = $name;

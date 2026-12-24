@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Tests\Integration;
+
+use ErrorException;
+use GraphQL\Error\DebugFlag;
+use GraphQL\GraphQL;
+use GraphQL\Type\Definition\InputObjectType;
+use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
+use TheCodingMachine\GraphQLite\Schema;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+
+use function restore_error_handler;
+use function set_error_handler;
+use function str_contains;
+
+use const DIRECTORY_SEPARATOR;
+use const E_USER_DEPRECATED;
+
+/** A worker keeps its schema after a request failed on a notice, because the error handler throws. */
+final class ThrowingErrorHandlerTest extends TestCase
+{
+    private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\\';
+
+    /** @return iterable<string, array{string, string, string, string|array<string, mixed>}> */
+    public static function schemaProvider(): iterable
+    {
+        yield 'guard in an extension' => ['ThrowingErrorHandler\Guarded', '{ purse { cash } }', 'Passing an array to #[Security]', 'Access denied.'];
+        yield 'guard in an extension of a hand-built type' => ['ThrowingErrorHandler\HandBuilt', '{ lamp { code } }', 'Passing an array to #[Security]', 'Access denied.'];
+        yield 'extension of a type by its class' => ['ChangedInV9\NamedTypeExtension', '{ contact { name email } }', 'extends type "ContactSummary" by name', ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com']]];
+        yield 'extension of a type by its name' => ['ChangedInV9\NamedTypeExtension', '{ contactSummary { initial phone } }', 'extends type "ContactSummary" by name', ['contactSummary' => ['initial' => 'K', 'phone' => '555']]];
+        yield 'extension of an interface' => ['ThrowingErrorHandler\InterfaceType', '{ animal { name legs } }', 'extends type "DogSummary" by name', ['animal' => ['name' => 'Rex', 'legs' => 4]]];
+        yield 'fields of a decorator' => ['ThrowingErrorHandler\Decorated', '{ order(order: {title: "Tea", note: "Hot"}) }', 'Passing an array to #[UseInputType]', ['order' => 'Tea, Hot']];
+    }
+
+    /** @param string|array<string, mixed> $expected The error, or the data */
+    #[DataProvider('schemaProvider')]
+    public function testLaterRequestsGetTheWholeType(string $fixtures, string $query, string $notice, string|array $expected): void
+    {
+        foreach ([true, false] as $devMode) {
+            $schema = $this->createSchema($fixtures, $devMode);
+
+            $this->assertRequests($schema, $query, $notice, $expected);
+        }
+    }
+
+    public function testAnExtensionKeepsItsDescription(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+        $query = '{ shop { name street opensAt } __type(name: "Shop") { description } }';
+        $expected = ['shop' => ['name' => 'Corner', 'street' => 'Main Street', 'opensAt' => 9], '__type' => ['description' => 'Sells things']];
+        $notice = 'Passing an array to #[ExtendType]';
+
+        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $notice, $expected);
+        // The list of extensions comes from the cache now, so the notice is raised between two of them
+        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $notice, $expected);
+    }
+
+    public function testLaterRequestsGetADecoratedInputType(): void
+    {
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('getSupportedClasses')->willReturn([]);
+        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
+        $typeMapper->method('decorateInputTypeForName')->willReturnCallback(static function (string $name, InputObjectType $type): void {
+            $type->description = 'decorated';
+        });
+        $notice = 'extends or decorates types without implementing';
+
+        $this->assertRequests(
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            '{ __type(name: "OrderInput") { description } }',
+            $notice,
+            ['__type' => ['description' => 'decorated']],
+        );
+        $this->assertRequests(
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            '{ __type(name: "Query") { fields { args { type { ofType { description } } } } } }',
+            $notice,
+            ['__type' => ['fields' => [['args' => [['type' => ['ofType' => ['description' => 'decorated']]]]]]]],
+        );
+    }
+
+    /** @param string|array<string, mixed> $expected */
+    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected): void
+    {
+        set_error_handler(
+            static fn (int $level, string $message, string $file): bool => str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
+                || throw new ErrorException($message),
+            E_USER_DEPRECATED,
+        );
+        Deprecation::forget();
+
+        try {
+            try {
+                $this->execute($schema, $query);
+                $this->fail('Expected the notice.');
+            } catch (ErrorException $e) {
+                $this->assertStringContainsString($notice, $e->getMessage());
+            }
+
+            foreach (['second', 'third'] as $request) {
+                $this->assertSame($expected, $this->execute($schema, $query), $request);
+            }
+        } finally {
+            Deprecation::forget();
+            restore_error_handler();
+        }
+    }
+
+    /** @return string|array<string, mixed> */
+    private function execute(Schema $schema, string $query): string|array
+    {
+        $result = GraphQL::executeQuery($schema, $query, null, new Context());
+        $previous = $result->errors === [] ? null : $result->errors[0]->getPrevious();
+        if ($previous instanceof ErrorException) {
+            throw $previous;
+        }
+
+        return $result->errors === [] ? $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS)['data'] : $result->errors[0]->getMessage();
+    }
+
+    private function createSchema(string $fixtures, bool $devMode, TypeMapperInterface|null $typeMapper = null, CacheInterface|null $cache = null): Schema
+    {
+        $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'unguarded'];
+        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+            ->devMode($devMode)
+            ->addNamespace(self::FIXTURES . $fixtures)
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['code' => $string]])]));
+        if ($typeMapper !== null) {
+            $factory->addTypeMapper($typeMapper);
+        }
+
+        return $factory->createSchema();
+    }
+}

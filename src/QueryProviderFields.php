@@ -7,19 +7,30 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\FieldDefinition;
 
 /**
- * The method GraphQLite 9 calls on a query provider, answered by the three getters
+ * The three getters of a query provider, answered by the method GraphQLite 9 calls
  *
  * @internal
  */
 trait QueryProviderFields
 {
     /** @return array<FieldDefinition> */
-    public function getFields(Operation $operation): array
+    abstract public function getFields(Operation $operation): array;
+
+    /** @return array<FieldDefinition> */
+    public function getQueries(): array
     {
-        return match ($operation) {
-            Operation::Query => $this->getQueries(),
-            Operation::Mutation => $this->getMutations(),
-            Operation::Subscription => $this->getSubscriptions(),
-        };
+        return $this->getFields(Operation::Query);
+    }
+
+    /** @return array<FieldDefinition> */
+    public function getMutations(): array
+    {
+        return $this->getFields(Operation::Mutation);
+    }
+
+    /** @return array<FieldDefinition> */
+    public function getSubscriptions(): array
+    {
+        return $this->getFields(Operation::Subscription);
     }
 }

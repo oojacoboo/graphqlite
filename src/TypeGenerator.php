@@ -224,7 +224,8 @@ class TypeGenerator
 
         $sourceLabel = '#[ExtendType] on ' . $refTypeClass->getName();
 
-        if (isset($this->explicitDescriptionSources[$typeName])) {
+        // The same extension comes back when extending the type failed the first time
+        if (($this->explicitDescriptionSources[$typeName] ?? $sourceLabel) !== $sourceLabel) {
             $targetClass = $extendTypeAnnotation->getClass() ?? $refTypeClass->getName();
             throw DuplicateDescriptionOnTypeException::forType(
                 $targetClass,

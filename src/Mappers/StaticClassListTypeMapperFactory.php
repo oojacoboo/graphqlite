@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
@@ -26,7 +25,7 @@ final class StaticClassListTypeMapperFactory implements TypeMapperFactoryInterfa
 
     public function create(FactoryContext $context): TypeMapperInterface
     {
-        $annotationReader = new AnnotationReader();
+        $annotationReader = $context->annotationReader();
         $inputTypeUtils = new InputTypeUtils($annotationReader, $context->namingStrategy);
 
         return new ClassFinderTypeMapper(
