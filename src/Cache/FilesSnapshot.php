@@ -21,6 +21,8 @@ class FilesSnapshot
      * With `$times`, a file edited since it was first asked about is recorded with its older time. What was computed
      * from it may predate the edit, so the next build has to see it as changed.
      *
+     * GraphQLite 9 requires `$times`; make a new one for each schema build.
+     *
      * @param list<string> $files
      */
     public static function for(array $files, ModificationTimes|null $times = null): self
@@ -41,6 +43,7 @@ class FilesSnapshot
         return new self($dependencies);
     }
 
+    /** GraphQLite 9 requires `$times`; make a new one for each schema build. */
     public static function forClass(
         ReflectionClass $class,
         bool $withInheritance = false,
@@ -95,6 +98,7 @@ class FilesSnapshot
         return isset($this->dependencies[$file]);
     }
 
+    /** GraphQLite 9 requires `$times`; make a new one for each schema build. */
     public function changed(ModificationTimes|null $times = null): bool
     {
         $times ??= new ModificationTimes();

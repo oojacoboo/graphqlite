@@ -4,26 +4,72 @@ title: Migrating
 sidebar_label: Migrating
 ---
 
+## Migrating from v8.5 to v8.6
+
+Most applications need no change. Check these points first if you have a custom scalar, a field middleware that hides or renames
+fields, or one schema that serves many requests: no notice tells you about them.
+
+### Custom scalars are parsed once
+
+GraphQLite 8.5 called `parseValue()` a second time on a value that was already parsed. 8.6 passes the parsed value to your method
+as it is.
+
+- If the `parseLiteral()` of your scalar returns the raw string, return `$this->parseValue($valueNode->value)` instead. Otherwise
+  a value written in the query reaches your method unconverted and unchecked. See
+  [what your scalar's parse methods must return](custom-types.mdx#what-your-scalars-parse-methods-must-return).
+- Declare a PHP default as the value your method expects. With `#[UseInputType('Float!')] mixed $x = 1`, an omitted argument is
+  now the integer 1, where it was a float.
+- A class that extends `DateTimeType` and overrides `parseLiteral()` must declare the return type `DateTimeImmutable`. Otherwise PHP
+  refuses to load the class.
+- An invalid `DateTime` is answered with a message, such as `DateTime cannot represent "not a date"`, instead of "Internal server
+  error".
+
+### A request builds only what it uses
+
+- An error in one controller or type only fails introspection and the requests that use it.
+  [Call `$schema->assertValid()`](internals.md#checking-the-whole-schema) in your tests or in your deployment to find it.
+- A field middleware sees a query, mutation or subscription when a request uses it, no longer all of them on every request, and
+  can see one twice. See [hidden fields](field-middlewares.md#descriptions-and-hidden-fields).
+- If a middleware renames such a field to the name another one declares, a request for that name now runs the field that declares
+  it, without the `#[Logged]`, `#[Right]` or `#[Security]` of the renamed one. In 8.5 the last one declared won. Your middleware must
+  return `null` for the field you want to replace.
+- If requests share one `Schema`, call `$schema->getTypeMap()` when the worker starts. Otherwise the first request that uses a query,
+  mutation or subscription decides for all later ones whether it is hidden.
+- A request that names an unknown type builds the whole schema before it is answered. If another part of the schema has an error,
+  the request reports that error.
+
+### Smaller changes
+
+- `#[SourceField]` and `#[MagicField]` apply the attributes in a plain list given as their first argument, such as
+  `attributes: [new Logged()]`. 8.5 ignored the list and published the field without its guard. A list that starts with an
+  attribute object and also holds something that is not an attribute of a field (`null`, a string, or a parameter attribute such as
+  `HideParameter`) throws a `BadMethodCallException`.
+- `KcsClassFinder` is final. Implement `ClassFinder`, or wrap a `KcsClassFinder`.
+- In dev mode, changes are looked for once per `createSchema()`, so a process that serves many requests has to call it for each one.
+  A namespace directory that PHP can't read is an error, where 8.5 skipped it. Fields and types can print in another order. See
+  [dev mode and prod mode](other-frameworks.mdx#dev-mode-and-prod-mode).
+- New methods can clash with those of a subclass, which PHP then refuses to load: `findQuery()`, `findMutation()`,
+  `findSubscription()` and `getFields()` on `AggregateQueryProvider`; `getOperation()`, `getOperationNames()` and `getOperations()` on
+  `FieldsBuilder`; `setMappedClassName()` and `savepoint()` on `MutableObjectType` and `MutableInterfaceType`; and `getAttributes()`
+  on `SourceField`, `MagicField` and the two field descriptors.
+
 ## Deprecated in 8.6
 
 GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
 does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
-move one change at a time. Everything that works in 8.5 still works, with one exception, and no notice changes your schema.
+move one change at a time. No notice changes your schema.
 Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
 raised once however many classes use it, so search your code for the others.
-
-The exception: a plain list given as the first argument of `#[SourceField]` or `#[MagicField]` that starts with an attribute
-object and also holds something that is not an attribute of a field (`null`, a string, or a parameter attribute such as
-`HideParameter`) throws a `BadMethodCallException`, where 8.5 ignored the whole list and published the field without its guard.
 
 If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too, and the request that
 raises one fails.
 
 ### Seeing every notice
 
-Some notices come only while GraphQLite scans your classes or builds a type, so a warm cache hides them. This script builds
-the whole schema on an empty cache and writes the notices to the error output. The schema it prints is
-used [when you upgrade to version 9](#migrating-from-v8-to-v9).
+Some notices come only while GraphQLite scans your classes, so a warm cache hides them. Others come when a field or a type is
+built, and a request builds only those it uses, so running your queries does not show them all. This script builds the whole schema
+on an empty cache and writes the notices to the error output. The schema it prints is used
+[when you upgrade to version 9](#migrating-from-v8-to-v9).
 
 ```php title="print-schema.php"
 use GraphQL\Utils\SchemaPrinter;
@@ -102,10 +148,14 @@ ignores the list without an error, so a field with `attributes: [new Logged()]` 
 
 A type that a request first loaded by name, through a fragment for instance, missed the fields that `#[ExtendType]` adds to a parent
 class that has no `#[Type]`. When the extension redefined a field to guard it, the unguarded field was served. The type now has
-the same fields however it is loaded. The two other fixes are marked `fixed` in the tables below.
+the same fields however it is loaded.
 
-The first request after the upgrade scans your classes for `#[ExtendType]` and `#[Decorate]` once more, because the result has a
-new cache key. You don't have to clear the cache.
+A custom scalar whose `parseValue()` refuses a value it has already parsed now works. So does a query whose fragment on a union, or
+on a type that GraphQLite generates for an interface, stands before the operation. Two more fixes are marked `fixed` in the tables
+below.
+
+The first request after the upgrade scans your classes for controllers, `#[ExtendType]` and `#[Decorate]` once more, because the
+results have new cache keys. In dev mode every scan runs once more. The upgrade itself does not require you to clear the cache.
 
 ## Migrating from v8 to v9
 
@@ -205,7 +255,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `$factory->setGlobTTL(null)`, `setGlobTTL(2)` | `$factory->prodMode()`, `$factory->devMode()` |
 | notice | `#[Input(update: true)]` | A separate `#[Input]` class with <code>public string&#124;Undefined $title = Undefined::VALUE</code>. Apply only what is not `Undefined`. Don't use plain defaults: they are published and overwrite stored data. `update: false` raises a notice too; remove it. |
 | notice | An enum without `#[EnumValue]` exposes every case | `#[EnumValue]` on every case to expose |
-| none | The class scan is cached under the old key | In 9 under a new one. Nothing in your code; the first request scans again. |
+| none | The class scans are cached under the keys of 8.6 | In 9 under new ones. Nothing in your code; the first request scans again. |
 | notice | `#[Field(prefetchMethod: 'prefetchTags')] getTags($tags)` | `#[Field] getTags(#[Prefetch('prefetchTags')] $tags)`, with `prefetchTags()` public, and static unless the container has its class; or `#[Prefetch([TagLoader::class, 'prefetchTags'])]` |
 | tag | `#[Field([], 'title', null, null, 'PostInput')]` | `#[Field(name: 'title', for: 'PostInput')]`. If you only drop the `[]`, the value of `for` becomes the description in 9, without an error. |
 | notice | `new BasicAutoWiringContainer(...)`, `new LazyContainer([...])`, `new EmptyContainer()` | Any PSR-11 container, such as `new Picotainer([...])` |
@@ -308,6 +358,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `$type->getFieldNames()` lists added fields that are not visible | In 9 it leaves them out. Use `array_keys($type->getFields())`. |
 | notice | `getQueries()`, `getMutations()` and `getSubscriptions()` in a query provider | `getFields(Operation $operation): array` with a `match`. On 8.6 keep the three methods and let them call it. Move overrides too: version 9 never calls the old ones. In a subclass of `AggregateControllerQueryProvider` you can override `getFields()` alone and call `parent::getFields($operation)`. |
 | notice | `class MyProvider extends AggregateQueryProvider` | Implement `QueryProviderInterface` and wrap an `AggregateQueryProvider` |
+| none | `findQuery($name)`, `findMutation($name)` and `findSubscription($name)` of the unstable `LazyQueryProviderInterface` | In 9 `findField(Operation $operation, string $name)`, which returns null only when `getFields()` has no field of that name. On 8.6 null can also mean that the provider cannot tell. |
 | new | `$fieldsBuilder->getQueries($controller)` | `$fieldsBuilder->getOperations($controller, Operation::Query)` |
 | notice | `return ['total' => ['type' => ..., 'resolve' => ...]];` in a query provider | `return [new FieldDefinition(['name' => 'total', 'type' => ..., 'resolve' => ...])];` |
 | notice | One field name in two query providers, where the array key decides which one is used | In 9 the last provider wins. Index the lists by field name. There is no notice when an equal key hides a field of another name, such as a renamed controller field; check for that yourself. |
@@ -374,7 +425,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new SnapshotClassBoundCache($cache, ...)`, `implements ClassBoundCache` | In 9 `new ClassBoundCache($cache, new ModificationTimes())`, or `null` for no file checks. It is a final class there. |
 | tag | `new NamespacedCache($cache)` | `new Psr16Cache(new Psr16Adapter($cache, 'your-prefix'))` of symfony/cache |
 | tag | `FilesSnapshot::alwaysUnchanged()` | In 9 `new ClassBoundCache($cache, null)` |
-| none | `FilesSnapshot::for($files)`, `new SnapshotClassFinderComputedCache($cache)` | In 9 both also take a `ModificationTimes`, new for each schema build |
+| new | `FilesSnapshot::for($files)`, `FilesSnapshot::forClass($class)`, `$snapshot->changed()`, `new SnapshotClassFinderComputedCache($cache)` | Pass a `ModificationTimes` as the last argument, new for each schema build. It is optional on 8.6 and required in 9. |
 | none | `new FieldsBuilder($annotationReader, ...)` and seven other constructors | `SchemaFactory` needs no change. By hand, leave the reader out in 9. |
 | tag | `$directiveRegistry->objectTypeDirectives($class)` and the three lookups for inputs, enums and enum values | In 9 `$directiveRegistry->directivesOn($class, ObjectTypeDirective::class)` |
 
