@@ -9,6 +9,7 @@ use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
+use function array_keys;
 use function class_alias;
 use function is_array;
 
@@ -34,6 +35,11 @@ class FailWith implements MiddlewareAnnotationInterface
         }
 
         if (! is_array($values) || ! array_key_exists('value', $values)) {
+            return;
+        }
+
+        if (is_array($this->value) && array_keys($this->value) === ['value']) {
+            // GraphQLite 9 refuses this fallback in every form.
             return;
         }
 

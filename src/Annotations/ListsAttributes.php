@@ -71,7 +71,9 @@ trait ListsAttributes
     {
         $listed = self::withoutOldArguments($attributes);
         if (count($listed) < count($attributes)) {
-            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: ['annotations']);
+            // An empty list of annotations raises no notice of its own.
+            $refused = empty($attributes['annotations']) ? [] : ['annotations'];
+            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: $refused);
 
             return;
         }

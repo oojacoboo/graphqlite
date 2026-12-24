@@ -32,8 +32,8 @@ class ExtendType
         string|null $name = null,
         string|null $description = null,
     ) {
-        $className = isset($attributes['class']) ? ltrim($attributes['class'], '\\') : null;
-        $className = $className ?? $class;
+        $className = $attributes['class'] ?? $class;
+        $className = $className === null ? null : ltrim($className, '\\');
         if ($className !== null && ! class_exists($className) && ! interface_exists($className)) {
             throw ClassNotFoundException::couldNotFindClass($className);
         }

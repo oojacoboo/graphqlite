@@ -127,8 +127,8 @@ trait MutableAdapterTrait
                     $fields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
                     foreach (array_keys(array_intersect_key($fields, $addedFields)) as $fieldName) {
                         Deprecation::once(sprintf(
-                            'Field "%s" is added to type "%s" by more than one #[ExtendType] class. The last one is used now, the first one '
-                            . 'in GraphQLite 9. Keep it in one class.',
+                            'Field "%s" is added to type "%s" more than once. The last one is used now, the first one in GraphQLite 9. '
+                            . 'Keep it in one #[ExtendType] class, and register that class once.',
                             $fieldName,
                             $this->name,
                         ));

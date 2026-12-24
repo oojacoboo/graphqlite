@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use GraphQL\Type\Definition\FieldDefinition;
+
 /**
  * Returns a list of queries to be put in the GraphQL schema
  *
@@ -15,21 +17,21 @@ interface QueryProviderInterface
     /**
      * @deprecated Add getFields(Operation $operation) and let this method call it. Removed in GraphQLite 9.
      *
-     * @return QueryField[]
+     * @return FieldDefinition[]
      */
     public function getQueries(): array;
 
     /**
      * @deprecated Add getFields(Operation $operation) and let this method call it. Removed in GraphQLite 9.
      *
-     * @return QueryField[]
+     * @return FieldDefinition[]
      */
     public function getMutations(): array;
 
     /**
      * @deprecated Add getFields(Operation $operation) and let this method call it. Removed in GraphQLite 9.
      *
-     * @return QueryField[]
+     * @return FieldDefinition[]
      */
     public function getSubscriptions(): array;
 }

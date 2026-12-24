@@ -26,7 +26,7 @@ use function ltrim;
 /**
  * A root type mapper for {@see Undefined} that maps replaces those with `null` as if Undefined wasn't part of the type at all.
  *
- * @deprecated {@see NullableTypeMapperAdapter} does its work. Removed in GraphQLite 9.
+ * @deprecated In GraphQLite 9 {@see NullableTypeMapperAdapter} does its work.
  */
 class UndefinedTypeMapper implements RootTypeMapperInterface
 {

@@ -299,6 +299,36 @@ class CompositeTypeMapperTest extends AbstractQueryProvider
         );
     }
 
+    public function testAClassWithTheTypeOfItsListedParentRaisesNothing(): void
+    {
+        $typeMapper = $this->mapperForEveryClass([TestObject::class]);
+        $composite = new CompositeTypeMapper();
+        $composite->addTypeMapper($typeMapper);
+        $child = new class ('test') extends TestObject {
+        };
+
+        $this->assertSame([], $this->collectDeprecations(static fn () => $composite->mapClassToType($child::class, null)));
+        // A class that is missing from the list is still reported afterwards
+        $this->assertCount(1, $this->collectDeprecations(static fn () => $composite->mapClassToType(TestObject2::class, null)));
+    }
+
+    public function testAClassWithAnotherTypeThanItsListedParentIsReported(): void
+    {
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('canMapClassToType')->willReturn(true);
+        $typeMapper->method('mapClassToType')->willReturnCallback(static fn (string $className) => new MutableObjectType([
+            'name' => $className === TestObject::class ? 'Parent' : 'Child',
+            'fields' => [],
+        ]));
+        $typeMapper->method('getSupportedClasses')->willReturn([TestObject::class]);
+        $composite = new CompositeTypeMapper();
+        $composite->addTypeMapper($typeMapper);
+        $child = new class ('test') extends TestObject {
+        };
+
+        $this->assertCount(1, $this->collectDeprecations(static fn () => $composite->mapClassToType($child::class, null)));
+    }
+
     public function testMappersThatListTheirClassesRaiseNothing(): void
     {
         $this->assertSame([], $this->collectDeprecations(function (): void {

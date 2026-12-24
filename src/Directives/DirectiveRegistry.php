@@ -163,7 +163,7 @@ final class DirectiveRegistry
      * The object-type directives applied to a class, after checking each is allowed at the OBJECT
      * location — e.g. rejecting `#[OneOf]` (an INPUT_OBJECT directive) on a `#[Type]`.
      *
-     * @deprecated directivesOn($element, ObjectTypeDirective::class) replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 directivesOn($element, ObjectTypeDirective::class) replaces it.
      *
      * @param ReflectionClass<object> $refClass
      *
@@ -182,7 +182,7 @@ final class DirectiveRegistry
      * The input-object directives applied to a class, after checking each is allowed at the
      * INPUT_OBJECT location.
      *
-     * @deprecated directivesOn($element, InputObjectTypeDirective::class) replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 directivesOn($element, InputObjectTypeDirective::class) replaces it.
      *
      * @param ReflectionClass<object> $refClass
      *
@@ -201,7 +201,7 @@ final class DirectiveRegistry
      * The enum-type directives applied to an enum, after checking each is allowed at the ENUM
      * location.
      *
-     * @deprecated directivesOn($element, EnumTypeDirective::class) replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 directivesOn($element, EnumTypeDirective::class) replaces it.
      *
      * @return list<EnumTypeDirective>
      *
@@ -218,7 +218,7 @@ final class DirectiveRegistry
      * The enum-value directives applied to an enum case, after checking each is allowed at the
      * ENUM_VALUE location.
      *
-     * @deprecated directivesOn($element, EnumValueDirective::class) replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 directivesOn($element, EnumValueDirective::class) replaces it.
      *
      * @return list<EnumValueDirective>
      *

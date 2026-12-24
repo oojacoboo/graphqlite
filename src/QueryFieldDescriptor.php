@@ -78,13 +78,13 @@ class QueryFieldDescriptor
         return $this->with(parameters: $parameters);
     }
 
-    /** @deprecated passesSource() on the original resolver replaces it. Removed in GraphQLite 9. */
+    /** @deprecated In GraphQLite 9 passesSource() on the original resolver replaces it. */
     public function isInjectSource(): bool
     {
         return $this->injectSource;
     }
 
-    /** @deprecated It follows from the original resolver. Removed in GraphQLite 9. */
+    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
     public function withInjectSource(bool $injectSource): self
     {
         return $this->with(injectSource: $injectSource);
@@ -158,7 +158,7 @@ class QueryFieldDescriptor
         return $this->middlewareAnnotations;
     }
 
-    /** @deprecated withAttributes() replaces it in GraphQLite 9, where this method is removed. */
+    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
     public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
     {
         return $this->with(middlewareAnnotations: $middlewareAnnotations);

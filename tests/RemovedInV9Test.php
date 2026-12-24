@@ -17,6 +17,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
+use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
 use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Containers\LazyContainer;
@@ -27,12 +28,19 @@ use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\InputField;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
+use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
+use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
+use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
+use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
+use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\NamingStrategy;
+use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeProperty;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\Reflection\ReflectionInterfaceUtils;
@@ -190,6 +198,26 @@ final class RemovedInV9Test extends TestCase
         });
 
         $this->assertSame([], $notices);
+    }
+
+    /** An extension cannot be written on 8.6 without these, so static analysis would report what nobody can change */
+    public function testTypesThatExtensionsMustNameAreNotTagged(): void
+    {
+        $types = [
+            FieldHandlerInterface::class,
+            InputFieldHandlerInterface::class,
+            ObjectTypeHandlerInterface::class,
+            InputObjectTypeHandlerInterface::class,
+            ObjectTypeDescriptor::class,
+            InputObjectTypeDescriptor::class,
+            RootTypeMapperFactoryContext::class,
+            TypeInterface::class,
+        ];
+        foreach ($types as $type) {
+            $docComment = (string) (new ReflectionClass($type))->getDocComment();
+            $this->assertStringContainsString('GraphQLite 9', $docComment, $type);
+            $this->assertStringNotContainsString('@deprecated', $docComment, $type);
+        }
     }
 
     /** @param class-string $exception */

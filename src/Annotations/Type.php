@@ -54,7 +54,11 @@ class Type implements TypeInterface
     ) {
         if ($external !== null || array_key_exists('external', $attributes)) {
             Deprecation::once(
-                '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. A type is external when it names a class.',
+                ($external ?? $attributes['external']) === false && ($class ?? $attributes['class'] ?? null) !== null
+                    ? '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type '
+                        . 'that names no class is its own class.'
+                    : '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it '
+                        . 'names a class.',
             );
         }
 

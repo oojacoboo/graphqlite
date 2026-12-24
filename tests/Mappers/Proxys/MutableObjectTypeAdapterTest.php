@@ -169,8 +169,8 @@ class MutableObjectTypeAdapterTest extends TestCase
     {
         $this->assertSame(
             [
-                'Field "bar" is added to type "TestLegacyObject" by more than one #[ExtendType] class. The last one is used now, '
-                . 'the first one in GraphQLite 9. Keep it in one class.',
+                'Field "bar" is added to type "TestLegacyObject" more than once. The last one is used now, the first one '
+                . 'in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.',
             ],
             $this->collectDeprecations(function (): void {
                 $type = $this->getAdapter();

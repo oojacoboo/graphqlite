@@ -117,7 +117,7 @@ interface RecursiveTypeMapperInterface
     /**
      * Generates an object type from an interface type (in case no object type maps this interface)
      *
-     * @deprecated mapClassToObjectType() replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 mapClassToObjectType() replaces it.
      */
     public function getGeneratedObjectTypeFromInterfaceType(MutableInterfaceType $type): MutableObjectType;
 }

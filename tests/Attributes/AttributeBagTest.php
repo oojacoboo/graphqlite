@@ -182,6 +182,34 @@ final class AttributeBagTest extends TestCase
 
         $this->assertSame([], $notices);
     }
+
+    /** @param callable(string): mixed $ask */
+    #[DataProvider('askProvider')]
+    public function testAskingForAClassThatDoesNotExistIsReported(callable $ask): void
+    {
+        $this->assertSame(
+            ['Attributes of class "Optional\Package\Tag" were asked for, which does not exist. GraphQLite 9 throws. Check class_exists() first.'],
+            $this->collectDeprecations(static fn () => $ask('Optional\Package\Tag')),
+        );
+        $this->assertSame([], $this->collectDeprecations(static function () use ($ask): void {
+            // Exists but is not found, as a class and as an interface
+            $ask(Right::class);
+            $ask(MiddlewareAnnotationInterface::class);
+            // Exists but cannot be loaded, because the package of its interface is not installed
+            $ask(Broken::class);
+        }));
+    }
+
+    /** @return iterable<string, array{callable(string): mixed}> */
+    public static function askProvider(): iterable
+    {
+        yield 'AttributeBag::all()' => [(new AttributeBag())->all(...)];
+        yield 'AttributeBag::get()' => [(new AttributeBag())->get(...)];
+        yield 'MiddlewareAnnotations::getAnnotationsByType()' => [(new MiddlewareAnnotations([]))->getAnnotationsByType(...)];
+        yield 'MiddlewareAnnotations::getAnnotationByType()' => [(new MiddlewareAnnotations([]))->getAnnotationByType(...)];
+        yield 'ParameterAnnotations::getAnnotationsByType()' => [(new ParameterAnnotations([]))->getAnnotationsByType(...)];
+        yield 'ParameterAnnotations::getAnnotationByType()' => [(new ParameterAnnotations([]))->getAnnotationByType(...)];
+    }
 }
 
 #[Attribute(Attribute::TARGET_ALL | Attribute::IS_REPEATABLE)]
@@ -222,33 +250,5 @@ class TaggedElements
 
     public function parameters(#[Unmarked('parameter')] #[HideParameter] #[ForField] int $tagged = 0): void
     {
-    }
-
-    /** @param callable(string): mixed $ask */
-    #[DataProvider('askProvider')]
-    public function testAskingForAClassThatDoesNotExistIsReported(callable $ask): void
-    {
-        $this->assertSame(
-            ['Attributes of class "Optional\Package\Tag" were asked for, which does not exist. GraphQLite 9 throws. Check class_exists() first.'],
-            $this->collectDeprecations(static fn () => $ask('Optional\Package\Tag')),
-        );
-        $this->assertSame([], $this->collectDeprecations(static function () use ($ask): void {
-            // Exists but is not found, as a class and as an interface
-            $ask(Right::class);
-            $ask(MiddlewareAnnotationInterface::class);
-            // Exists but cannot be loaded, because the package of its interface is not installed
-            $ask(Broken::class);
-        }));
-    }
-
-    /** @return iterable<string, array{callable(string): mixed}> */
-    public static function askProvider(): iterable
-    {
-        yield 'AttributeBag::all()' => [(new AttributeBag())->all(...)];
-        yield 'AttributeBag::get()' => [(new AttributeBag())->get(...)];
-        yield 'MiddlewareAnnotations::getAnnotationsByType()' => [(new MiddlewareAnnotations([]))->getAnnotationsByType(...)];
-        yield 'MiddlewareAnnotations::getAnnotationByType()' => [(new MiddlewareAnnotations([]))->getAnnotationByType(...)];
-        yield 'ParameterAnnotations::getAnnotationsByType()' => [(new ParameterAnnotations([]))->getAnnotationsByType(...)];
-        yield 'ParameterAnnotations::getAnnotationByType()' => [(new ParameterAnnotations([]))->getAnnotationByType(...)];
     }
 }

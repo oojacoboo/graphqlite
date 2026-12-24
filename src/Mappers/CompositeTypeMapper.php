@@ -13,6 +13,7 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
 use function array_flip;
 use function array_key_exists;
@@ -20,6 +21,7 @@ use function array_map;
 use function array_merge;
 use function array_unique;
 use function get_debug_type;
+use function get_parent_class;
 use function sprintf;
 
 class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
@@ -75,7 +77,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
         foreach ($this->typeMappers as $position => $typeMapper) {
             if ($typeMapper->canMapClassToType($className)) {
                 $type = $typeMapper->mapClassToType($className, $subType);
-                $this->expectListedClass($position, $className);
+                $this->expectListedClass($position, $className, $type);
 
                 return $type;
             }
@@ -276,7 +278,8 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
         }
     }
 
-    private function expectListedClass(int $position, string $className): void
+    /** @param MutableObjectType|MutableInterfaceType $type */
+    private function expectListedClass(int $position, string $className, MutableInterface $type): void
     {
         if (array_key_exists($position, $this->listedClasses)) {
             if ($this->listedClasses[$position] === null || isset($this->listedClasses[$position][$className])) {
@@ -297,6 +300,10 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
             return;
         }
 
+        if ($this->isTypeOfListedParent($position, $className, $type)) {
+            return;
+        }
+
         $this->listedClasses[$position] = null;
         Deprecation::once(sprintf(
             '%s maps %s but does not list it in getSupportedClasses(). GraphQLite 9 only asks a type mapper about the classes '
@@ -304,6 +311,25 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
             get_debug_type($typeMapper),
             $className,
         ));
+    }
+
+    /**
+     * Whether the closest parent the mapper lists, which GraphQLite 9 uses for the class, has the same type
+     *
+     * @param MutableObjectType|MutableInterfaceType $type
+     */
+    private function isTypeOfListedParent(int $position, string $className, MutableInterface $type): bool
+    {
+        do {
+            $className = get_parent_class($className);
+        } while ($className !== false && ! isset($this->listedClasses[$position][$className]));
+
+        try {
+            return $className !== false && $this->typeMappers[$position]->mapClassToType($className, null)->name === $type->name;
+        } catch (Throwable) {
+            // Only this check asks for the type of the parent, so a mapper that cannot give it still works.
+            return false;
+        }
     }
 
     private static function expectTypeExtender(TypeMapperInterface $typeMapper): void

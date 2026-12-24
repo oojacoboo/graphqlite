@@ -37,7 +37,7 @@ use function sprintf;
  * This root type mapper is used when one of the types (in a compound type) is an iterator.
  * In this case, if the other types are arrays, they are passed as subTypes. For instance: ResultIterator|User[] => ResultIterator<User>
  *
- * @deprecated {@see CompoundTypeMapper} does its work. Removed in GraphQLite 9.
+ * @deprecated In GraphQLite 9 {@see CompoundTypeMapper} does its work.
  */
 class IteratorTypeMapper implements RootTypeMapperInterface
 {
@@ -113,7 +113,8 @@ class IteratorTypeMapper implements RootTypeMapperInterface
         if ($this->leavesOutMembers($type)) {
             Deprecation::once(sprintf(
                 '%s has type %s and is published as "%s". GraphQLite 9 refuses it as an input union. Keep one '
-                . 'class, or one class and one array.',
+                . 'class, or one class and one array. The native type and the docblock are read together: if the native type '
+                . 'already has the array, name only the class in the docblock.',
                 $reflector instanceof ReflectionProperty
                     ? 'Property ' . self::describe($reflector)
                     : 'Parameter $' . $argumentName . ' of ' . self::describe($reflector),

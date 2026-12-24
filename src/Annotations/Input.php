@@ -38,11 +38,11 @@ class Input implements TypeInterface
         bool|null $update = null,
     ) {
         if ($update !== null || array_key_exists('update', $attributes)) {
-            Deprecation::once(
-                '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional '
-                . 'fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not '
-                . 'Undefined. A plain PHP default would be published and overwrite what is stored.',
-            );
+            Deprecation::once(! ($update ?? $attributes['update'])
+                ? '#[Input(update: false)] is deprecated and refused in GraphQLite 9. Remove it; false is the default.'
+                : '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional '
+                    . 'fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not '
+                    . 'Undefined. A plain PHP default would be published and overwrite what is stored.');
         }
 
         Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description'], refused: ['update']);

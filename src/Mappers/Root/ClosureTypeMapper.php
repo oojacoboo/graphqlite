@@ -25,7 +25,7 @@ use function iterator_to_array;
 /**
  * This mapper maps callable types into their return types, so that fields can defer their execution.
  *
- * @deprecated {@see NullableTypeMapperAdapter} does its work. Removed in GraphQLite 9.
+ * @deprecated In GraphQLite 9 {@see NullableTypeMapperAdapter} does its work.
  */
 class ClosureTypeMapper implements RootTypeMapperInterface
 {

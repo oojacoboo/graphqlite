@@ -186,10 +186,7 @@ final class InputField extends InputObjectField
         );
     }
 
-    /**
-     * @deprecated A middleware returns the descriptor; elsewhere it is `new InputField($descriptor)`. Removed in
-     *     GraphQLite 9.
-     */
+    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new InputField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();

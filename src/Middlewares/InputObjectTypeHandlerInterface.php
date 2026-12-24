@@ -8,7 +8,7 @@ use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 
 /**
- * @deprecated Write a directive that implements BehavioralInputObjectTypeDirective. Removed in GraphQLite 9.
+ * Removed in GraphQLite 9, where BehavioralInputObjectTypeDirective::applyToInputObjectType() gets no handler.
  *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */

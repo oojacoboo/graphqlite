@@ -8,7 +8,7 @@ use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 /**
- * @deprecated Put the work of a middleware in processField(), which gets no handler. Removed in GraphQLite 9.
+ * Removed in GraphQLite 9: put the work of a middleware in processField(), which gets no handler.
  *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */

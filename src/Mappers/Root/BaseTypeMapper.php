@@ -102,8 +102,8 @@ class BaseTypeMapper implements RootTypeMapperInterface
         }
 
         Deprecation::once(sprintf(
-            '%s is published as a list, but %s is not iterable. GraphQLite 9 publishes the type of the class. Write Item[] or '
-            . 'set outputType to keep the list.',
+            '%s is published as a list, but %s is not iterable. GraphQLite 9 publishes the type of the class. To keep the '
+            . 'list, set outputType, or write Item[] and make the native type iterable or array.',
             (string) $type,
             $className,
         ));

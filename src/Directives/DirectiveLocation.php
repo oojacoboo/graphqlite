@@ -63,7 +63,7 @@ enum DirectiveLocation: string
     case INPUT_OBJECT = 'INPUT_OBJECT';
     case INPUT_FIELD_DEFINITION = 'INPUT_FIELD_DEFINITION';
 
-    /** @deprecated Every location left in the enum is a type-system one. Removed in GraphQLite 9. */
+    /** @deprecated In GraphQLite 9 every location left in the enum is a type-system one, and this method is removed. */
     public function isExecutable(): bool
     {
         return match ($this) {
@@ -74,7 +74,7 @@ enum DirectiveLocation: string
         };
     }
 
-    /** @deprecated Every location left in the enum is one. Removed in GraphQLite 9. */
+    /** @deprecated In GraphQLite 9 every location left in the enum is one, and this method is removed. */
     public function isTypeSystem(): bool
     {
         Deprecation::removed('DirectiveLocation::isTypeSystem()');

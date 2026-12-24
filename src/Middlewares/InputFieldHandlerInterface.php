@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Middlewares;
 use TheCodingMachine\GraphQLite\InputField;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 
-/** @deprecated Put the work of a middleware in processInputField(), which gets no handler. Removed in GraphQLite 9. */
+/** Removed in GraphQLite 9: put the work of a middleware in processInputField(), which gets no handler. */
 interface InputFieldHandlerInterface
 {
     /**

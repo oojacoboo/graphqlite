@@ -32,7 +32,7 @@ class GlobTypeMapperCache
     /**
      * Merges annotations of a given class in the global cache.
      *
-     * @deprecated fromAnnotations() replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 fromAnnotations() replaces it.
      *
      * @param ReflectionClass<object>|class-string $sourceClass
      */

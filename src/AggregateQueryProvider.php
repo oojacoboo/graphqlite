@@ -84,7 +84,7 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
         return false;
     }
 
-    /** @return QueryField[] */
+    /** @return FieldDefinition[] */
     public function getFields(Operation $operation): array
     {
         $lists = array_map(static fn (QueryProviderInterface $queryProvider): array => match ($operation) {

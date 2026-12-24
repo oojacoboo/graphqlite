@@ -77,6 +77,13 @@ class ItemController
         return [new Item()];
     }
 
+    /** @return Item[] */
+    #[Query]
+    public function pageByDocblock(): iterable
+    {
+        return [new Item()];
+    }
+
     /** @return ArrayObject<int, Item> */
     #[Query]
     public function arrayObject(): ArrayObject
@@ -103,6 +110,20 @@ class ItemController
     public function genericList(): ItemList
     {
         return new ItemList();
+    }
+
+    /** @param InputList|ItemInput[] $list */
+    #[Query]
+    public function listAndDocblockList(InputList|array $list): bool
+    {
+        return true;
+    }
+
+    /** @param InputList $list */
+    #[Query]
+    public function listNamedOnly(InputList|array $list): bool
+    {
+        return true;
     }
 
     /** @param InputList|ItemInput[] $list */

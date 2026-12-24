@@ -280,7 +280,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         return false;
     }
 
-    /** @deprecated mapClassToObjectType() replaces it. Removed in GraphQLite 9. */
+    /** @deprecated In GraphQLite 9 mapClassToObjectType() replaces it. */
     public function getGeneratedObjectTypeFromInterfaceType(MutableInterfaceType $type): MutableObjectType
     {
         $typeName = $this->namingStrategy->getConcreteNameFromInterfaceName($type->name);

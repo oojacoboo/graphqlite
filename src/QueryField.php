@@ -171,10 +171,7 @@ final class QueryField extends FieldDefinition
         );
     }
 
-    /**
-     * @deprecated A middleware returns the descriptor; elsewhere it is `new QueryField($descriptor)`. Removed in
-     *     GraphQLite 9.
-     */
+    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new QueryField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();
@@ -189,7 +186,7 @@ final class QueryField extends FieldDefinition
     /**
      * Casts parameters array into an array of arguments ready to be passed to the resolver.
      *
-     * @deprecated ResolveUtils::resolveParameters() replaces it. Removed in GraphQLite 9.
+     * @deprecated In GraphQLite 9 ResolveUtils::resolveParameters() replaces it.
      *
      * @param ParameterInterface[] $parameters
      * @param array<string, mixed> $args

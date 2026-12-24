@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
@@ -22,6 +23,19 @@ final class DeprecationTest extends TestCase
 
         $this->assertSame(['First', 'Second'], $this->collectDeprecations($raise));
         $this->assertSame(['First', 'Second'], $this->collectDeprecations($raise), 'Raised again after forget()');
+    }
+
+    public function testTheFileOfAnAnonymousClassIsLeftOut(): void
+    {
+        $plain = new class {
+        };
+        $child = new class extends stdClass {
+        };
+
+        $this->assertSame(
+            ['class@anonymous::products() and stdClass@anonymous.'],
+            $this->collectDeprecations(static fn () => Deprecation::once($plain::class . '::products() and ' . $child::class . '.')),
+        );
     }
 
     public function testATopicIsRaisedOnce(): void

@@ -8,7 +8,7 @@ use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 /**
- * @deprecated Write a directive that implements BehavioralObjectTypeDirective. Removed in GraphQLite 9.
+ * Removed in GraphQLite 9, where BehavioralObjectTypeDirective::applyToObjectType() gets no handler.
  *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */

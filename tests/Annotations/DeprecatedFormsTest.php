@@ -40,8 +40,10 @@ final class DeprecatedFormsTest extends TestCase
     use CollectsDeprecations;
 
     private const PREFETCH = '#[Field(prefetchMethod: "prefetchTags")] is deprecated and refused in GraphQLite 9. Put #[Prefetch("prefetchTags")] on the parameter that receives the prefetched data, and make prefetchTags() public, and static unless the container has its class.';
+    private const UPDATE_FALSE = '#[Input(update: false)] is deprecated and refused in GraphQLite 9. Remove it; false is the default.';
     private const UPDATE = '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not Undefined. A plain PHP default would be published and overwrite what is stored.';
-    private const EXTERNAL = '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. A type is external when it names a class.';
+    private const EXTERNAL = '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it names a class.';
+    private const EXTERNAL_FALSE = '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type that names no class is its own class.';
 
     /**
      * @param Closure(): object $deprecated
@@ -95,6 +97,11 @@ final class DeprecatedFormsTest extends TestCase
             static fn () => new ExtendType(['class' => stdClass::class, 'description' => 'More']),
             self::arrayNotice('ExtendType', 'class: ..., description: ...'),
             static fn () => new ExtendType(class: stdClass::class, description: 'More'),
+        ];
+        yield 'ExtendType, class with a leading backslash' => [
+            static fn () => new ExtendType(['class' => '\\stdClass']),
+            self::arrayNotice('ExtendType', 'class: ...'),
+            static fn () => new ExtendType(class: '\\stdClass'),
         ];
         yield 'Input' => [
             static fn () => new Input(['name' => 'PostInput']),
@@ -191,6 +198,16 @@ final class DeprecatedFormsTest extends TestCase
             self::arrayNotice('MagicField', 'name: ..., outputType: ..., description: ...'),
             static fn () => new MagicField(name: 'price', outputType: 'Int', description: 'Net'),
         ];
+        yield 'SourceField, an empty list of annotations' => [
+            static fn () => new SourceField(['annotations' => []], name: 'price'),
+            self::arrayNotice('SourceField', 'name: ..., outputType: ..., phpType: ..., description: ..., sourceName: ...'),
+            static fn () => new SourceField(name: 'price'),
+        ];
+        yield 'MagicField, an empty list of annotations' => [
+            static fn () => new MagicField(['annotations' => []], name: 'price', phpType: 'int'),
+            self::arrayNotice('MagicField', 'name: ..., outputType: ..., phpType: ..., description: ..., sourceName: ...'),
+            static fn () => new MagicField(name: 'price', phpType: 'int'),
+        ];
         yield 'Nothing the attribute reads' => [
             static fn () => new Query(['products']),
             self::arrayNotice('Query', 'name: ..., outputType: ..., description: ...'),
@@ -228,13 +245,18 @@ final class DeprecatedFormsTest extends TestCase
         yield 'update in the array' => [static fn () => new Input(['update' => true]), [self::UPDATE]];
         yield 'update in the array with a name' => [
             static fn () => new Input(['name' => 'PostInput', 'update' => false]),
-            [self::UPDATE, self::arrayNotice('Input', 'name: ...')],
+            [self::UPDATE_FALSE, self::arrayNotice('Input', 'name: ...')],
         ];
+        yield 'update, the default' => [static fn () => new Input(name: 'PostInput', update: false), [self::UPDATE_FALSE]];
         yield 'external' => [static fn () => new Type(class: stdClass::class, external: true), [self::EXTERNAL]];
         yield 'external in the array' => [static fn () => new Type(['external' => false]), [self::EXTERNAL]];
         yield 'external in the array with a class' => [
             static fn () => new Type(['class' => stdClass::class, 'external' => true]),
             [self::EXTERNAL, self::arrayNotice('Type', 'class: ...')],
+        ];
+        yield 'external: false with a class' => [
+            static fn () => new Type(class: stdClass::class, external: false),
+            [self::EXTERNAL_FALSE],
         ];
         yield 'HideIfUnauthorized' => [
             static fn () => new HideIfUnauthorized(),
@@ -300,13 +322,21 @@ final class DeprecatedFormsTest extends TestCase
             new Factory();
             new Factory(name: 'X');
             new FailWith(null);
-            new FailWith(value: ['value' => 1]);
             new Autowire();
             new HideParameter();
             new InjectUser();
             new UseInputType('ID');
             new SourceField(name: 'price', attributes: [new Logged()]);
             new MagicField(name: 'price', phpType: 'int', attributes: [new Logged()]);
+        }));
+    }
+
+    /** GraphQLite 9 refuses this fallback in every form, so there is no form to recommend */
+    public function testFallbackWithOnlyAValueKeyRaisesNothing(): void
+    {
+        $this->assertSame([], $this->collectDeprecations(function (): void {
+            $this->assertSame(['value' => 1], (new FailWith(['value' => ['value' => 1]]))->getValue());
+            $this->assertSame(['value' => 1], (new FailWith(value: ['value' => 1]))->getValue());
         }));
     }
 
@@ -330,6 +360,19 @@ final class DeprecatedFormsTest extends TestCase
         );
         $this->assertCount(1, $annotations['email']->getAnnotationsByType(Validated::class));
 
+        $anonymous = new class {
+            #[Validated]
+            public function onMethod(string $email): void
+            {
+            }
+        };
+        $this->assertStringContainsString(
+            "over 'class@anonymous:onMethod'. Please",
+            $this->collectDeprecations(static fn () => $reader->getParameterAnnotationsPerParameter(
+                (new ReflectionMethod($anonymous, 'onMethod'))->getParameters(),
+            ))[0],
+        );
+
         $this->assertSame([], $this->collectDeprecations(static function () use ($read, &$annotations): void {
             $annotations = $read('onParameter');
         }));
@@ -343,7 +386,7 @@ final class DeprecatedFormsTest extends TestCase
 
     private static function forNotice(string $attribute, string $for): string
     {
-        return '#[' . $attribute . '(for: "' . $for . '")] is deprecated and refused in GraphQLite 9. Put the attribute on the parameter, or list it under that name in the parameterAttributes of #[SourceField].';
+        return '#[' . $attribute . '(for: "' . $for . '")] is deprecated and refused in GraphQLite 9. Remove "for": on a parameter the attribute applies to that parameter, and for a #[SourceField] it is listed under the parameter name in parameterAttributes.';
     }
 }
 

@@ -19,10 +19,14 @@ use Psr\SimpleCache\CacheInterface;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Http\Psr15GraphQLMiddlewareBuilder;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
@@ -30,7 +34,9 @@ use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
@@ -83,6 +89,27 @@ final class ChangedInV9Test extends AbstractQueryProvider
                     $this->query($schema, '{ invoice { total } receipt { total } }'),
                 );
             },
+        );
+    }
+
+    public function testAccessAttributeOnAnAnonymousController(): void
+    {
+        $controller = new #[Logged] class {
+            #[Query]
+            public function email(): string
+            {
+                return 'kate@example.com';
+            }
+        };
+
+        // Built outside the closure, because its containers raise notices of their own.
+        $fieldsBuilder = $this->getFieldsBuilder();
+
+        $this->assertNotices(
+            [
+                '#[Logged] on class class@anonymous has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
+            ],
+            static fn () => $fieldsBuilder->getOperations($controller, Operation::Query),
         );
     }
 
@@ -191,7 +218,7 @@ final class ChangedInV9Test extends AbstractQueryProvider
     public function testOneFieldFromTwoExtensionsOfAHandBuiltType(): void
     {
         $this->assertNotices(
-            ['Field "shout" is added to type "Lamp" by more than one #[ExtendType] class. The last one is used now, the first one in GraphQLite 9. Keep it in one class.'],
+            ['Field "shout" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.'],
             function (): void {
                 $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'own'];
                 $schema = $this->createSchema('ExtendedTwice', static fn (SchemaFactory $factory) => $factory->addTypeMapper(
@@ -205,6 +232,23 @@ final class ChangedInV9Test extends AbstractQueryProvider
                 );
             },
         );
+    }
+
+    public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void
+    {
+        $register = static fn (SchemaFactory $factory) => $factory
+            ->setFinder(new StaticClassFinder([LampController::class, FirstExtension::class]))
+            ->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['label' => Type::string()]])]));
+
+        $this->assertNotices(
+            [
+                'Field "price" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.',
+                'Field "shout" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.',
+            ],
+            fn () => $this->createSchema('ExtendedTwice', static fn (SchemaFactory $factory) => $register($factory)
+                ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class]))),
+        );
+        $this->assertNotices([], fn () => $this->createSchema('ExtendedTwice', $register));
     }
 
     public function testExtensionOfAGeneratedPorpaginasType(): void
@@ -298,14 +342,16 @@ final class ChangedInV9Test extends AbstractQueryProvider
     {
         $namespace = '\\' . self::FIXTURES . 'DocblockTypes\\';
         $controller = self::FIXTURES . 'DocblockTypes\ItemController';
+        $inputAdvice = 'Keep one class, or one class and one array. The native type and the docblock are read together: if the native type already has the array, name only the class in the docblock.';
 
         $this->assertNotices(
             [
-                'Parameter $list of ' . $controller . '::feedOrItemInput() has type ' . $namespace . 'InputList|' . $namespace . 'ItemInput and is published as "InputListInput". GraphQLite 9 refuses it as an input union. Keep one class, or one class and one array.',
+                'Parameter $list of ' . $controller . '::feedOrItemInput() has type ' . $namespace . 'InputList|' . $namespace . 'ItemInput and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
+                'Parameter $list of ' . $controller . '::listAndDocblockList() has type ' . $namespace . 'InputList|array|' . $namespace . 'ItemInput[] and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
                 'The return type ' . $namespace . 'Feed|' . $namespace . 'Item of ' . $controller . '::feedOrItem() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
                 'The return type ' . $namespace . 'Feed|false of ' . $controller . '::feedOrFalse() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
                 'The return type ' . $namespace . 'ItemList|' . $namespace . 'Item[]|' . $namespace . 'Feed of ' . $controller . '::listOrFeed() is published as "[Item!]", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
-                $namespace . 'Page<' . $namespace . 'Item> is published as a list, but ' . self::FIXTURES . 'DocblockTypes\Page is not iterable. GraphQLite 9 publishes the type of the class. Write Item[] or set outputType to keep the list.',
+                $namespace . 'Page<' . $namespace . 'Item> is published as a list, but ' . self::FIXTURES . 'DocblockTypes\Page is not iterable. GraphQLite 9 publishes the type of the class. To keep the list, set outputType, or write Item[] and make the native type iterable or array.',
             ],
             function (): void {
                 $this->assertQueriesHaveTypes([
@@ -313,7 +359,10 @@ final class ChangedInV9Test extends AbstractQueryProvider
                     'feedOrFalse' => 'Feed!',
                     'listOrFeed' => '[Item!]!',
                     'page' => '[Item!]!',
+                    'pageByDocblock' => '[Item!]!',
                     'feedOrItemInput' => 'Boolean!',
+                    'listAndDocblockList' => 'Boolean!',
+                    'listNamedOnly' => 'Boolean!',
                     'feedOfItems' => 'Feed',
                     'iterableFeed' => 'Feed!',
                     'iterableList' => '[Item!]!',

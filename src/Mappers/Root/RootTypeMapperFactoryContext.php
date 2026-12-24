@@ -20,8 +20,8 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
  * A context class containing a number of classes created on the fly by SchemaFactory.
  * Those classes are made available to factories implementing RootTypeMapperFactoryInterface
  *
- * @deprecated {@see \TheCodingMachine\GraphQLite\FactoryContext} replaces it; type
- *     `RootTypeMapperFactoryContext|FactoryContext` to support both versions. Removed in GraphQLite 9.
+ * In GraphQLite 9 {@see \TheCodingMachine\GraphQLite\FactoryContext} replaces it; type
+ * `RootTypeMapperFactoryContext|FactoryContext` to support both versions.
  */
 final class RootTypeMapperFactoryContext
 {

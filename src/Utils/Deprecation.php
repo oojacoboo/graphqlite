@@ -14,6 +14,7 @@ use function array_map;
 use function class_exists;
 use function implode;
 use function interface_exists;
+use function preg_replace;
 use function sprintf;
 use function strrpos;
 use function substr;
@@ -34,6 +35,8 @@ final class Deprecation
     /** @param string|null $topic Raises only the first notice of this topic, for texts that can be without number */
     public static function once(string $message, string|null $topic = null): void
     {
+        // The name of an anonymous class holds a NUL byte, where logs cut the text off, and the path of its file.
+        $message = (string) preg_replace('/\0.*?:\d+\$[0-9a-f]+/s', '', $message);
         $key = $topic ?? $message;
         if (isset(self::$raised[$key])) {
             return;
@@ -89,8 +92,8 @@ final class Deprecation
     public static function forArgument(string $attribute, string $for): void
     {
         self::once(sprintf(
-            '#[%s(for: "%s")] is deprecated and refused in GraphQLite 9. Put the attribute on the parameter, or list it '
-            . 'under that name in the parameterAttributes of #[SourceField].',
+            '#[%s(for: "%s")] is deprecated and refused in GraphQLite 9. Remove "for": on a parameter the attribute '
+            . 'applies to that parameter, and for a #[SourceField] it is listed under the parameter name in parameterAttributes.',
             $attribute,
             $for,
         ));
