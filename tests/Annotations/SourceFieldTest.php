@@ -119,8 +119,8 @@ class SourceFieldTest extends TestCase
     {
         $this->assertSame(
             [
-                'Passing an array to #[SourceField] is deprecated and refused in GraphQLite 9. Use named arguments: name: .... It ignores the other keys of the array: ' . $ignored . '.',
-                'Passing an array to #[MagicField] is deprecated and refused in GraphQLite 9. Use named arguments: name: .... It ignores the other keys of the array: ' . $ignored . '.',
+                'Passing an array to #[SourceField(name: "test")] is deprecated and refused in GraphQLite 9. Use named arguments: name: .... It ignores the other keys of the array: ' . $ignored . '.',
+                'Passing an array to #[MagicField(name: "test")] is deprecated and refused in GraphQLite 9. Use named arguments: name: .... It ignores the other keys of the array: ' . $ignored . '.',
             ],
             $this->collectDeprecations(function () use ($attributes): void {
                 foreach ([new SourceField($attributes), new MagicField($attributes, phpType: 'string')] as $field) {
@@ -129,6 +129,48 @@ class SourceFieldTest extends TestCase
                     $this->assertSame([], $field->getAttributes()->all(MiddlewareAnnotationInterface::class));
                     $this->assertSame([], $field->getParameterAnnotations());
                 }
+            }),
+        );
+    }
+
+    public function testAnIgnoredKeyIsReportedNextToAnnotations(): void
+    {
+        $attributes = ['annotations' => [new Logged()], 'right' => new Right('A')];
+        $notices = $this->collectDeprecations(function () use ($attributes): void {
+            foreach ([new SourceField($attributes, name: 'test'), new MagicField($attributes, name: 'test', phpType: 'string')] as $field) {
+                $this->assertCount(1, $field->getAttributes()->all(Logged::class));
+                $this->assertSame([], $field->getAttributes()->all(Right::class));
+            }
+        });
+
+        $this->assertCount(4, $notices);
+        foreach (['SourceField' => $notices[1], 'MagicField' => $notices[3]] as $attribute => $notice) {
+            $this->assertSame(
+                'Passing an array to #[' . $attribute . '(name: "test")] is deprecated and refused in GraphQLite 9. Use named arguments: '
+                . 'name: ..., outputType: ..., phpType: ..., description: ..., sourceName: .... It ignores the other keys of the array: right.',
+                $notice,
+            );
+        }
+    }
+
+    public function testIgnoredKeysAreReportedForEveryField(): void
+    {
+        $raise = static function (string $name): void {
+            new SourceField(['name' => $name, 'right' => new Right('A')]);
+            new MagicField(['name' => $name, 'phpType' => 'string', 'right' => new Right('A')]);
+        };
+
+        $this->assertCount(4, $this->collectDeprecations(static function () use ($raise): void {
+            $raise('first');
+            $raise('second');
+            $raise('second');
+        }));
+        // Nothing is lost here, so one notice for the attribute is enough
+        $this->assertSame(
+            ['Passing an array to #[SourceField] is deprecated and refused in GraphQLite 9. Use named arguments: name: ....'],
+            $this->collectDeprecations(static function (): void {
+                new SourceField(['name' => 'first']);
+                new SourceField(['name' => 'second']);
             }),
         );
     }

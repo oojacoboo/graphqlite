@@ -13,6 +13,7 @@ use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
+use function array_intersect_key;
 use function array_reverse;
 use function assert;
 use function count;
@@ -20,6 +21,8 @@ use function explode;
 use function get_mangled_object_vars;
 use function in_array;
 use function is_a;
+use function method_exists;
+use function property_exists;
 
 /**
  * The attributes of one field, input field or parameter
@@ -28,6 +31,12 @@ use function is_a;
  */
 class AttributeBag
 {
+    /** The names under which 8.5 serialized the given attributes */
+    private const GIVEN_IN_85 = [
+        "\0" . MiddlewareAnnotations::class . "\0annotations",
+        "\0" . ParameterAnnotations::class . "\0annotations",
+    ];
+
     /** @var array<int, object> The attributes of the element built so far, by position */
     private array $built = [];
 
@@ -42,15 +51,27 @@ class AttributeBag
     }
 
     /**
-     * Everything but the element, which PHP cannot serialize, so what is read from it is lost
+     * Everything __sleep() names, or everything, but the element: PHP cannot serialize it, so what is read from it is lost
      *
      * @return array<string, mixed> Key: the name of the property, after its class or "*" when it is not public
      */
     public function __serialize(): array
     {
+        // First, because it may change properties
+        $names = method_exists($this, '__sleep') ? $this->__sleep() : null;
         $private = "\0" . self::class . "\0";
+        $properties = array_diff_key(get_mangled_object_vars($this), [$private . 'element' => 0, $private . 'built' => 0]);
+        if ($names === null) {
+            return $properties;
+        }
 
-        return array_diff_key(get_mangled_object_vars($this), [$private . 'element' => 0, $private . 'built' => 0]);
+        $named = [];
+        foreach ($names as $name) {
+            $name = in_array($name, self::GIVEN_IN_85, true) ? 'given' : $name;
+            $named += [$name => 0, "\0*\0" . $name => 0, "\0" . static::class . "\0" . $name => 0];
+        }
+
+        return array_intersect_key($properties, $named);
     }
 
     /** @param array<string, mixed> $data From 8.5 as well, where the given attributes were a private property of the child */
@@ -58,17 +79,24 @@ class AttributeBag
     {
         $this->element = null;
         foreach ($data as $key => $value) {
-            [$property, $class] = [...array_reverse(explode("\0", (string) $key)), '*'];
-            if ($property === 'annotations' && in_array($class, [MiddlewareAnnotations::class, ParameterAnnotations::class], true)) {
-                $property = 'given';
-            }
-
-            /** @var class-string $scope The class that can write a private property */
-            $scope = $class === '*' ? static::class : $class;
+            $key = in_array($key, self::GIVEN_IN_85, true) ? 'given' : (string) $key;
+            [$property, $class] = [...array_reverse(explode("\0", $key)), '*'];
+            /** @var class-string $scope Before PHP 8.4 only the class that declares a readonly property can write it */
+            $scope = match (true) {
+                $class !== '*' => $class,
+                property_exists($this, $property) => (new ReflectionProperty($this, $property))->class,
+                default => static::class,
+            };
             (function () use ($property, $value): void {
                 $this->{$property} = $value;
             })->bindTo($this, $scope)();
         }
+
+        if (! method_exists($this, '__wakeup')) {
+            return;
+        }
+
+        $this->__wakeup();
     }
 
     /**

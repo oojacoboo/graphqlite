@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use Attribute;
+use Closure;
 use GraphQL\GraphQL;
 use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,8 +37,13 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
+use function array_filter;
+use function array_keys;
+use function count;
 use function serialize;
 use function sprintf;
+use function str_contains;
+use function str_starts_with;
 use function strlen;
 use function unserialize;
 
@@ -146,6 +152,47 @@ final class AttributeBagTest extends TestCase
         $this->assertCount(1, $annotations->all(Logged::class));
         $this->assertSame([], $annotations->all(Unmarked::class));
         $this->assertSame(['mine', 'private'], [$annotations->label, $annotations->name()]);
+    }
+
+    public function testASubclassLeavesOutPropertiesWithSleep(): void
+    {
+        $annotations = new SleepingAnnotations([new Logged()], new ReflectionMethod(TaggedElements::class, 'method'));
+        $annotations->load = static fn (): string => 'not serializable';
+        $annotations->all(Logged::class);
+        $annotations->label = 'mine';
+
+        $annotations = unserialize(serialize($annotations));
+
+        $this->assertInstanceOf(SleepingAnnotations::class, $annotations);
+        $this->assertCount(1, $annotations->all(Logged::class));
+        $this->assertSame([], $annotations->all(Unmarked::class));
+        $this->assertSame(['mine', 'secret', 'guarded'], [$annotations->label, ...$annotations->hidden()]);
+        $this->assertNull($annotations->load);
+    }
+
+    public function testSleepCanNameThePropertyOf85(): void
+    {
+        $annotations = unserialize(serialize(new NamingAnnotations([new Logged()])));
+
+        $this->assertCount(1, $annotations->all(Logged::class));
+    }
+
+    /** Before PHP 8.4 only the class that declares a readonly property can write it */
+    public function testSerializesAReadonlyPropertyOfAnIntermediateClass(): void
+    {
+        $annotations = unserialize(serialize(new InheritingAnnotations([new Logged()], 'config', 'guarded')));
+
+        $this->assertInstanceOf(InheritingAnnotations::class, $annotations);
+        $this->assertCount(1, $annotations->all(Logged::class));
+        $this->assertSame(['config', 'guarded'], [$annotations->source, $annotations->guarded()]);
+    }
+
+    public function testWakesUpASubclass(): void
+    {
+        $annotations = unserialize(serialize(new WakingAnnotations([new Logged(), new Logged()])));
+
+        $this->assertInstanceOf(WakingAnnotations::class, $annotations);
+        $this->assertSame(2, $annotations->countOnWakeup);
     }
 
     public function testOldGettersAnswerMarkedAttributesOnly(): void
@@ -282,5 +329,73 @@ class CachedAnnotations extends MiddlewareAnnotations
     public function name(): string
     {
         return $this->name;
+    }
+}
+
+class SleepingAnnotations extends MiddlewareAnnotations
+{
+    public string $label = '';
+
+    public Closure|null $load = null;
+
+    protected string $guarded = 'guarded';
+
+    private string $secret = 'secret';
+
+    /** @return list<string> */
+    public function hidden(): array
+    {
+        return [$this->secret, $this->guarded];
+    }
+
+    /** @return list<string> */
+    public function __sleep(): array
+    {
+        return [
+            'label',
+            'guarded',
+            'secret',
+            ...array_filter(
+                array_keys((array) $this),
+                static fn (string $name): bool => str_starts_with($name, "\0") && ! str_contains($name, 'guarded'),
+            ),
+        ];
+    }
+}
+
+class NamingAnnotations extends MiddlewareAnnotations
+{
+    /** @return list<string> */
+    public function __sleep(): array
+    {
+        return ["\0" . MiddlewareAnnotations::class . "\0annotations"];
+    }
+}
+
+class SourcedAnnotations extends MiddlewareAnnotations
+{
+    /** @param array<int, MiddlewareAnnotationInterface> $annotations */
+    public function __construct(array $annotations, public readonly string $source = '', protected readonly string $guarded = '')
+    {
+        parent::__construct($annotations);
+    }
+
+    public function guarded(): string
+    {
+        return $this->guarded;
+    }
+}
+
+class InheritingAnnotations extends SourcedAnnotations
+{
+}
+
+class WakingAnnotations extends MiddlewareAnnotations
+{
+    public int $countOnWakeup = 0;
+
+    public function __wakeup(): void
+    {
+        $this->countOnWakeup = count($this->getAnnotationsByType(Logged::class));
     }
 }

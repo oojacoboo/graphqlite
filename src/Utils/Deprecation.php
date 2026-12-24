@@ -73,7 +73,8 @@ final class Deprecation
         }
 
         $given = array_filter($arguments, static fn (string $argument): bool => array_key_exists($argument, $values));
-        if ($given === [] && array_filter(array_intersect_key($values, array_flip($refused)), static fn (mixed $value): bool => $value !== null) !== []) {
+        $isReported = array_filter(array_intersect_key($values, array_flip($refused)), static fn (mixed $value): bool => $value !== null) !== [];
+        if ($given === [] && $ignored === [] && $isReported) {
             return;
         }
 

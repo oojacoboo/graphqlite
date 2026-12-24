@@ -8,9 +8,13 @@ sidebar_label: Migrating
 
 GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
 does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
-move one change at a time. Everything that works in 8.5 still works, and no notice changes your schema. Each notice names the
-class, field or attribute it is about, and is raised once per process. One that names only an attribute is raised once however
-many classes use it, so search your code for the others.
+move one change at a time. Everything that works in 8.5 still works, with one exception, and no notice changes your schema.
+Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
+raised once however many classes use it, so search your code for the others.
+
+The exception: a plain list given as the first argument of `#[SourceField]` or `#[MagicField]` that starts with an attribute
+object and also holds something that is not an attribute of a field (`null`, a string, or a parameter attribute such as
+`HideParameter`) throws a `BadMethodCallException`, where 8.5 ignored the whole list and published the field without its guard.
 
 If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too, and the request that
 raises one fails.
@@ -236,7 +240,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `#[HideParameter]` on a method: PHP's `Error` | In 9 `InvalidParameterException`. Put it on the parameter. |
 | notice | `#[SourceField(name: 'x', annotations: [new Logged(), new HideParameter(for: 'id')])]` | `#[SourceField(name: 'x', attributes: [new Logged()], parameterAttributes: ['id' => [new HideParameter()]])]`. Name `attributes:`: in 9 the first argument is the name, and a name in `parameterAttributes:` that the method does not have is refused, also when it has no parameters. |
 | notice | `#[SourceField(name: 'x', attributes: ['Logged'])]`: items that are not attributes of a field are ignored; `#[MagicField]` alike | `attributes: [new Logged()]`, without the rest. Check the field: what is ignored never protected it. |
-| notice | `#[SourceField(['name' => 'x', 'right' => new Right('EDIT')])]`: keys that are not arguments are ignored, and the notice names them; `#[MagicField]` alike | `#[SourceField(name: 'x', attributes: [new Right('EDIT')])]`. Check the field: it was never protected. |
+| notice | `#[SourceField(['name' => 'x', 'right' => new Right('EDIT')])]`: keys that are not arguments are ignored, and the notice names the field and the keys; `#[MagicField]` alike | `#[SourceField(name: 'x', attributes: [new Right('EDIT')])]`. Check the field: it was never protected. |
 | notice | `#[Query(['name' => 'products'])]`, and the array argument of the other attributes | `#[Query(name: 'products')]` |
 | none | `#[Query([], 'products')]`, and an empty array as the first argument of any other attribute | `#[Query(name: 'products')]`: remove the `[]` and name the arguments after it |
 | none | `#[Security(data: '...')]`, `#[Autowire(params: 'id')]` | `#[Security('...')]`, `#[Autowire('id')]` |
@@ -292,7 +296,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `canMapClassToType()` next to a `mapClassToType()` that throws | In 9 only <code>mapClassToType(string $className): MutableInterface&#124;null</code>, with null for "not mine"; the methods for inputs and names alike. Your package needs a release for 9. |
 | notice | A type mapper that answers `true` from `canExtendTypeForClass()`, `canExtendTypeForName()` or `canDecorateInputTypeForName()` | Add `TypeExtenderInterface` to its `implements` list, and let `extendTypeForClass()`, `extendTypeForName()` and `decorateInputTypeForName()` return early when nothing applies. In 9 delete the three `can*()` methods, and all six if the mapper extends nothing. |
 | tag | `mapClassToType(User::class, null)` | In 9 `mapClassToType(User::class)`. An implementation for both declares <code>OutputType&#124;null $subType = null</code>. Use a root type mapper when you need the item type. |
-| notice | A type mapper that answers for a class missing from `getSupportedClasses()` | List the class, or make the mapper a `RootTypeMapperInterface` added with `addRootTypeMapperFactory()`. There is no notice for a subclass of a listed class: in 9 it gets the type of its closest listed parent. List it when it has a type of its own; leave it out when it shares the type of its parent, because listing it then fails with `DuplicateMappingException`. There is none either for a class that does not exist. |
+| notice | A type mapper that answers for a class missing from `getSupportedClasses()` | List the class, or make the mapper a `RootTypeMapperInterface` added with `addRootTypeMapperFactory()`. There is no notice for a subclass of a listed class: in 9 it gets the type of its closest listed parent. List it when it has a type of its own. With hand-built types the parent type then gets an interface, so both types need `'interfaces' => fn () => $recursiveTypeMapper->findInterfaces($class)` in their config, each with its own class; without it the query fails with `Runtime Object type "HM" is not a possible type for "HMInterface"`, in 8.5 as well. Leave it out when it shares the type of its parent, because listing it then fails with `DuplicateMappingException`. There is no notice either for a class that does not exist. |
 | tag | `throw CannotMapTypeException::createForExtendType(...)`, `createForExtendName(...)`, `createForDecorateName(...)` | Return without doing anything |
 | none | `$recursiveTypeMapper->mapClassToType(Picture::class, null)` returns `PictureImpl` | In 9 it returns the interface type. To resolve a value: `mapClassToObjectType($value::class, $interfaceType)` |
 | notice | `$recursiveTypeMapper->canMapNameToType($name)` | Call `mapNameToType()` and catch `TypeNotFoundException` |

@@ -100,7 +100,9 @@ trait ListsAttributes
         if ($ignored !== null) {
             // An empty list of annotations raises no notice of its own.
             $refused = empty($attributes['annotations']) ? [] : ['annotations'];
-            Deprecation::arrayArgument($attribute, $attributes, self::OLD_ARGUMENTS, refused: $refused, ignored: array_keys($ignored));
+            // What is ignored may be a guard, so every field with ignored keys gets a notice.
+            $field = $ignored === [] ? $attribute : sprintf('%s(name: "%s")', $attribute, $name);
+            Deprecation::arrayArgument($field, $attributes, self::OLD_ARGUMENTS, refused: $refused, ignored: array_keys($ignored));
 
             return;
         }
