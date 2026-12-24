@@ -153,9 +153,9 @@ class SchemaFactoryTest extends TestCase
         ]));
         $factory->addQueryProviderFactory(new AggregateControllerQueryProviderFactory([ContactController::class], $container));
 
-        $schema = $factory->createSchema();
-
-        $this->doTestSchema($schema);
+        // A second schema of the same factory gets type mappers of its own
+        $this->doTestSchema($factory->createSchema());
+        $this->doTestSchema($factory->createSchema());
     }
 
     public function testFinderInjectionWithInvalidMapper(): void
@@ -174,14 +174,28 @@ class SchemaFactoryTest extends TestCase
         $this->doTestSchemaWithError($factory->createSchema());
     }
 
-    public function testException(): void
+    public function testExceptionWithoutNamespaceForTypes(): void
     {
-        $container = new BasicAutoWiringContainer(new EmptyContainer());
-        $cache = new Psr16Cache(new ArrayAdapter());
-
-        $factory = new SchemaFactory($cache, $container);
+        $factory = new SchemaFactory(
+            new Psr16Cache(new ArrayAdapter()),
+            new BasicAutoWiringContainer(new EmptyContainer()),
+        );
 
         $this->expectException(GraphQLRuntimeException::class);
+        $this->expectExceptionMessage('Cannot create schema: no namespace for types found');
+        $factory->createSchema();
+    }
+
+    public function testExceptionWithoutNamespaceForControllers(): void
+    {
+        $factory = new SchemaFactory(
+            new Psr16Cache(new ArrayAdapter()),
+            new BasicAutoWiringContainer(new EmptyContainer()),
+        );
+        $factory->addTypeMapperFactory(new StaticClassListTypeMapperFactory([TestSelfType::class]));
+
+        $this->expectException(GraphQLRuntimeException::class);
+        $this->expectExceptionMessage('Cannot create schema: no namespace for controllers found');
         $factory->createSchema();
     }
 

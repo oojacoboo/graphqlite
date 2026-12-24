@@ -1,0 +1,692 @@
+type Article implements PostInterface {
+  "- Cost: complexity = 3, multipliers = [], defaultMultiplier = null"
+  author: ContactInterface
+
+  "- Cost: complexity = 5, multipliers = [], defaultMultiplier = null"
+  comment: String
+
+  comments: [Comment!]!
+  id: Int!
+  localizedTitle(
+    "- May be omitted; null is accepted."
+    locale: String
+  ): String!
+  magazine: String
+  publishedAt: DateTime!
+  summary: String
+  tags: [String!]
+  title: String!
+}
+
+input ArticleInput {
+  ""
+  magazine: String = null
+
+  ""
+  tags: [String!] = null
+
+  ""
+  title: String!
+
+  ""
+  comment: String = "foo"
+
+  ""
+  summary: String = "foo"
+
+  ""
+  author: ContactInput = null
+}
+
+input ArticleSearchInput {
+  limit: Int! = 25
+  term: String = "any"
+  tags: [String!]! = []
+}
+
+input ArticleSortInput {
+  ""
+  limit: Int! = 10
+
+  ""
+  direction: String
+
+  ""
+  fields: [String!]
+}
+
+type Blog {
+  author: User
+  id: ID!
+  posts: [PostInterface!]!
+  subBlogs: [Blog!]!
+}
+
+type Button {
+  color: Color!
+  size: Size!
+  state: Position!
+}
+
+enum Color {
+  green
+  red
+}
+
+type Comment {
+  text: String!
+}
+
+type Company {
+  contact: ContactInterface
+  name: String!
+}
+
+type Contact implements ContactInterface {
+  address: String!
+  age: Int!
+  birthDate: DateTime!
+
+  "Here, we are testing overriding the field in the extend class."
+  company: String!
+
+  customField(prefix: String!): String!
+  deprecatedName: String! @deprecated(reason: "use field `name`")
+  deprecatedUppercaseName: String! @deprecated(reason: "use field `uppercaseName`")
+
+  """
+  Regression: #[Security] on an ExtendType field used to blow up with
+  "array_combine(): ... must have the same number of elements" because
+  SecurityFieldMiddleware didn't mirror the source-injection that
+  QueryField::fromFieldDescriptor performs.
+  """
+  extendedSecretName: String
+
+  failWithNull: String
+  forLogged: String!
+  hidden: String!
+  injectService: String!
+  injectServiceFromExternal(id: String = "42"): String!
+  magicContact: ContactInterface!
+  manager: ContactInterface
+  name: String!
+  nickName: String!
+  onlyLogged: String!
+  phone: String!
+  posts: [PostInterface!]
+  private: Boolean!
+  relations: [ContactInterface!]!
+  repeatInnerName: String!
+  repeatName(prefix: String!, suffix: String!): String!
+  secret: String!
+  secured: String!
+
+  """
+  Regression: in #[Security] on an #[ExtendType] field, `this` must be
+  the source object, not the resolver instance.
+  """
+  sourceAwareSecretName: String
+
+  status: String!
+  uppercaseName: String!
+  withRight: String!
+  zipcode: String!
+}
+
+input ContactInput {
+  name: String!
+  birthDate: DateTime!
+  photo: Upload = null
+  manager: ContactInput = null
+  relations: [ContactRef!]! = []
+}
+
+interface ContactInterface {
+  address: String!
+  age: Int!
+  birthDate: DateTime!
+
+  "Here, we are testing overriding the field in the extend class."
+  company: String!
+
+  customField(prefix: String!): String!
+  deprecatedName: String! @deprecated(reason: "use field `name`")
+  deprecatedUppercaseName: String! @deprecated(reason: "use field `uppercaseName`")
+
+  """
+  Regression: #[Security] on an ExtendType field used to blow up with
+  "array_combine(): ... must have the same number of elements" because
+  SecurityFieldMiddleware didn't mirror the source-injection that
+  QueryField::fromFieldDescriptor performs.
+  """
+  extendedSecretName: String
+
+  failWithNull: String
+  forLogged: String!
+  hidden: String!
+  injectService: String!
+  injectServiceFromExternal(id: String = "42"): String!
+  magicContact: ContactInterface!
+  manager: ContactInterface
+  name: String!
+  nickName: String!
+  onlyLogged: String!
+  phone: String!
+  posts: [PostInterface!]
+  private: Boolean!
+  relations: [ContactInterface!]!
+  repeatInnerName: String!
+  repeatName(prefix: String!, suffix: String!): String!
+  secret: String!
+  secured: String!
+
+  """
+  Regression: in #[Security] on an #[ExtendType] field, `this` must be
+  the source object, not the resolver instance.
+  """
+  sourceAwareSecretName: String
+
+  status: String!
+  uppercaseName: String!
+  withRight: String!
+  zipcode: String!
+}
+
+"A test type that is not a default type."
+type ContactOther {
+  fullName: String!
+  name: String!
+  phone: String!
+}
+
+input ContactRef {
+  name: String!
+}
+
+input CreateTrickyProductInput {
+  ""
+  price: Float!
+
+  ""
+  multi: Float
+
+  ""
+  list: [String!] = null
+
+  ""
+  name: String!
+
+  ""
+  secret: String!
+
+  ""
+  conditionalSecret: String!
+}
+
+"The `DateTime` scalar type represents time data, represented as an ISO-8601 encoded UTC date string."
+scalar DateTime
+
+input FilterInput {
+  values: [String!]! = []
+  moreValues: [Int!]! = []
+  evenMoreValues: [Int!]! = []
+  innerFilter: FilterInput = null
+}
+
+type Mutation {
+  createArticle(article: ArticleInput!): Article!
+  createPost(post: PostInput!): PostInterface!
+  createTrickyProduct(product: CreateTrickyProductInput!): TrickyProduct!
+  deleteButton(id: ID!): Void
+  saveBirthDate(birthDate: DateTime!): ContactInterface!
+  saveContact(contact: ContactInput!): ContactInterface!
+  singleEnum(size: Size!): Size!
+  updateArticle(input: UpdateArticleInput!): Article!
+  updateButton(color: Color!, size: Size!, state: Position!): Button!
+  updateOmittable(input: OmittableInput!): [String!]!
+  updateOmittableList(inputs: [OmittableInput!]!): [String!]!
+  updateOmittableMagicSetter(input: OmittableMagicSetterInput!): [String!]!
+  updateOmittableProperties(input: OmittablePropertiesInput!): [String!]!
+  updateOmittableWithoutDefault(input: OmittableWithoutDefaultInput!): [String!]!
+  updatePost(id: Int!, post: UpdatePostInput): PostInterface!
+  updatePreferences(preferences: PreferencesInput!): Preferences!
+  updateTrickyProduct(product: UpdateTrickyProductInput!): TrickyProduct!
+}
+
+input OmittableInput {
+  "- May be omitted; null is not accepted."
+  property: Int
+
+  "- May be omitted; null is accepted."
+  nullableProperty: Int
+
+  "- May be omitted; null is not accepted."
+  constructorParameter: Int
+
+  "- May be omitted; null is accepted."
+  nullableConstructorParameter: Int
+
+  "- May be omitted; null is accepted."
+  propertyWithNullableConstructorParameter: Int
+
+  "- May be omitted; null is not accepted."
+  nullablePropertyWithConstructorParameter: Int
+
+  "- May be omitted; null is accepted."
+  propertyWithNullableSetter: Int
+
+  "- May be omitted; null is not accepted."
+  nullablePropertyWithSetter: Int
+
+  "- May be omitted; null is accepted."
+  nullablePropertyWithNullDefault: Int = null
+
+  "- May be omitted; null is not accepted."
+  promotedParameter: Int
+
+  "- May be omitted; null is accepted."
+  nullablePromotedParameter: Int
+
+  "- May be omitted; null is not accepted."
+  list: [Int!]
+
+  "- May be omitted; null is accepted."
+  nullableList: [Int!]
+
+  "- May be omitted; null is not accepted."
+  setter: Int
+
+  "- May be omitted; null is accepted."
+  nullableSetter: Int
+}
+
+input OmittableMagicSetterInput {
+  "- May be omitted; null is not accepted."
+  property: Int
+
+  "- May be omitted; null is accepted."
+  nullableProperty: Int
+
+  "- May be omitted; null is not accepted."
+  propertyWithoutDefault: Int
+
+  "- May be omitted; null is accepted."
+  nullablePropertyWithoutDefault: Int
+}
+
+input OmittablePropertiesInput {
+  "- May be omitted; null is not accepted."
+  property: Int
+
+  "- May be omitted; null is accepted."
+  nullableProperty: Int
+
+  "- May be omitted; null is not accepted."
+  propertyWithoutDefault: Int
+
+  "- May be omitted; null is accepted."
+  nullablePropertyWithoutDefault: Int
+}
+
+input OmittableValueInput {
+  "- May be omitted; null is not accepted."
+  value: Int
+
+  "- May be omitted; null is accepted."
+  nullableValue: Int
+}
+
+input OmittableWithoutDefaultInput {
+  "- May be omitted; null is not accepted."
+  property: Int
+
+  "- May be omitted; null is accepted."
+  nullableProperty: Int
+
+  "- May be omitted; null is accepted."
+  docBlockProperty: Int
+
+  "- May be omitted; null is accepted."
+  nullableConstructorParameter: Int
+
+  "- May be omitted; null is accepted."
+  nullablePropertyWithSetter: Int
+
+  "- May be omitted; null is not accepted."
+  assignedInConstructor: Int
+
+  "- May be omitted; null is accepted."
+  docBlockAssignedInConstructor: Int
+
+  "- May be omitted; null is not accepted."
+  readonlyAssignedInConstructor: Int
+
+  "- May be omitted; null is accepted."
+  nullablePromotedParameter: Int
+
+  "- May be omitted; null is accepted."
+  nullableSetter: Int
+}
+
+type PorpaginasResult_ContactInterface {
+  "The total count of items."
+  count: Int
+
+  items(limit: Int, offset: Int): [ContactInterface!]!
+}
+
+type PorpaginasResult_Product {
+  "The total count of items."
+  count: Int
+
+  items(limit: Int, offset: Int): [Product!]!
+}
+
+type PorpaginasResult_String {
+  "The total count of items."
+  count: Int
+
+  items(limit: Int, offset: Int): [String!]!
+}
+
+enum Position {
+  Off
+  On
+}
+
+input PostInput {
+  ""
+  title: String!
+
+  ""
+  publishedAt: DateTime!
+
+  ""
+  comment: String = "foo"
+
+  ""
+  summary: String = "foo"
+
+  ""
+  author: ContactInput = null
+}
+
+interface PostInterface {
+  "- Cost: complexity = 3, multipliers = [], defaultMultiplier = null"
+  author: ContactInterface
+
+  "- Cost: complexity = 5, multipliers = [], defaultMultiplier = null"
+  comment: String
+
+  comments: [Comment!]!
+  id: Int!
+  publishedAt: DateTime!
+  summary: String
+  title: String!
+}
+
+type Preferences {
+  enabled: Boolean!
+  id: Int!
+  name: String!
+  options: [String!]!
+}
+
+input PreferencesInput {
+  ""
+  id: Int!
+
+  ""
+  options: [String!]!
+
+  ""
+  enabled: Boolean!
+
+  ""
+  name: String!
+}
+
+type Product {
+  margin(secret: String!): Float!
+  name: String!
+  price: Float!
+  unauthorized: String
+}
+
+enum ProductTypes {
+  FOOD
+  NON_FOOD
+}
+
+type Query {
+  "- Cost: complexity = 5, multipliers = [take], defaultMultiplier = 500"
+  articles(take: Int = 10): [Article!]!
+
+  articlesPage(limit: Int! = 25, offset: Int = 0): String!
+  blogs: [Blog!]!
+  button(color: Color!, size: Size!, state: Position!): Button!
+  company(id: String!): Company!
+  contact(name: String!): ContactInterface
+  contacts: [ContactInterface!]!
+  contactsIterator: PorpaginasResult_ContactInterface!
+  contactsNamesIterator: PorpaginasResult_String!
+  echoDate(date: DateTime!): DateTime!
+  echoFilters(filter: FilterInput): [String!]!
+  echoNullableFilters(filter: FilterInput = null): [String!]
+  echoProductType(productType: ProductTypes!): ProductTypes!
+  echoResolveInfo: String!
+  echoSomeProductType: ProductTypes!
+  getProduct: UnionProductSpecialProduct!
+  getProducts2: [UnionProductSpecialProduct!]!
+  injectedUser: Int!
+
+  "Test that we can have nullable results from Porpaginas."
+  nullableResult: PorpaginasResult_ContactInterface
+
+  nullableSecretPhrase(secret: String!): String
+  nullableSecretPhrase2(secret: String!): String
+  nullableSecretPhraseByRule(secret: String!): String
+  omittableArguments(
+    "- May be omitted; null is not accepted."
+    argument: Int
+
+    "- May be omitted; null is accepted."
+    nullableArgument: Int
+
+    "- May be omitted; null is not accepted."
+    list: [Int!]
+  ): [String!]!
+  omittableFactory(value: OmittableValueInput!): [String!]!
+  otherContact: ContactOther
+
+  """
+  The rule's constructor argument is the limit being enforced: 100 here decides whether a
+  given "first" is allowed, and nothing else in the attribute carries that number.
+  """
+  pagedSecret(first: Int!): String!
+
+  """
+  The same rule, with no message written in the attribute: the refusal is reported with the
+  one the rule states, which quotes the limit only the rule knows.
+  """
+  pagedSecretUsingTheRuleMessage(first: Int!): String!
+
+  products: PorpaginasResult_Product!
+
+  """
+  This is supposed to return an array of products... but it returns an array of array of Products.
+  Useful to test error messages.
+  """
+  productsBadType: [Product!]!
+
+  searchArticles(search: ArticleSearchInput): String!
+  secretPhrase(secret: String!): String!
+
+  """
+  The rule type-hints the contract rather than the concrete context, and reads the arguments
+  through the accessor an interface can declare on PHP 8.2.
+  """
+  secretPhraseByContractRule(secret: String!): String!
+
+  secretPhraseByRule(secret: String!): String!
+
+  "Both checks must pass, and they are evaluated in declaration order."
+  secretUsingExpressionAndRule(secret: String!): String!
+
+  secretUsingIsGranted: String!
+  secretUsingIsGrantedByRule: String!
+  secretUsingSourceByRule(secret: String!): String!
+  secretUsingThis(secret: String!): String!
+  secretUsingUser: String!
+  secretUsingUserByRule: String!
+  secretWithNonBooleanExpression: String!
+  secretWithNonBooleanRule: String!
+  sortArticles(sort: ArticleSortInput!): String!
+  trickyProduct: TrickyProduct!
+}
+
+enum Size {
+  S
+  M
+  L
+}
+
+type SpecialProduct {
+  name: String!
+  price: Float!
+  special: String!
+}
+
+type Subscription {
+  contactAdded: ContactInterface!
+  contactAddedWithFilter(contact: ContactInput!): Contact
+}
+
+type TrickyProduct {
+  conditionalSecret(key: Int!): String!
+  list: [String!]
+  multi: Float!
+  name: String!
+  price: Float!
+  secret: String!
+  setConditionalSecret(conditionalSecret: String!): Void
+  setName(name: String!): Void
+  setSecret(secret: String!): Void
+}
+
+union UnionProductSpecialProduct = Product | SpecialProduct
+
+input UpdateArticleInput {
+  "- May be omitted; null is accepted."
+  magazine: String
+
+  ""
+  summary: String! = "default"
+
+  "- May be omitted; null is accepted."
+  tags: [String!]
+}
+
+input UpdatePostInput {
+  ""
+  title: String
+
+  ""
+  publishedAt: DateTime
+
+  ""
+  comment: String
+
+  ""
+  summary: String
+
+  ""
+  author: ContactInput
+
+  ""
+  views: Int
+
+  ""
+  inaccessible: String
+}
+
+input UpdateTrickyProductInput {
+  ""
+  price: Float!
+
+  ""
+  multi: Int!
+
+  ""
+  list: [String!] = null
+
+  ""
+  name: String!
+
+  ""
+  secret: String!
+
+  ""
+  conditionalSecret: String!
+}
+
+"""
+The `Upload` special type represents a file to be uploaded in the same HTTP request as specified by
+ [graphql-multipart-request-spec](https://github.com/jaydenseric/graphql-multipart-request-spec).
+"""
+scalar Upload
+
+type User implements ContactInterface {
+  address: String!
+  age: Int!
+  birthDate: DateTime!
+
+  "Here, we are testing overriding the field in the extend class."
+  company: String!
+
+  customField(prefix: String!): String!
+  deprecatedName: String! @deprecated(reason: "use field `name`")
+  deprecatedUppercaseName: String! @deprecated(reason: "use field `uppercaseName`")
+  email: String!
+
+  """
+  Regression: #[Security] on an ExtendType field used to blow up with
+  "array_combine(): ... must have the same number of elements" because
+  SecurityFieldMiddleware didn't mirror the source-injection that
+  QueryField::fromFieldDescriptor performs.
+  """
+  extendedSecretName: String
+
+  failWithNull: String
+  forLogged: String!
+  hidden: String!
+  injectService: String!
+  injectServiceFromExternal(id: String = "42"): String!
+  magicContact: ContactInterface!
+  manager: ContactInterface
+  name: String!
+  nickName: String!
+  onlyLogged: String!
+  phone: String!
+  posts: [PostInterface!]
+  private: Boolean!
+  relations: [ContactInterface!]!
+  repeatInnerName: String!
+  repeatName(prefix: String!, suffix: String!): String!
+  secret: String!
+  secured: String!
+
+  """
+  Regression: in #[Security] on an #[ExtendType] field, `this` must be
+  the source object, not the resolver instance.
+  """
+  sourceAwareSecretName: String
+
+  status: String!
+  uppercaseName: String!
+  withRight: String!
+  zipcode: String!
+}
+
+"The `Void` scalar type represents no value being returned."
+scalar Void

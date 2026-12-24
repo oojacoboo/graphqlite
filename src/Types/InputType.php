@@ -40,6 +40,10 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
         $fields = function () use ($isUpdate, $inputName, $className, $fieldsBuilder) {
             $inputFields = $fieldsBuilder->getInputFields($className, $inputName, $isUpdate);
 
+            // webonyx calls this closure again in assertValid()
+            $this->constructorInputFields = [];
+            $this->inputFields = [];
+
             $fieldConfigs = [];
             foreach ($inputFields as $field) {
                 if ($field->forConstructorHydration()) {

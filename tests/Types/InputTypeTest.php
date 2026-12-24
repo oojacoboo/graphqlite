@@ -16,6 +16,7 @@ use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputCountingSetterCalls;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputWithSetter;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TestConstructorAndProperties;
@@ -247,4 +248,16 @@ class InputTypeTest extends AbstractQueryProvider
         $this->assertInstanceOf(NonNull::class, $fields['bar']->getType());
     }
 
+    public function testSetterIsCalledOnceAfterAssertValid(): void
+    {
+        $input = new InputType(InputCountingSetterCalls::class, 'InputCountingSetterCallsInput', null, false, $this->getFieldsBuilder());
+        $input->freeze();
+        $input->getFields();
+        $input->assertValid();
+
+        $result = $input->resolve(null, ['name' => 'Foo'], [], $this->createMock(ResolveInfo::class));
+
+        $this->assertInstanceOf(InputCountingSetterCalls::class, $result);
+        $this->assertSame(1, $result->calls);
+    }
 }

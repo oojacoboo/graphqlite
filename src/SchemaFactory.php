@@ -601,15 +601,16 @@ class SchemaFactory
             );
         }
 
+        $typeMappers = $this->typeMappers;
         foreach ($this->typeMapperFactories as $typeMapperFactory) {
-            $this->typeMappers[] = $typeMapperFactory->create($context);
+            $typeMappers[] = $typeMapperFactory->create($context);
         }
 
-        if (empty($this->namespaces) && empty($this->typeMappers)) {
+        if (empty($this->namespaces) && empty($typeMappers)) {
             throw new GraphQLRuntimeException('Cannot create schema: no namespace for types found (You must call the SchemaFactory::addNamespace() at least once).');
         }
 
-        foreach ($this->typeMappers as $typeMapper) {
+        foreach ($typeMappers as $typeMapper) {
             $compositeTypeMapper->addTypeMapper($typeMapper);
         }
 
