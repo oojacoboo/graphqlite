@@ -29,4 +29,10 @@ final class GadgetController
     {
         return new Robot('Marvin');
     }
+
+    #[Query(outputType: 'Workshop')]
+    public function workshop(): Gadget
+    {
+        return new Gadget('lamp');
+    }
 }

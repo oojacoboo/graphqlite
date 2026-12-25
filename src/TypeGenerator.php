@@ -184,6 +184,8 @@ class TypeGenerator
      */
     private function createInterfaceType(string $typeName, string $className, object|null $annotatedObject): MutableInterfaceType
     {
+        // Psalm does not see that the closure takes it by reference
+        $type = null;
         $type = new MutableInterfaceType([
             'name' => $typeName,
             // There is no need for an interface that extends another interface to get all its fields.

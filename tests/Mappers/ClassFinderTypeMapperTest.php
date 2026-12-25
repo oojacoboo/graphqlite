@@ -12,7 +12,9 @@ use PHPUnit\Framework\Attributes\TestWith;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -289,6 +291,31 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             ->assertValid();
 
         $this->assertCount(1, array_filter($cache->written, static fn (string $key): bool => str_starts_with($key, 'typeExtensions.')));
+    }
+
+    public function testTargetsOfExtensionsAreCheckedBeforeTheScanIsCached(): void
+    {
+        $classFinderComputedCache = $this->getClassFinderComputedCache();
+        $extend = function (bool $isExtendable, int $checks) use ($classFinderComputedCache): void {
+            $recursiveTypeMapper = $this->createMock(RecursiveTypeMapperInterface::class);
+            $recursiveTypeMapper->method('findClosestMatchingParent')->willReturnArgument(0);
+            $recursiveTypeMapper->method('mapNameToType')->willThrowException(TypeNotFoundException::createError('Workshop'));
+            $recursiveTypeMapper->expects($this->exactly($checks))->method('isExtendable')->with('Workshop')->willReturn($isExtendable);
+
+            $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType'), $this->getTypeGenerator(), $this->getInputTypeGenerator(), $this->getInputTypeUtils(), new EmptyContainer(), new AnnotationReader(), new NamingStrategy(), $recursiveTypeMapper, $classFinderComputedCache);
+            $mapper->extendTypeForName('Other', new MutableObjectType(['name' => 'Other']));
+        };
+
+        foreach ([1, 2] as $request) {
+            try {
+                $extend(isExtendable: false, checks: 1);
+                $this->fail('The unknown type was not refused on request ' . $request);
+            } catch (TypeNotFoundException) {
+            }
+        }
+
+        $extend(isExtendable: true, checks: 1);
+        $extend(isExtendable: true, checks: 0);
     }
 
     public function testEmptyClassFinderTypeMapper(): void

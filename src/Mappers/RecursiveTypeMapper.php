@@ -19,6 +19,7 @@ use TheCodingMachine\GraphQLite\NamingStrategyInterface;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\InterfaceFromObjectType;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
+use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ObjectFromInterfaceType;
@@ -501,5 +502,10 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         }
 
         throw TypeNotFoundException::createError($typeName);
+    }
+
+    public function isExtendable(string $typeName): bool
+    {
+        return $this->typeMapper->mapNameToType($typeName) instanceof MutableInterface;
     }
 }

@@ -128,32 +128,33 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
             return $this->typeExtensions;
         }
 
-        // Before the targets are checked, because mapping one of them asks for this list
-        $typeExtensions = $this->typeExtensions = $this->classFinderComputedCache->compute(
-            $this->classFinder,
-            // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
-            'typeExtensions',
-            function (ReflectionClass $refClass): GlobExtendAnnotationsCache|null {
-                // Enum's are not types
-                $extendType = $refClass->isEnum() ? null : $this->annotationReader->getExtendTypeAnnotation($refClass);
-
-                return $extendType === null
-                    ? null
-                    : new GlobExtendAnnotationsCache($refClass->getName(), $extendType->getClass(), $extendType->getName());
-            },
-            GlobExtendTypeMapperCache::fromAnnotations(...),
-        );
-
         try {
-            $this->assertTypesCanBeExtended($typeExtensions);
+            return $this->typeExtensions = $this->classFinderComputedCache->compute(
+                $this->classFinder,
+                // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
+                'typeExtensions',
+                function (ReflectionClass $refClass): GlobExtendAnnotationsCache|null {
+                    // Enum's are not types
+                    $extendType = $refClass->isEnum() ? null : $this->annotationReader->getExtendTypeAnnotation($refClass);
+
+                    return $extendType === null
+                        ? null
+                        : new GlobExtendAnnotationsCache($refClass->getName(), $extendType->getClass(), $extendType->getName());
+                },
+                function (array $entries): GlobExtendTypeMapperCache {
+                    // Before the targets are checked, because mapping one of them asks for this list
+                    $typeExtensions = $this->typeExtensions = GlobExtendTypeMapperCache::fromAnnotations($entries);
+                    // Before the list is cached, because the next request would leave out a refused extension without a word
+                    $this->assertTypesCanBeExtended($typeExtensions);
+
+                    return $typeExtensions;
+                },
+            );
         } catch (Throwable $e) {
-            // The next request would leave out the extension without a word
             $this->typeExtensions = null;
 
             throw $e;
         }
-
-        return $typeExtensions;
     }
 
     /** @throws CannotMapTypeExceptionInterface */
@@ -172,9 +173,10 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         }
 
         foreach ($typeExtensions->getExtensionsByName() as $typeName => $extendingClasses) {
-            // A type of this mapper is not built for the check
+            // Mapping the name comes last, because it finishes the type, which makes its extensions
             if (
                 $this->getMaps()->getTypeByGraphQLTypeName($typeName) !== null
+                || $this->recursiveTypeMapper->isExtendable($typeName)
                 || $this->recursiveTypeMapper->mapNameToType($typeName) instanceof MutableInterface
             ) {
                 continue;

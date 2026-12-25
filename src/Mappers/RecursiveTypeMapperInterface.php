@@ -81,6 +81,9 @@ interface RecursiveTypeMapperInterface
      */
     public function mapNameToType(string $typeName): Type&NamedType;
 
+    /** Whether a type mapper has an object or interface type with this name. The type is not finished to find out. */
+    public function isExtendable(string $typeName): bool;
+
     /**
      * Returns the type of every class with an output type, by class, so that introspection can list them. A class that
      * has an input type as well comes with that one.

@@ -8,7 +8,6 @@ use GraphQL\Type\Definition\FieldDefinition;
 use RuntimeException;
 use Throwable;
 
-use function array_merge;
 use function assert;
 
 trait MutableTrait
@@ -84,7 +83,9 @@ trait MutableTrait
             foreach ($this->fieldsCallables as $fieldsCallable) {
                 $added += FieldDefinition::defineFieldMap($this, $fieldsCallable());
             }
-            $this->fields = array_merge($this->fields, $added);
+            foreach ($added as $name => $field) {
+                $this->fields[$name] = $field;
+            }
         } catch (Throwable $e) {
             // The next caller would take an incomplete list for the whole one, and miss the field that guards another
             unset($this->fields);
