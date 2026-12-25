@@ -326,7 +326,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name |
 | notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withHasDefaultValue(false)` |
 | tag | `$inputTypeGenerator->mapInput($class, $name, $description, false)`, `$fieldsBuilder->getInputFields($class, $name, false)` | In 9 without the last argument. Never pass it by name. |
-| tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String')` |
+| tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String', hasDefaultValue: true)`. `hasDefaultValue: true` keeps the null default that `$isNullable` gave; leave it out for a property whose type contains `Undefined`. |
 | notice | `$descriptor->withAddedDescriptionLines('Cost: 5')` | `$descriptor->withAddedDescriptionItem('Cost: 5')`, which adds a list marker |
 | tag | `$field->getPrefetchMethod()` | Read `#[Prefetch]` from the parameters of the method |
 | tag | `InvalidPrefetchMethodRuntimeException::methodNotFound()` | `fromInvalidCallable()`, or an exception of your own |
