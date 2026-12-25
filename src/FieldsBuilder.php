@@ -28,11 +28,9 @@ use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Input;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
@@ -60,7 +58,6 @@ use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
@@ -73,11 +70,9 @@ use function array_shift;
 use function array_slice;
 use function assert;
 use function count;
-use function get_debug_type;
 use function in_array;
 use function is_string;
 use function reset;
-use function sprintf;
 use function trim;
 
 use const PHP_EOL;
@@ -495,7 +490,7 @@ class FieldsBuilder
      */
     private function describeField(
         ReflectionMethod|ReflectionProperty $member,
-        AbstractGraphQLElement|SourceFieldInterface $annotation,
+        AbstractGraphQLElement|SourceField $annotation,
         string $name,
         (OutputType&Type)|null $type,
         object|null $service = null,
@@ -527,7 +522,7 @@ class FieldsBuilder
                 array_shift($refParameters);
             }
 
-            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $annotation instanceof SourceFieldInterface ? $annotation : null);
+            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $annotation instanceof SourceField ? $annotation : null);
             $resolver = $originalResolver = $service === null
                 ? new SourceMethodResolver($member)
                 /** @phpstan-ignore argument.type */
@@ -577,13 +572,6 @@ class FieldsBuilder
 
         $fields = [];
         foreach ($sourceFields as $sourceField) {
-            if (! $sourceField instanceof SourceField && ! $sourceField instanceof MagicField) {
-                Deprecation::once(sprintf(
-                    '%s implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.',
-                    get_debug_type($sourceField),
-                ));
-            }
-
             $name = $sourceField->getName();
             $sourceName = $sourceField->getSourceName() ?? $name;
             $member = null;
@@ -633,11 +621,11 @@ class FieldsBuilder
      *
      * @param ReflectionClass<object> $refClass
      *
-     * @return list<SourceFieldInterface>
+     * @return list<SourceField>
      */
     private function getSourceFields(ReflectionClass $refClass): array
     {
-        $sourceFields = AttributeReader::all($refClass, SourceFieldInterface::class);
+        $sourceFields = AttributeReader::all($refClass, SourceField::class);
         $parent = $refClass->getParentClass();
 
         return $parent === false ? $sourceFields : [...$sourceFields, ...$this->getSourceFields($parent)];
@@ -718,7 +706,7 @@ class FieldsBuilder
     private function resolveOutputType(
         string $outputType,
         ReflectionClass $refClass,
-        SourceFieldInterface $sourceField,
+        SourceField $sourceField,
     ): OutputType&Type
     {
         try {
@@ -783,7 +771,7 @@ class FieldsBuilder
         ReflectionMethod $refMethod,
         array $refParameters,
         DocBlock $docBlock,
-        SourceFieldInterface|null $sourceField = null,
+        SourceField|null $sourceField = null,
     ): array
     {
         $attributesOfSourceField = $sourceField?->getParameterAttributes() ?? [];

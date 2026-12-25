@@ -190,7 +190,7 @@ name           | *yes*       | string | The name of the field.
 phpType     | *no*(*)       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If not set, no description will be shown.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`.
 
 (*) **Note**: `outputType` and `phpType` are mutually exclusive. You MUST provide one of them.
 
@@ -252,7 +252,7 @@ Repeatable: every `#[Security]` attribute declared on a field must pass.
 Attribute      | Compulsory | Type           | Definition
 ---------------|------------|----------------|--------
 expression     | see below  | string         | A security expression, evaluated by Symfony ExpressionLanguage. Also accepted as the attribute's first positional argument: `#[Security("is_granted('X')")]`
-rule           | see below  | array \| object | A callable receiving a `SecurityRuleContext`, or the `SecurityRuleContextInterface` it implements, and returning `bool`. Must be passed by name (`rule:`) — the first positional argument is the expression, so a positional callable is either a `TypeError` or silently read as a legacy data array. Prefer first-class callable syntax (`self::canShow(...)`, PHP 8.5+); `[Rules::class, 'canShow']` works on 8.2+ and is the only form that can name a container-resolved method. A bare method-name string is **not** accepted here, unlike `#[Prefetch]`
+rule           | see below  | array \| object | A callable receiving a `SecurityRuleContext`, or the `SecurityRuleContextInterface` it implements, and returning `bool`. Must be passed by name (`rule:`): the first positional argument is the expression, so a positional callable is a `TypeError`. Prefer first-class callable syntax (`self::canShow(...)`, PHP 8.5+); `[Rules::class, 'canShow']` works on 8.2+ and is the only form that can name a container-resolved method. A bare method-name string is **not** accepted here, unlike `#[Prefetch]`
 failWith       | *no*       | mixed          | Value returned instead of denying. Cannot be combined with *message* or *statusCode*
 message        | *no*       | string         | Error message when access is denied. Always wins when given. When omitted, the message the rule states if it implements `SecurityRuleMessageInterface` (opt in), otherwise `Access denied.`
 statusCode     | *no*       | int            | Status code when access is denied. Defaults to `403`
@@ -274,8 +274,8 @@ name           | *yes*       | string | The name of the field.
 phpType        | *no*       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If it's not given, the PHP doc comment of the method or property in the source class is used instead.
 sourceName     | *no*       | string | The name of the method or property in the source class, or the name a getter such as `getX()` is found by. If not set, the `name` is used.
-attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
-parameterAttributes | *no*  | array\<string, array\<object\>\>  | The attributes that apply to a parameter of the method, with the name of the parameter as the key. Needs GraphQLite 8.6.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`.
+parameterAttributes | *no*  | array\<string, array\<object\>\>  | The attributes that apply to a parameter of the method, with the name of the parameter as the key.
 
 **Note**: `outputType` and `phpType` are mutually exclusive.
 

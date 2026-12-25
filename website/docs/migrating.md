@@ -302,7 +302,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `#[SourceField(['name' => 'x', 'right' => new Right('EDIT')])]`: keys that are not arguments are ignored, and the notice names the field and the keys; `#[MagicField]` alike | `#[SourceField(name: 'x', attributes: [new Right('EDIT')])]`. Check the field: it was never protected. |
 | notice | `#[Query(['name' => 'products'])]`, and the array argument of the other attributes | `#[Query(name: 'products')]` |
 | none | `#[Query([], 'products')]`, and an empty array as the first argument of any other attribute | `#[Query(name: 'products')]`: remove the `[]` and name the arguments after it |
-| none | `#[Security(data: '...')]`, `#[Autowire(params: 'id')]` | `#[Security('...')]`, `#[Autowire('id')]` |
+| none | `#[Security(data: '...')]`, `#[Autowire(params: 'id')]` | `#[Security('...')]`, `#[Autowire('id')]`. Name the arguments after the expression: in 9 the second one is `failWith`, so `#[Security('...', null)]` answers null where it denied. |
 | none | `default: null`, `useEnumValues: null` or `external: null` on `#[Type]`, `default: null` on `#[Factory]`, `update: null` on `#[Input]`, `prefetchMethod: null` on `#[Field]`, `annotations: []` on `#[SourceField]` and `#[MagicField]` | Leave the argument out. In 9 PHP refuses it. |
 | notice | `#[FailWith(['value' => null])]` | `#[FailWith(value: null)]` or `#[FailWith(null)]` |
 | none | `#[FailWith(value: ['value' => 1])]`, an array whose only key is `value` | In 9 this is refused in every form. Rename the key or add another one. |

@@ -46,11 +46,9 @@ use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Prefetch;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes\TestType as AttributesTestType;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\DynamicSourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
@@ -118,8 +116,6 @@ use function str_contains;
 
 class FieldsBuilderTest extends AbstractQueryProvider
 {
-    use CollectsDeprecations;
-
     public function testQueryProvider(): void
     {
         $controller = new TestController();
@@ -478,33 +474,27 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertSame('test', $fields['test']->name);
     }
 
-    public function testDynamicSourceFieldOfAnotherClassIsDeprecated(): void
+    public function testDynamicSourceFieldsCanBeOfASubclassOrMagic(): void
     {
-        $fieldsBuilder = $this->getFieldsBuilder();
-        $getFields = static fn (SourceFieldInterface $sourceField): array => $fieldsBuilder->getFields(
-            new #[Type(class: TestObject::class)] class ($sourceField) implements FromSourceFieldsInterface {
-                public function __construct(private readonly SourceFieldInterface $sourceField)
+        $fields = $this->getFieldsBuilder()->getFields(
+            new #[Type(class: TestObject::class)] class implements FromSourceFieldsInterface {
+                public function __get(string $name): string
                 {
+                    return $name;
                 }
 
                 public function getSourceFields(): array
                 {
-                    return [$this->sourceField];
+                    return [
+                        new class ('test') extends SourceField {
+                        },
+                        new MagicField(name: 'magic', outputType: 'String'),
+                    ];
                 }
             },
         );
 
-        $notices = $this->collectDeprecations(function () use ($getFields): void {
-            $this->assertSame(['test'], array_keys($getFields(new DynamicSourceField('test'))));
-        });
-        $this->assertSame([DynamicSourceField::class . ' implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.'], $notices);
-
-        $this->assertSame([], $this->collectDeprecations(static function () use ($getFields): void {
-            $getFields(new SourceField(name: 'test'));
-            $getFields(new class (name: 'test') extends SourceField {
-            });
-            $getFields(new MagicField(name: 'magic', outputType: 'String'));
-        }));
+        $this->assertSame(['test', 'magic'], array_keys($fields));
     }
 
     public function testQueryProviderWithIterableClass(): void

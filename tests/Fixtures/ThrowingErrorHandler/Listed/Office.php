@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Listed;
 
 use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\FailingType;
 
 /** Not in the namespace of its schema, but listed by a type mapper of its own */
-#[Type(['name' => 'Office'])]
+#[FailingType('Office')]
 class Office
 {
     #[Field]

@@ -6,14 +6,14 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Guarde
 
 use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\FailingSecurity;
 
-/** Guards a field of the type in a form that raises a notice. */
+/** Guards a field of the type with an attribute that fails once. */
 #[ExtendType(class: Purse::class)]
 class PurseExtension
 {
     #[Field]
-    #[Security(['expression' => 'is_logged()'])]
+    #[FailingSecurity('is_logged()')]
     public function cash(Purse $purse): string
     {
         return 'guarded';

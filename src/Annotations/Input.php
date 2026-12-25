@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_key_exists;
 use function class_alias;
 
 /**
@@ -18,28 +15,15 @@ use function class_alias;
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class Input
 {
-    private string|null $name = null;
+    private readonly bool $default;
 
-    private bool $default;
-
-    private string|null $description = null;
-
-    /** @param mixed[] $attributes */
+    /** @param bool|null $default Null for true unless the input has a name */
     public function __construct(
-        array $attributes = [],
-        string|null $name = null,
+        private readonly string|null $name = null,
         bool|null $default = null,
-        string|null $description = null,
+        private readonly string|null $description = null,
     ) {
-        if (array_key_exists('update', $attributes)) {
-            throw new GraphQLRuntimeException('#[Input(update: ...)] was removed in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed T|Undefined.');
-        }
-
-        Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description']);
-
-        $this->name = $name ?? $attributes['name'] ?? null;
-        $this->default = $default ?? $attributes['default'] ?? $this->name === null;
-        $this->description = $description ?? $attributes['description'] ?? null;
+        $this->default = $default ?? $name === null;
     }
 
     /**

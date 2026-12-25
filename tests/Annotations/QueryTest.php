@@ -27,12 +27,6 @@ class QueryTest extends TestCase
         $this->assertSame('Explicit query description', $query->getDescription());
     }
 
-    public function testDescriptionFromAttributesArray(): void
-    {
-        $query = new Query(['description' => 'From attributes array']);
-        $this->assertSame('From attributes array', $query->getDescription());
-    }
-
     public function testDescriptionPreservesEmptyString(): void
     {
         // '' is the deliberate "explicit empty" signal that suppresses docblock fallback; it

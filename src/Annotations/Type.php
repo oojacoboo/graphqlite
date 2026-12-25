@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_key_exists;
 use function class_alias;
 use function ltrim;
 
@@ -20,44 +17,19 @@ use function ltrim;
 class Type
 {
     /** @var class-string<object>|null */
-    private string|null $class;
+    private readonly string|null $class;
 
-    private string|null $name;
-
-    private bool $default;
-
-    private bool $useEnumValues;
-
-    private string|null $description;
-
-    /**
-     * @param mixed[] $attributes
-     * @param class-string<object>|null $class
-     */
+    /** @param class-string<object>|null $class */
     public function __construct(
-        array $attributes = [],
         string|null $class = null,
-        string|null $name = null,
-        bool|null $default = null,
-        bool|null $useEnumValues = null,
-        string|null $description = null,
+        private readonly string|null $name = null,
+        private readonly bool $default = true,
+        private readonly bool $useEnumValues = false,
+        private readonly string|null $description = null,
     ) {
-        if (array_key_exists('external', $attributes)) {
-            throw new GraphQLRuntimeException('#[Type(external: ...)] was removed in GraphQLite 9. Remove it: a type is external when it names a class.');
-        }
-
-        Deprecation::arrayArgument('Type', $attributes, ['class', 'name', 'default', 'useEnumValues', 'description']);
-
-        $class = $class ?? $attributes['class'] ?? null;
         /** @var class-string<object>|null $class */
         $class = $class === null ? null : ltrim($class, '\\');
         $this->class = $class;
-        $this->name = $name ?? $attributes['name'] ?? null;
-
-        // If no value is passed for default, "default" = true
-        $this->default = $default ?? $attributes['default'] ?? true;
-        $this->useEnumValues = $useEnumValues ?? $attributes['useEnumValues'] ?? false;
-        $this->description = $description ?? $attributes['description'] ?? null;
     }
 
     /**

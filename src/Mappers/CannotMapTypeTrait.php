@@ -9,7 +9,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
 
 use function sprintf;
 
@@ -54,7 +54,7 @@ trait CannotMapTypeTrait
     }
 
     /** @param ReflectionClass<object> $class */
-    public function addSourceFieldInfo(ReflectionClass $class, SourceFieldInterface $sourceField): void
+    public function addSourceFieldInfo(ReflectionClass $class, SourceField $sourceField): void
     {
         if ($this->locationInfoAdded !== false) {
             return;

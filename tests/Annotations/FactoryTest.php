@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 
 use PHPUnit\Framework\TestCase;
@@ -8,11 +10,10 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 class FactoryTest extends TestCase
 {
-
     public function testExceptionInConstruct(): void
     {
         $this->expectException(GraphQLRuntimeException::class);
-        new Factory(['default'=>false]);
+        new Factory(default: false);
     }
 
     public function testDescriptionDefaultsToNull(): void
@@ -25,11 +26,5 @@ class FactoryTest extends TestCase
     {
         $factory = new Factory(description: 'Factory description');
         $this->assertSame('Factory description', $factory->getDescription());
-    }
-
-    public function testDescriptionFromAttributesArray(): void
-    {
-        $factory = new Factory(['description' => 'From attributes']);
-        $this->assertSame('From attributes', $factory->getDescription());
     }
 }

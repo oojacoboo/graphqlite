@@ -6,10 +6,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
-use function sprintf;
 
 /**
  * Factories are methods used to declare GraphQL input types.
@@ -17,38 +15,14 @@ use function sprintf;
 #[Attribute(Attribute::TARGET_METHOD)]
 class Factory
 {
-    private string|null $name;
-    private bool $default;
-    private string|null $description;
-
-    /** @param mixed[] $attributes */
     public function __construct(
-        array $attributes = [],
-        string|null $name = null,
-        bool|null $default = null,
-        string|null $description = null,
+        private readonly string|null $name = null,
+        private readonly bool $default = true,
+        private readonly string|null $description = null,
     ) {
-        $this->name = $name ?? $attributes['name'] ?? null;
-        // This IS the default if no name is set and no "default" attribute is passed.
-        $this->default = $default ?? $attributes['default'] ?? ! isset($attributes['name']);
-        $this->description = $description ?? $attributes['description'] ?? null;
-
-        if ($this->name === null && $this->default === false) {
+        if ($name === null && $default === false) {
             throw new GraphQLRuntimeException('A #[Factory] that has "default=false" attribute must be given a name (i.e. add a name="FooBarInput" attribute).');
         }
-
-        if ($default !== null || isset($attributes['default']) || ! isset($attributes['name'])) {
-            Deprecation::arrayArgument('Factory', $attributes, ['name', 'default', 'description']);
-
-            return;
-        }
-
-        Deprecation::once(sprintf(
-            'Passing an array to #[Factory] is deprecated and refused in GraphQLite 9. Write #[Factory(name: "%s", default: '
-            . 'false%s)]; without default: false it becomes the default factory of its class.',
-            $this->name,
-            isset($attributes['description']) ? ', description: ...' : '',
-        ));
     }
 
     /**

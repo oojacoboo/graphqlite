@@ -144,12 +144,6 @@ class ProductType extends AbstractAnnotatedObjectType
 
 Any attributes described in the [Authentication and authorization page](authentication-authorization.mdx), or any attribute this is actually a ["field middleware"](field-middlewares.md) can be used in the `#[SourceField]` "attributes" argument. `#[MagicField]` takes the same argument.
 
-<div class="alert alert--warning">
-    A list of attributes in the "attributes" argument needs GraphQLite 8.6. Earlier releases ignore it without an error, which leaves
-    the field <strong>public</strong>, so require <code>^8.6</code> in your <code>composer.json</code> first. The "annotations" argument
-    they use instead is deprecated.
-</div>
-
 ### Attributes of a parameter
 
 If the method behind a `#[SourceField]` takes parameters, pass their attributes in the "parameterAttributes" argument, with
@@ -178,7 +172,7 @@ class ProductType implements FromSourceFieldsInterface
      * Dynamically returns the array of source fields
      * to be fetched from the original object.
      *
-     * @return SourceFieldInterface[]
+     * @return SourceField[]
      */
     public function getSourceFields(): array
     {

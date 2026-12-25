@@ -6,9 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_key_exists;
 use function array_keys;
 use function class_alias;
 use function is_array;
@@ -16,37 +14,13 @@ use function is_array;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
 class FailWith
 {
-    /**
-     * The default value to use if the right is not enforced.
-     */
-    private mixed $value;
-
-    /** @throws BadMethodCallException */
-    public function __construct(mixed $values = [], mixed $value = '__fail__with__magic__key__')
+    /** @param mixed $value Returned when the right is not enforced */
+    public function __construct(private readonly mixed $value)
     {
-        if ($value !== '__fail__with__magic__key__') {
-            $this->value = $value;
-        } elseif (is_array($values) && array_key_exists('value', $values)) {
-            $this->value = $values['value'];
-        } elseif (! is_array($values)) {
-            $this->value = $values;
-        } else {
-            throw new BadMethodCallException('The #[FailWith] attribute must be passed a defaultValue. For instance: "#[FailWith(null)]"');
+        // Version 8 read the fallback from this key; taken as the value, the array itself would be the answer
+        if (is_array($value) && array_keys($value) === ['value']) {
+            throw new BadMethodCallException('#[FailWith] takes the value itself: write #[FailWith(null)], not #[FailWith([\'value\' => null])].');
         }
-
-        if (! is_array($values) || ! array_key_exists('value', $values)) {
-            return;
-        }
-
-        if (is_array($this->value) && array_keys($this->value) === ['value']) {
-            // GraphQLite 9 refuses this fallback in every form.
-            return;
-        }
-
-        Deprecation::once(
-            '#[FailWith([\'value\' => ...])] is deprecated and refused in GraphQLite 9. Pass the value itself: '
-            . '#[FailWith(value: ...)].',
-        );
     }
 
     /**

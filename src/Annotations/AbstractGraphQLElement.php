@@ -4,46 +4,21 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations;
 
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
-
 use function class_alias;
-use function get_debug_type;
-use function strrpos;
-use function substr;
 
 /**
  * Shared base for every attribute that declares an invokable GraphQL schema element with a
- * return type — {@see Query}, {@see Mutation}, {@see Subscription}, and {@see Field}. Each of
+ * return type: {@see Query}, {@see Mutation}, {@see Subscription}, and {@see Field}. Each of
  * those attributes inherits a GraphQL-level name, an explicit return type override, and a
  * schema description from this class.
  */
 abstract class AbstractGraphQLElement
 {
-    private string|null $outputType;
-
-    private string|null $name;
-
-    private string|null $description;
-
-    /** @param mixed[] $attributes */
     public function __construct(
-        array $attributes = [],
-        string|null $name = null,
-        string|null $outputType = null,
-        string|null $description = null,
+        private readonly string|null $name = null,
+        private readonly string|null $outputType = null,
+        private readonly string|null $description = null,
     ) {
-        $this->outputType  = $outputType ?? $attributes['outputType'] ?? null;
-        $this->name        = $name ?? $attributes['name'] ?? null;
-        $this->description = $description ?? $attributes['description'] ?? null;
-
-        $class = get_debug_type($this);
-        Deprecation::arrayArgument(
-            substr($class, (int) strrpos('\\' . $class, '\\')),
-            $attributes,
-            $this instanceof Field
-                ? ['name', 'outputType', 'for', 'description', 'inputType']
-                : ['name', 'outputType', 'description'],
-        );
     }
 
     /**

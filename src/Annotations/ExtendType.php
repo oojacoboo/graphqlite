@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
 use function ltrim;
@@ -18,28 +17,20 @@ use function ltrim;
 class ExtendType
 {
     /** @var class-string<object>|null */
-    private string|null $class;
-    private string|null $name;
-    private string|null $description;
+    private readonly string|null $class;
 
-    /** @param mixed[] $attributes */
+    /** @param class-string<object>|null $class */
     public function __construct(
-        array $attributes = [],
         string|null $class = null,
-        string|null $name = null,
-        string|null $description = null,
+        private readonly string|null $name = null,
+        private readonly string|null $description = null,
     ) {
-        $className = $attributes['class'] ?? $class;
-        /** @var class-string<object>|null $className */
-        $className = $className === null ? null : ltrim($className, '\\');
-        $this->name = $name ?? $attributes['name'] ?? null;
-        $this->class = $className;
-        $this->description = $description ?? $attributes['description'] ?? null;
-        if (! $this->class && ! $this->name) {
+        /** @var class-string<object>|null $class */
+        $class = $class === null ? null : ltrim($class, '\\');
+        $this->class = $class;
+        if (! $class && ! $name) {
             throw new BadMethodCallException('In attribute #[ExtendType], missing one of the compulsory parameter "class" or "name".');
         }
-
-        Deprecation::arrayArgument('ExtendType', $attributes, ['class', 'name', 'description']);
     }
 
     /**

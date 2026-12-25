@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
 
 /**
  * This interface exposes dynamically a list of SourceFields.
@@ -17,7 +17,7 @@ interface FromSourceFieldsInterface
     /**
      * Dynamically returns the array of source fields to be fetched from the original object.
      *
-     * @return SourceFieldInterface[]
+     * @return SourceField[]
      */
     public function getSourceFields(): array;
 }

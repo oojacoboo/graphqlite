@@ -8,7 +8,6 @@ use Error;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 final class FieldTest extends TestCase
 {
@@ -26,12 +25,5 @@ final class FieldTest extends TestCase
         $this->expectException(Error::class);
         $this->expectExceptionMessage('Unknown named parameter $prefetchMethod');
         $attribute->newInstance();
-    }
-
-    public function testPrefetchMethodIsRefusedInTheArray(): void
-    {
-        $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage("#[Field(prefetchMethod: ...)] was removed in GraphQLite 9. Put #[Prefetch('prefetchTags')] on the parameter that receives the data.");
-        new Field(['prefetchMethod' => 'prefetchTags']);
     }
 }

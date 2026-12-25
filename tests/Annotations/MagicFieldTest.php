@@ -1,54 +1,62 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 
+use ArgumentCountError;
 use BadMethodCallException;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
-use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 
 class MagicFieldTest extends TestCase
 {
-    use CollectsDeprecations;
-
-    public function testExceptionInConstruct(): void
+    public function testANameIsRequired(): void
     {
-        $this->expectException(BadMethodCallException::class);
-        new MagicField([]);
+        $this->expectException(ArgumentCountError::class);
+        new MagicField(phpType: 'string');
     }
 
-    public function testExceptionInConstruct2(): void
+    public function testATypeIsRequired(): void
     {
         $this->expectException(BadMethodCallException::class);
-        new MagicField(['name'=>'test', 'outputType'=>'String!', 'annotations'=>new Field()]);
+        $this->expectExceptionMessage(
+            "The #[MagicField] attribute must be passed an output type or a php type.
+                For instance: #[MagicField(name: 'phone', outputType: 'String!')]
+                or #[MagicField(name: 'phone', phpType: 'string')]",
+        );
+        new MagicField(name: 'test', attributes: [new Field()]);
     }
 
-    public function testExceptionInConstruct3(): void
+    public function testTwoTypesAreRefused(): void
     {
         $this->expectException(BadMethodCallException::class);
-        new MagicField(['name'=>'test', 'phpType'=>'string', 'outputType'=>'String!']);
+        $this->expectExceptionMessage(
+            "In a #[MagicField] attribute, you cannot use the outputType and the phpType at the
+                same time. For instance: #[MagicField(name: 'phone', outputType: 'String!')]
+                or #[MagicField(name: 'phone', phpType: 'string')]",
+        );
+        new MagicField(name: 'test', phpType: 'string', outputType: 'String!');
     }
 
     public function testAttributes(): void
     {
-        $this->assertSame([], $this->collectDeprecations(function (): void {
-            $logged = new Logged();
-            $unmarked = new Field();
-            $magicField = new MagicField([$logged, $unmarked], name: 'test', phpType: 'string');
+        $logged = new Logged();
+        $unmarked = new Field();
+        $magicField = new MagicField(name: 'test', phpType: 'string', attributes: [$logged, $unmarked]);
 
-            $this->assertSame($logged, $magicField->getAttributes()->get(Logged::class));
-            $this->assertSame($unmarked, $magicField->getAttributes()->get(Field::class));
-            $this->assertSame([], $magicField->getParameterAttributes());
-        }));
+        $this->assertSame($logged, $magicField->getAttributes()->get(Logged::class));
+        $this->assertSame($unmarked, $magicField->getAttributes()->get(Field::class));
+        $this->assertSame([], $magicField->getParameterAttributes());
     }
 
     public function testAParameterAttributeIsRefused(): void
     {
         $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('and TheCodingMachine\GraphQLite\Annotations\HideParameter is for a parameter. A magic field has no parameters; remove it.');
-        new MagicField([new HideParameter()], name: 'test', phpType: 'string');
+        $this->expectExceptionMessage('The attributes of #[MagicField(name: "test")] must be attributes of the field, and TheCodingMachine\GraphQLite\Annotations\HideParameter is for a parameter. A magic field has no parameters; remove it.');
+        new MagicField(name: 'test', phpType: 'string', attributes: [new HideParameter()]);
     }
 }

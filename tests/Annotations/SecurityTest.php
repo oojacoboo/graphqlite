@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 
 use BadMethodCallException;
@@ -9,19 +11,18 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 class SecurityTest extends TestCase
 {
-
     public function testBadParams(): void
     {
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('The #[Security] attribute must be passed an expression or a rule. For instance: "#[Security(rule: [MyRules::class, \'canEditStuff\'])]"');
-        new Security([]);
+        new Security();
     }
 
     public function testIncompatibleParams(): void
     {
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('A #[Security] attribute that has "failWith" attribute set cannot have a message or a statusCode attribute.');
-        new Security(['expression'=>'foo', 'failWith'=>null, 'statusCode'=>500]);
+        new Security('foo', failWith: null, statusCode: 500);
     }
 
     public function testExpressionAndRuleAreMutuallyExclusive(): void
@@ -38,22 +39,6 @@ class SecurityTest extends TestCase
         self::assertTrue($security->hasExpression());
         self::assertSame("is_granted('CAN_EDIT_STUFF')", $security->getExpression());
         self::assertNull($security->getRule());
-    }
-
-    public function testDataValueFormStillWorks(): void
-    {
-        $security = new Security(['value' => 'foo']);
-
-        self::assertSame('foo', $security->getExpression());
-    }
-
-    public function testDataExpressionFormStillWorks(): void
-    {
-        $security = new Security(['expression' => 'foo', 'message' => 'Nope', 'statusCode' => 401]);
-
-        self::assertSame('foo', $security->getExpression());
-        self::assertSame('Nope', $security->getMessage());
-        self::assertSame(401, $security->getStatusCode());
     }
 
     public function testArrayCallableRuleIsReturnedIntact(): void
@@ -75,13 +60,6 @@ class SecurityTest extends TestCase
         $security = new Security(rule: $rule);
 
         self::assertSame($rule, $security->getRule());
-    }
-
-    public function testRuleCanBePassedInTheDataArray(): void
-    {
-        $security = new Security(['rule' => ['SomeRules', 'canEditStuff']]);
-
-        self::assertSame(['SomeRules', 'canEditStuff'], $security->getRule());
     }
 
     public function testGetExpressionThrowsOnARuleBearingAnnotation(): void
@@ -131,26 +109,11 @@ class SecurityTest extends TestCase
         self::assertSame('Access denied.', $security->getMessage());
     }
 
-    public function testMessageInTheDataArrayCountsAsGiven(): void
-    {
-        $security = new Security(['expression' => 'foo', 'message' => 'Nope']);
-
-        self::assertTrue($security->hasMessage());
-        self::assertSame('Nope', $security->getMessage());
-    }
-
     public function testFailWithAndMessageAreStillMutuallyExclusive(): void
     {
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('A #[Security] attribute that has "failWith" attribute set cannot have a message or a statusCode attribute.');
         new Security('foo', failWith: null, message: 'Nope');
-    }
-
-    public function testFailWithAndDataArrayMessageAreStillMutuallyExclusive(): void
-    {
-        $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('A #[Security] attribute that has "failWith" attribute set cannot have a message or a statusCode attribute.');
-        new Security(['expression' => 'foo', 'failWith' => null, 'message' => 'Nope']);
     }
 
     /**

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use PHPUnit\Framework\TestCase;
@@ -18,7 +20,7 @@ class NamingStrategyTest extends TestCase
         $factory = new Factory();
         $this->assertSame('FooClassInput', $namingStrategy->getInputTypeName('Bar\\FooClass', $factory));
 
-        $factory = new Factory(['name'=>'MyInputType']);
+        $factory = new Factory(name: 'MyInputType');
         $this->assertSame('MyInputType', $namingStrategy->getInputTypeName('Bar\\FooClass', $factory));
     }
 
@@ -75,7 +77,7 @@ class NamingStrategyTest extends TestCase
     {
         $namingStrategy = new NamingStrategy();
 
-        $type = new Type(['name' => 'foo']);
+        $type = new Type(name: 'foo');
 
         $name = $namingStrategy->getOutputTypeName(TestObject::class, $type);
         $this->assertSame('foo', $name);

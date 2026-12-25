@@ -7,19 +7,15 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_key_exists;
 use function class_alias;
-use function is_string;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Security
 {
-    private string|null $expression = null;
+    private const NOT_GIVEN = '__fail__with__magic__key__';
 
-    /** @var array{class-string, string}|object|null */
-    private array|object|null $rule = null;
+    private string|null $expression;
 
     private mixed $failWith;
     private bool $failWithIsSet = false;
@@ -36,40 +32,24 @@ class Security
     private string|null $message;
 
     /**
-     * @param array<string, mixed>|string $data data array managed by the Doctrine Annotations library or the expression
      * @param string|null $expression A security expression, evaluated by Symfony ExpressionLanguage. Suits short,
      *                                local predicates. Prefer $rule for logic worth typing, testing or reusing.
      * @param array{class-string, string}|object|null $rule A callable receiving a
      *                                                      {@see \TheCodingMachine\GraphQLite\Security\SecurityRuleContext}
      *                                                      and returning bool. Accepts an array callable, an invokable
-     *                                                      object, and — from PHP 8.5 — first-class callable syntax
+     *                                                      object, and (from PHP 8.5) first-class callable syntax
      *                                                      or an inline static closure. A non-static method named by
      *                                                      the array form is resolved through the container.
      *
      * @throws BadMethodCallException
      */
     public function __construct(
-        array|string $data = [],
         string|null $expression = null,
-        mixed $failWith = '__fail__with__magic__key__',
+        mixed $failWith = self::NOT_GIVEN,
         string|null $message = null,
         int|null $statusCode = null,
-        array|object|null $rule = null,
+        private readonly array|object|null $rule = null,
     ) {
-        if (is_string($data)) {
-            $data = ['expression' => $data];
-        } else {
-            Deprecation::arrayArgument(
-                'Security',
-                $data,
-                ['expression', 'rule', 'failWith', 'message', 'statusCode'],
-                ['value' => 'expression'],
-            );
-        }
-
-        $expression = $data['value'] ?? $data['expression'] ?? $expression;
-        $rule = $data['rule'] ?? $rule;
-
         // An empty expression has always counted as "no expression"; keep that.
         if (! $expression) {
             $expression = null;
@@ -87,21 +67,17 @@ class Security
         }
 
         $this->expression = $expression;
-        $this->rule = $rule;
 
-        if (array_key_exists('failWith', $data)) {
-            $this->failWith = $data['failWith'];
-            $this->failWithIsSet = true;
-        } elseif ($failWith !== '__fail__with__magic__key__') {
+        if ($failWith !== self::NOT_GIVEN) {
             $this->failWith = $failWith;
             $this->failWithIsSet = true;
         }
-        $this->message = $message ?? $data['message'] ?? null;
-        $this->statusCode = $statusCode ?? $data['statusCode'] ?? 403;
+        $this->message = $message;
+        $this->statusCode = $statusCode ?? 403;
         // Deliberately reads the raw arguments rather than $this->message: an attribute passing
         // failWith together with a message has always been an error, and storing the message
         // unresolved must not change which combinations are rejected.
-        if ($this->failWithIsSet === true && (($message || isset($data['message'])) || ($statusCode || isset($data['statusCode'])))) {
+        if ($this->failWithIsSet && ($message || $statusCode)) {
             throw new BadMethodCallException('A #[Security] attribute that has "failWith" attribute set cannot have a message or a statusCode attribute.');
         }
     }
