@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\Directive;
+use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\SchemaConfig;
+use GraphQL\Utils\InterfaceImplementations;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
@@ -166,5 +168,13 @@ class Schema extends \GraphQL\Type\Schema
         $typeResolver->registerSchema($this);
 
         parent::__construct($config);
+    }
+
+    public function getImplementations(InterfaceType $abstractType): InterfaceImplementations
+    {
+        // webonyx starts from an empty list and then builds every type, so a type that fails would leave the list empty.
+        $this->getTypeMap();
+
+        return parent::getImplementations($abstractType);
     }
 }

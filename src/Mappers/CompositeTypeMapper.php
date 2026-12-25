@@ -297,7 +297,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
             return;
         }
 
-        $this->listedClasses[$position] = array_flip($typeMapper->getSupportedClasses());
+        $this->listedClasses[$position] ??= array_flip($typeMapper->getSupportedClasses());
         if (isset($this->listedClasses[$position][$className])) {
             return;
         }
@@ -312,7 +312,14 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
         }
 
         // GraphQLite 9 gives the class the type of its closest listed parent, and only the mapper knows whether that is this one
-        if (array_intersect_key(class_parents($className) ?: [], $this->listedClasses[$position]) !== []) {
+        $family = [$className => $className] + (class_parents($className) ?: []);
+        if (array_intersect_key($family, $this->listedClasses[$position]) !== []) {
+            return;
+        }
+
+        // The list may have grown since it was read
+        $this->listedClasses[$position] = array_flip($typeMapper->getSupportedClasses());
+        if (array_intersect_key($family, $this->listedClasses[$position]) !== []) {
             return;
         }
 

@@ -314,6 +314,26 @@ class CompositeTypeMapperTest extends AbstractQueryProvider
         $this->assertCount(1, $this->collectDeprecations(static fn () => $composite->mapClassToType(TestObject2::class, null)));
     }
 
+    public function testAListIsReadOnceForTheSubclassesOfAListedClass(): void
+    {
+        $typeMapper = $this->createMock(TypeMapperInterface::class);
+        $typeMapper->method('canMapClassToType')->willReturn(true);
+        $typeMapper->method('mapClassToType')->willReturn($this->getTestObjectType());
+        $typeMapper->expects($this->once())->method('getSupportedClasses')->willReturn([TestObject::class]);
+        $composite = new CompositeTypeMapper();
+        $composite->addTypeMapper($typeMapper);
+        $first = new class ('test') extends TestObject {
+        };
+        $second = new class ('test') extends TestObject {
+        };
+
+        $this->assertSame([], $this->collectDeprecations(static function () use ($composite, $first, $second): void {
+            foreach ([$first::class, $second::class, TestObject::class] as $className) {
+                $composite->mapClassToType($className, null);
+            }
+        }));
+    }
+
     /** Asking for the type of the listed class again would never end while that type is being built */
     public function testTheTypeOfAListedClassIsNotAskedForAgain(): void
     {

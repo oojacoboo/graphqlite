@@ -100,9 +100,17 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     {
         if (! $this->isClassTreeBuilt) {
             $this->isClassTreeBuilt = true;
-            $supportedClasses       = array_flip($this->typeMapper->getSupportedClasses());
-            foreach ($supportedClasses as $supportedClass => $foo) {
-                $this->getMappedClass($supportedClass, $supportedClasses);
+            try {
+                $supportedClasses = array_flip($this->typeMapper->getSupportedClasses());
+                foreach ($supportedClasses as $supportedClass => $foo) {
+                    $this->getMappedClass($supportedClass, $supportedClasses);
+                }
+            } catch (Throwable $e) {
+                // Without its child classes a class has no interface, and its own field answers for the guarded one of a child
+                $this->isClassTreeBuilt = false;
+                $this->mappedClasses = [];
+
+                throw $e;
             }
         }
 

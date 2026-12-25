@@ -35,8 +35,9 @@ as it is.
   return `null` for the field you want to replace.
 - If requests share one `Schema`, call `$schema->getTypeMap()` when the worker starts. Otherwise the first request that uses a query,
   mutation or subscription decides for all later ones whether it is hidden.
-- A request that names an unknown type builds the whole schema before it is answered. If another part of the schema has an error,
-  the request reports that error.
+- A request that names an unknown type builds the whole schema before it is answered. One that names a query, mutation or
+  subscription that does not exist, or that a middleware renamed or hid, builds all of these. If something it builds has an
+  error, the request reports that error.
 
 ### Smaller changes
 
@@ -48,10 +49,13 @@ as it is.
 - In dev mode, changes are looked for once per `createSchema()`, so a process that serves many requests has to call it for each one.
   A namespace directory that PHP can't read is an error, where 8.5 skipped it. Fields and types can print in another order. See
   [dev mode and prod mode](other-frameworks.mdx#dev-mode-and-prod-mode).
-- New methods can clash with those of a subclass, which PHP then refuses to load: `findQuery()`, `findMutation()`,
-  `findSubscription()` and `getFields()` on `AggregateQueryProvider`; `getOperation()`, `getOperationNames()` and `getOperations()` on
-  `FieldsBuilder`; `setMappedClassName()` and `savepoint()` on `MutableObjectType` and `MutableInterfaceType`; and `getAttributes()`
-  on `SourceField`, `MagicField` and the two field descriptors.
+- New methods can clash with those of a subclass, which PHP then refuses to load. The classes most likely to be extended got
+  `findQuery()`, `findMutation()` and `findSubscription()` on `AggregateQueryProvider`; `getFields()` on `AggregateQueryProvider` and
+  `AggregateControllerQueryProvider`; `getOperation()`, `getOperationNames()` and `getOperations()` on `FieldsBuilder`;
+  `setMappedClassName()` on `MutableObjectType` and `MutableInterfaceType`; `savepoint()` on these two and on
+  `MutableInputObjectType`; `getAttributes()` on `SourceField`, `MagicField` and the two field descriptors; `getParameterAttributes()`
+  on `SourceField`; and `get()` and `all()` on `MiddlewareAnnotations` and `ParameterAnnotations`. Internal classes such as
+  `RecursiveTypeMapper`, `TypeRegistry` and `AnnotationReader` have new methods too.
 
 ## Deprecated in 8.6
 
@@ -62,7 +66,7 @@ Each notice names the class, field or attribute it is about, and is raised once 
 raised once however many classes use it, so search your code for the others.
 
 If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too, and the request that
-raises one fails.
+raises one fails. A process that keeps one `Schema` across requests should build a new `Schema` after such a failure.
 
 ### Seeing every notice
 
@@ -148,14 +152,16 @@ ignores the list without an error, so a field with `attributes: [new Logged()]` 
 
 A type that a request first loaded by name, through a fragment for instance, missed the fields that `#[ExtendType]` adds to a parent
 class that has no `#[Type]`. When the extension redefined a field to guard it, the unguarded field was served. The type now has
-the same fields however it is loaded.
+the same fields however it is loaded. This does not cover a type that your own `TypeMapperInterface` builds without passing its PHP
+class to `MutableObjectType` or `MutableInterfaceType`: pass the class. A field that extends an unmapped child class, or that a type
+mapper adds through `extendTypeForName()` alone to a default type, can no longer be queried through a fragment.
 
 A custom scalar whose `parseValue()` refuses a value it has already parsed now works. So does a query whose fragment on a union, or
-on a type that GraphQLite generates for an interface, stands before the operation. Two more fixes are marked `fixed` in the tables
-below.
+on a type that GraphQLite generates for an interface, stands before the operation. `#[ExtendType(class: '\App\Product')]` works
+with a leading backslash, as the array form did. Two more fixes are marked `fixed` in the tables below.
 
-The first request after the upgrade scans your classes for controllers, `#[ExtendType]` and `#[Decorate]` once more, because the
-results have new cache keys. In dev mode every scan runs once more. The upgrade itself does not require you to clear the cache.
+The first request after the upgrade scans your classes for controllers and `#[ExtendType]` once more, because the results have
+new cache keys. In dev mode every scan runs once more. The upgrade itself does not require you to clear the cache.
 
 ## Migrating from v8 to v9
 
@@ -272,7 +278,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | An object without `#[Type]` returned for such an interface resolves to the `Impl` type | Add `#[Type]` to its class |
 | notice | `#[ExtendType(name: 'ContactOther')]` on a `default: false` type also extends `Contact` | In 9 it extends `ContactOther` only. Declare the fields on the class with `#[Type(class: Contact::class, name: 'ContactOther', default: false)]`, and on an `#[ExtendType(class: Contact::class)]` class too if `Contact` needs them. There is no notice when the fields also reach the type of a mapped child class. In 9, a default type gets the extensions by class before those by name. |
 | new | `@return Closure(): Item` publishes `Item` | In 9 it publishes `Item!`. Write `Closure(): ?Item` where null is possible. |
-| notice | <code>@return Feed&#124;Item</code>, with an iterable `Feed`, publishes `Feed!`; so does <code>Feed&#124;false</code> | In 9 a union of both, or an error when `Feed` has a mapped child class; <code>Feed&#124;false</code> is an error. Return one type or null, or set `outputType: 'Feed'`. |
+| notice | <code>@return Feed&#124;Item</code>, with an iterable `Feed`, publishes `Feed!`; so does <code>Feed&#124;false</code> | In 9 a union of both, or an error when `Feed` has a mapped child class; <code>Feed&#124;false</code> is an error. Return one type or null, or set `outputType: 'Feed!'`. |
 | notice | `@return Page<Item>` publishes `[Item!]!` for a class that is not iterable | In 9 `Page!`. For a list, set `outputType: '[Item!]!'`, or write `Item[]` and make the native return type `iterable` or `array`. |
 | notice | <code>@param Items&#124;Item $items</code>, with an iterable `Items` | `Items`, or <code>Items&#124;Item[]</code>. The native type and the docblock are read together: with a native <code>Items&#124;array</code>, write `@param Items $items`. |
 | none | The texts of `CannotMapTypeException` for closures and iterables | In 9 other texts; match on the class |
@@ -318,7 +324,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `$location->isTypeSystem()` | `! $location->isExecutable()`. In 9 every location left in the enum is a type system one. |
 | tag | `$input->isUpdate()` | Look at the types of the fields |
 | tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name |
-| notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withType($nullableType)->withHasDefaultValue(false)` |
+| notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withHasDefaultValue(false)` |
 | tag | `$inputTypeGenerator->mapInput($class, $name, $description, false)`, `$fieldsBuilder->getInputFields($class, $name, false)` | In 9 without the last argument. Never pass it by name. |
 | tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String')` |
 | notice | `$descriptor->withAddedDescriptionLines('Cost: 5')` | `$descriptor->withAddedDescriptionItem('Cost: 5')`, which adds a list marker |
@@ -346,7 +352,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `canMapClassToType()` next to a `mapClassToType()` that throws | In 9 only <code>mapClassToType(string $className): MutableInterface&#124;null</code>, with null for "not mine"; the methods for inputs and names alike. Your package needs a release for 9. |
 | notice | A type mapper that answers `true` from `canExtendTypeForClass()`, `canExtendTypeForName()` or `canDecorateInputTypeForName()` | Add `TypeExtenderInterface` to its `implements` list, and let `extendTypeForClass()`, `extendTypeForName()` and `decorateInputTypeForName()` return early when nothing applies. In 9 delete the three `can*()` methods, and all six if the mapper extends nothing. |
 | tag | `mapClassToType(User::class, null)` | In 9 `mapClassToType(User::class)`. An implementation for both declares <code>OutputType&#124;null $subType = null</code>. Use a root type mapper when you need the item type. |
-| notice | A type mapper that answers for a class missing from `getSupportedClasses()` | List the class, or make the mapper a `RootTypeMapperInterface` added with `addRootTypeMapperFactory()`. There is no notice for a subclass of a listed class: in 9 it gets the type of its closest listed parent. List it when it has a type of its own. With hand-built types the parent type then gets an interface, so both types need `'interfaces' => fn () => $recursiveTypeMapper->findInterfaces($class)` in their config, each with its own class; without it the query fails with `Runtime Object type "HM" is not a possible type for "HMInterface"`, in 8.5 as well. Leave it out when it shares the type of its parent, because listing it then fails with `DuplicateMappingException`. There is no notice either for a class that does not exist. |
+| notice | A type mapper that answers for a class missing from `getSupportedClasses()` | List the class, or make the mapper a `RootTypeMapperInterface` added with `addRootTypeMapperFactory()`, which returns a plain `ObjectType`, or a `MutableObjectType` after `freeze()`. There is no notice for a subclass of a listed class: in 9 it gets the type of its closest listed parent. List it when it has a type of its own. With hand-built types the parent type then gets an interface, so both types need `'interfaces' => fn () => $recursiveTypeMapper->findInterfaces($class)` in their config, each with its own class; without it the query fails with `Runtime Object type "HM" is not a possible type for "HMInterface"`, in 8.5 as well. Leave it out when it shares the type of its parent, because listing it then fails with `DuplicateMappingException`. There is no notice either for a class that does not exist. |
 | tag | `throw CannotMapTypeException::createForExtendType(...)`, `createForExtendName(...)`, `createForDecorateName(...)` | Return without doing anything |
 | none | `$recursiveTypeMapper->mapClassToType(Picture::class, null)` returns `PictureImpl` | In 9 it returns the interface type. To resolve a value: `mapClassToObjectType($value::class, $interfaceType)` |
 | notice | `$recursiveTypeMapper->canMapNameToType($name)` | Call `mapNameToType()` and catch `TypeNotFoundException` |
@@ -379,7 +385,9 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | new | `$descriptor->getMiddlewareAnnotations()` | `$descriptor->getAttributes()`. `withMiddlewareAnnotations()` is `withAttributes()`, in 9 only. |
 | new | `mapParameter(..., ParameterAnnotations $annotations, $next)` | `mapParameter(..., AttributeBag $attributes, $next)` |
 | none | A wrong argument in an attribute that nobody reads makes the schema build fail | In 9 the attribute is never built. Register the middleware that reads it, or build it in a test. |
-| notice | `getAnnotationsByType('Optional\Package\X')` answers `[]` when the class does not exist | `class_exists(X::class) ? $attributes->all(X::class) : []` |
+| notice | `$attributes->all('Optional\Package\X')` answers `[]` when the class does not exist. `getAnnotationsByType()` does too, without a notice. | `class_exists(X::class) ? $attributes->all(X::class) : []` |
+| tag | `class MyBag extends AttributeBag` | In 9 `AttributeBag` is final. Keep a bag in a property of your class. |
+| none | `serialize($attributes)`, for a bag that reads the attributes of an element, loses those without an interface of GraphQLite | In 9 it throws. Serialize what you read from the attributes instead. |
 | none | `catch (BadMethodCallException)` for an attribute without its name or value | In 9 `catch (ArgumentCountError)` |
 | notice | `class Dynamic implements SourceFieldInterface` | Return or extend `SourceField`, documented as `@return SourceField[]` |
 | new | `$sourceField->getMiddlewareAnnotations()`, `getParameterAnnotations()` | `getAttributes()`, `getParameterAttributes()`, which gives a plain list of objects for each parameter name. In 9 `MagicField` extends `SourceField`, so test for `MagicField` first. |

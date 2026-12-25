@@ -16,6 +16,7 @@ use function implode;
 use function interface_exists;
 use function preg_replace;
 use function sprintf;
+use function str_starts_with;
 use function strrpos;
 use function substr;
 use function trigger_error;
@@ -31,6 +32,9 @@ final class Deprecation
 {
     /** @var array<string, true> */
     private static array $raised = [];
+
+    /** @var array<string, true> The attribute classes that were looked up */
+    private static array $askedFor = [];
 
     /** @param string|null $topic Raises only the first notice of this topic, for texts that can be without number */
     public static function once(string $message, string|null $topic = null): void
@@ -106,6 +110,12 @@ final class Deprecation
     /** Loads a class that attributes are asked for by, which is_a() and instanceof do not, with a notice when there is none */
     public static function loadAttributeClass(string $className): void
     {
+        // The attributes of GraphQLite exist, and need no loading under their old names.
+        if (isset(self::$askedFor[$className]) || str_starts_with($className, 'TheCodingMachine\GraphQLite\Annotations\\')) {
+            return;
+        }
+
+        self::$askedFor[$className] = true;
         try {
             if (class_exists($className) || interface_exists($className)) {
                 return;
@@ -131,5 +141,6 @@ final class Deprecation
     public static function forget(): void
     {
         self::$raised = [];
+        self::$askedFor = [];
     }
 }

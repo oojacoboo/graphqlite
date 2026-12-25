@@ -132,10 +132,12 @@ final class RemovedInV9Test extends TestCase
             static fn (self $test) => $test->assertFalse($test->recursiveTypeMapper()->canMapNameToType('Missing')),
         ];
         yield 'InputFieldDescriptor::withIsUpdate()' => [
-            ['InputFieldDescriptor::withIsUpdate() is deprecated and removed in GraphQLite 9. Use withType() with a nullable type and withHasDefaultValue(false).'],
+            ['InputFieldDescriptor::withIsUpdate() is deprecated and removed in GraphQLite 9. Use withHasDefaultValue(false).'],
             static function (self $test): void {
                 $field = InputField::fromFieldDescriptor($test->inputFieldDescriptor()->withIsUpdate(true));
                 $test->assertFalse($field->defaultValueExists());
+                $advised = InputField::fromFieldDescriptor($test->inputFieldDescriptor()->withHasDefaultValue(false));
+                $test->assertEquals([$field->getType(), false], [$advised->getType(), $advised->defaultValueExists()]);
             },
         ];
         yield 'SchemaFactory::addControllerNamespace()' => [

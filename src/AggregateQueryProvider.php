@@ -66,11 +66,11 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
         }
     }
 
-    /** Whether getFields() is missing, or declared above a getter that overrides what it answers */
+    /** Whether getFields() is missing or not public, or declared above a getter that overrides what it answers */
     private static function hasFieldsBehindGettersOnly(QueryProviderInterface $queryProvider): bool
     {
         $refClass = new ReflectionClass($queryProvider);
-        if (! $refClass->hasMethod('getFields')) {
+        if (! $refClass->hasMethod('getFields') || ! $refClass->getMethod('getFields')->isPublic()) {
             return true;
         }
 

@@ -8,13 +8,14 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_filter;
 use function array_pop;
+use function class_exists;
 use function count;
 use function is_a;
 use function reset;
+use function str_starts_with;
 
 /**
  * A list of annotations that implement the ParameterAnnotation interface
@@ -43,7 +44,10 @@ class ParameterAnnotations extends AttributeBag
      */
     public function getAnnotationsByType(string $className): array
     {
-        Deprecation::loadAttributeClass($className);
+        // instanceof loads nothing, and a class of GraphQLite that opcache preloaded gets this name only when it is loaded.
+        if (str_starts_with($className, 'TheCodingMachine\GraphQLite\Attributes\\')) {
+            class_exists($className);
+        }
 
         return array_filter($this->given, static function (object $annotation) use ($className) {
             return $annotation instanceof ParameterAnnotationInterface && $annotation instanceof $className;

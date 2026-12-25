@@ -26,6 +26,7 @@ use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
+use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException;
 use TheCodingMachine\GraphQLite\Context\Context;
@@ -39,8 +40,11 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
 use function array_filter;
 use function array_keys;
+use function class_exists;
 use function count;
 use function serialize;
+use function spl_autoload_register;
+use function spl_autoload_unregister;
 use function sprintf;
 use function str_contains;
 use function str_starts_with;
@@ -267,10 +271,61 @@ final class AttributeBagTest extends TestCase
     {
         yield 'AttributeBag::all()' => [(new AttributeBag())->all(...)];
         yield 'AttributeBag::get()' => [(new AttributeBag())->get(...)];
-        yield 'MiddlewareAnnotations::getAnnotationsByType()' => [(new MiddlewareAnnotations([]))->getAnnotationsByType(...)];
-        yield 'MiddlewareAnnotations::getAnnotationByType()' => [(new MiddlewareAnnotations([]))->getAnnotationByType(...)];
-        yield 'ParameterAnnotations::getAnnotationsByType()' => [(new ParameterAnnotations([]))->getAnnotationsByType(...)];
-        yield 'ParameterAnnotations::getAnnotationByType()' => [(new ParameterAnnotations([]))->getAnnotationByType(...)];
+    }
+
+    /** Loading a class can end the process, and 8.5 did not load the class it was asked for */
+    #[TestWith([new MiddlewareAnnotations([]), Attributes\Right::class])]
+    #[TestWith([new ParameterAnnotations([]), Attributes\HideParameter::class])]
+    public function testTheMethodsOf85OnlyLoadTheNamesOfTheLibrary(MiddlewareAnnotations|ParameterAnnotations $annotations, string $newName): void
+    {
+        $ask = static function (string $className) use ($annotations): void {
+            $annotations->getAnnotationsByType($className);
+            $annotations->getAnnotationByType($className);
+        };
+
+        $this->assertSame([], $this->collectDeprecations(function () use ($ask, $newName): void {
+            $this->assertSame([], $this->collectAutoloads(static fn () => $ask('Optional\Package\Tag')));
+            $this->assertSame([], $this->collectAutoloads(static fn () => $ask('TheCodingMachine\GraphQLite\Annotations\Missing')));
+            $ask($newName);
+        }));
+        $this->assertTrue(class_exists($newName, false));
+    }
+
+    public function testAClassIsLookedUpOnce(): void
+    {
+        $bag = new AttributeBag();
+        $notices = $this->collectDeprecations(function () use ($bag): void {
+            $this->assertSame(
+                // As a class and as an interface
+                ['Optional\Package\Tag', 'Optional\Package\Tag'],
+                $this->collectAutoloads(static function () use ($bag): void {
+                    $bag->all('Optional\Package\Tag');
+                    $bag->get('Optional\Package\Tag');
+                    (new AttributeBag())->all('Optional\Package\Tag');
+                    $bag->all('TheCodingMachine\GraphQLite\Annotations\Missing');
+                }),
+            );
+        });
+
+        $this->assertCount(1, $notices);
+    }
+
+    /** @return list<string> The names that reach the autoloaders while $run runs */
+    private function collectAutoloads(callable $run): array
+    {
+        $names = [];
+        $autoloader = static function (string $className) use (&$names): void {
+            $names[] = $className;
+        };
+        spl_autoload_register($autoloader, prepend: true);
+
+        try {
+            $run();
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        return $names;
     }
 }
 

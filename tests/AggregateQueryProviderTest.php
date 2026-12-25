@@ -78,6 +78,35 @@ class AggregateQueryProviderTest extends TestCase
         );
     }
 
+    public function testProviderWithAPrivateGetFieldsIsDeprecated(): void
+    {
+        $provider = new class implements QueryProviderInterface {
+            public function getQueries(): array
+            {
+                return $this->getFields();
+            }
+
+            public function getMutations(): array
+            {
+                return $this->getFields();
+            }
+
+            public function getSubscriptions(): array
+            {
+                return $this->getFields();
+            }
+
+            private function getFields(): array
+            {
+                return [];
+            }
+        };
+
+        $notices = $this->collectDeprecations(static fn () => new AggregateQueryProvider([$provider]));
+        $this->assertCount(1, $notices);
+        $this->assertStringContainsString('only provides fields through getQueries()', $notices[0]);
+    }
+
     public function testGetterOverriddenBelowGetFieldsIsDeprecated(): void
     {
         $provider = new class ([]) extends AggregateQueryProvider {

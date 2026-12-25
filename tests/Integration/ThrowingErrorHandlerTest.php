@@ -11,11 +11,13 @@ use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Schema;
@@ -23,6 +25,9 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuiltInterface\Vehicle;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Listed\Office;
+use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function count;
@@ -175,6 +180,47 @@ final class ThrowingErrorHandlerTest extends TestCase
         }
     }
 
+    /** The type mapper of another list of classes is only asked for them when the first request looks for child classes */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testTheGuardOfAChildClassIsKept(bool $devMode): void
+    {
+        $schema = $this->createSchema('ThrowingErrorHandler\ClassTree', $devMode, listedClasses: [Office::class]);
+        $notice = 'Passing an array to #[Type]';
+        $refused = 'You need to be logged to access this field';
+
+        $this->assertRequests($schema, '{ account { balance } }', $notice, $refused);
+        $this->assertSame($refused, $this->execute($schema, '{ account { ... on SavingsAccount { balance } } }'));
+    }
+
+    public function testLaterRequestsGetTheInterfacesOfAType(): void
+    {
+        $vehicle = new MutableInterfaceType(['name' => 'Vehicle', 'fields' => ['name' => Type::string()]], Vehicle::class);
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('getSupportedClasses')->willReturn([]);
+        $typeMapper->method('canMapClassToType')->willReturnCallback(static fn (string $className): bool => $className === Vehicle::class);
+        $typeMapper->method('mapClassToType')->willReturn($vehicle);
+        $typeMapper->method('canMapNameToType')->willReturnCallback(static fn (string $name): bool => $name === 'Vehicle');
+        $typeMapper->method('mapNameToType')->willReturn($vehicle);
+
+        $this->assertRequests(
+            $this->createSchema('ThrowingErrorHandler\HandBuiltInterface', false, $typeMapper),
+            '{ bicycle { ... on Vehicle { name } } }',
+            'but does not list it in getSupportedClasses()',
+            ['bicycle' => ['name' => 'Tandem']],
+        );
+    }
+
+    public function testLaterRequestsGetThePossibleTypesOfAnInterface(): void
+    {
+        $this->assertRequests(
+            $this->createSchema('ThrowingErrorHandler\Implementations', false),
+            '{ __type(name: "Readable") { possibleTypes { name } } }',
+            'Passing an array to #[Right]',
+            ['__type' => ['possibleTypes' => [['name' => 'Novel'], ['name' => 'ReadableImpl']]]],
+        );
+    }
+
     private static function throwNotices(): void
     {
         set_error_handler(
@@ -219,7 +265,14 @@ final class ThrowingErrorHandlerTest extends TestCase
         return $result->errors === [] ? $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS)['data'] : $result->errors[0]->getMessage();
     }
 
-    private function createSchema(string $fixtures, bool $devMode, TypeMapperInterface|null $typeMapper = null, CacheInterface|null $cache = null): Schema
+    /** @param list<class-string> $listedClasses The classes of a type mapper of their own */
+    private function createSchema(
+        string $fixtures,
+        bool $devMode,
+        TypeMapperInterface|null $typeMapper = null,
+        CacheInterface|null $cache = null,
+        array $listedClasses = [],
+    ): Schema
     {
         $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'unguarded'];
         $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
@@ -229,6 +282,9 @@ final class ThrowingErrorHandlerTest extends TestCase
             ->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['code' => $string]])]));
         if ($typeMapper !== null) {
             $factory->addTypeMapper($typeMapper);
+        }
+        if ($listedClasses !== []) {
+            $factory->addTypeMapperFactory(new StaticClassListTypeMapperFactory($listedClasses));
         }
 
         return $factory->createSchema();

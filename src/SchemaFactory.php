@@ -92,6 +92,7 @@ use function array_walk_recursive;
 use function assert;
 use function class_alias;
 use function class_exists;
+use function get_cfg_var;
 use function get_debug_type;
 use function implode;
 use function is_object;
@@ -216,6 +217,10 @@ class SchemaFactory
     /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
     private static function declareNewNames(): void
     {
+        if (! get_cfg_var('opcache.preload')) {
+            return;
+        }
+
         $names = [
             'MissingAttributeException' => 'MissingAnnotationException',
             'Attributes\TooManyAttributesException' => 'Annotations\TooManyAnnotationsException',

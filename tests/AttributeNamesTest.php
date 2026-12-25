@@ -174,7 +174,22 @@ final class AttributeNamesTest extends AbstractQueryProvider
                     echo $newName, "\n";
                 }
             }
-            PHP));
+            PHP, isPreloaded: true));
+    }
+
+    public function testSchemaFactoryDeclaresNoNamesWithoutPreloading(): void
+    {
+        $code = <<<'PHP'
+            eval('namespace TheCodingMachine\GraphQLite\Annotations; class Logged {}');
+            new TheCodingMachine\GraphQLite\SchemaFactory(
+                new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
+                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+            );
+            echo json_encode(class_exists('TheCodingMachine\GraphQLite\Attributes\Logged', false));
+            PHP;
+
+        $this->assertSame(['false'], $this->runInNewProcess($code));
+        $this->assertSame(['true'], $this->runInNewProcess($code, isPreloaded: true));
     }
 
     public function testSchemaFactoryLoadsNoAttributeClass(): void
@@ -191,13 +206,16 @@ final class AttributeNamesTest extends AbstractQueryProvider
     /**
      * Not PHPUnit's process isolation, which blocks when dependencies fill its pipes with deprecations
      *
+     * @param bool $isPreloaded Whether opcache preloading is configured, which does not run as opcache is off
+     *
      * @return list<string>
      */
-    private function runInNewProcess(string $code): array
+    private function runInNewProcess(string $code, bool $isPreloaded = false): array
     {
         exec(sprintf(
-            '%s -d error_reporting=0 -d display_errors=0 -d log_errors=0 -r %s',
+            '%s -d error_reporting=0 -d display_errors=0 -d log_errors=0 %s -r %s',
             escapeshellarg(PHP_BINARY),
+            $isPreloaded ? '-d opcache.enable_cli=0 -d opcache.preload=any' : '-d opcache.preload=',
             escapeshellarg('require ' . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . '; ' . $code),
         ), $output, $exitCode);
         $this->assertSame(0, $exitCode);
