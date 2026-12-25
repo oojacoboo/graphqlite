@@ -34,7 +34,7 @@ use function substr;
 /** Maps a Porpaginas result, such as `Result|Item[]`, to a generated type with the items and their total count */
 final class PorpaginasTypeMapper implements RootTypeMapperInterface
 {
-    private const NAME_PREFIX = 'PorpaginasResult_';
+    private const string NAME_PREFIX = 'PorpaginasResult_';
 
     /** @var array<string, ObjectType> */
     private array $types = [];

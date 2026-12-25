@@ -24,7 +24,7 @@ use function substr;
 final class AttributeReader
 {
     /** GraphQLite 10 must refuse these names: without its class, PHP would skip an old #[Security] without an error */
-    private const OLD_NAMESPACE = __NAMESPACE__ . '\\Annotations\\';
+    private const string OLD_NAMESPACE = __NAMESPACE__ . '\\Annotations\\';
 
     /**
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element

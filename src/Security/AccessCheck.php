@@ -33,7 +33,7 @@ use function is_bool;
 final class AccessCheck
 {
     /** What {@see getVariables()} adds to the arguments; building it to find the names would ask for the user too early */
-    private const VARIABLE_NAMES = ['user', 'this', 'authorizationService', 'authenticationService'];
+    private const array VARIABLE_NAMES = ['user', 'this', 'authorizationService', 'authenticationService'];
 
     public function __construct(
         private readonly ExpressionLanguage $language,

@@ -32,13 +32,13 @@ final class DirectiveRegistry
     private array $classByName = [];
 
     /** Attributes we bind to webonyx's built-ins; a custom directive reuses these names only via `builtIn: true`. */
-    private const BUILT_IN_ATTRIBUTES = [
+    private const array BUILT_IN_ATTRIBUTES = [
         OneOf::class,
         Deprecated::class,
     ];
 
     /** webonyx directives we don't bind; no custom directive may take these names. */
-    private const RESERVED_WEBONYX_NAMES = [
+    private const array RESERVED_WEBONYX_NAMES = [
         WebonyxDirective::SKIP_NAME,
         WebonyxDirective::INCLUDE_NAME,
         WebonyxDirective::SPECIFIED_BY_NAME,

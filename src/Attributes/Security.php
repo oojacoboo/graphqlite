@@ -13,7 +13,7 @@ use function class_alias;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Security
 {
-    private const NOT_GIVEN = '__fail__with__magic__key__';
+    private const string NOT_GIVEN = '__fail__with__magic__key__';
 
     private string|null $expression;
 

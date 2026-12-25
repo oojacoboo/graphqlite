@@ -19,8 +19,8 @@ class MutableInputObjectType extends InputObjectType implements MutableInputInte
     use DropsFailedExtension;
 
     // In pending state, we can still add fields.
-    public const STATUS_PENDING = 'pending';
-    public const STATUS_FROZEN  = 'frozen';
+    public const string STATUS_PENDING = 'pending';
+    public const string STATUS_FROZEN = 'frozen';
 
     protected string $status;
 

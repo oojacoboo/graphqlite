@@ -26,7 +26,7 @@ use function in_array;
 final class RootObjectType extends ObjectType
 {
     /** Resolved by webonyx itself, but still looked up here by its validation rules. */
-    private const META_FIELDS = [
+    private const array META_FIELDS = [
         Introspection::SCHEMA_FIELD_NAME,
         Introspection::TYPE_FIELD_NAME,
         Introspection::TYPE_NAME_FIELD_NAME,

@@ -90,7 +90,7 @@ use function substr;
 class SchemaFactory
 {
     /** What has the same name in the Attributes and the old Annotations namespace */
-    private const ATTRIBUTES = [
+    private const array ATTRIBUTES = [
         'AbstractGraphQLElement',
         'Autowire',
         'Cost',
