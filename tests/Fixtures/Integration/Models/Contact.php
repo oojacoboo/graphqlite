@@ -11,7 +11,6 @@ use stdClass;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
 use TheCodingMachine\GraphQLite\Annotations\FailWith;
 use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Prefetch;
@@ -50,7 +49,6 @@ class Contact
 
     #[Field]
     #[Right('NO_ACCESS')]
-    #[HideIfUnauthorized]
     public string $hidden = 'you can see the property only if you have access';
 
     #[Field]

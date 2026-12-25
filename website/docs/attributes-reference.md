@@ -140,21 +140,11 @@ description                   | *no*       | string        | Field description d
 
 ## #[HideIfUnauthorized]
 
-<div class="alert alert--warning">This attribute is deprecated, and refused in GraphQLite 9. Without it, <code>#[Logged]</code>,
-<code>#[Right]</code> and <code>#[Security]</code> answer with an error. To leave a field out of the schema, return null from a
-<a href="field-middlewares">field middleware</a>.</div>
+This attribute is no longer supported. A field that carries it, or a `#[SourceField]` or `#[MagicField]` that lists it, is refused
+with an error when the field is built.
 
-<div class="alert alert--warning">This attribute only works when a Schema is used to handle exactly one use request.
-If you serve your GraphQL API from long-running standalone servers (like Laravel Octane, Swoole, RoadRunner etc) and
-share the same Schema instance between multiple requests, please avoid using #[HideIfUnauthorized]: a query, mutation or
-subscription is hidden or shown for all of them, depending on the user of the request that built it.</div>
-
-The `#[HideIfUnauthorized]` attribute is used to completely hide the query/mutation/subscription/field if the user is not authorized
-to access it (according to the `#[Logged]` and `#[Right]` attributes).
-
-**Applies on**: methods or properties annotated with `#[Query]`, `#[Mutation]` or `#[Field]` and one of `#[Logged]` or `#[Right]` attributes.
-
-`#[HideIfUnauthorized]` and `#[FailWith]` are mutually exclusive.
+Remove it: `#[Logged]`, `#[Right]` and `#[Security]` then refuse the request with an error. To leave a field out of the schema, see
+[hiding fields](authentication-authorization.mdx#hiding-fields--queries--mutations--subscriptions).
 
 ## #[HideParameter]
 
@@ -253,6 +243,7 @@ description    | *no*       | string | Description of the query in the documenta
 The `#[Right]` attribute is used to declare a Query/Mutation/Field is only visible to users with a specific right.
 
 **Applies on**: methods or properties annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
+Repeatable: the user needs every `#[Right]` declared on a field.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------

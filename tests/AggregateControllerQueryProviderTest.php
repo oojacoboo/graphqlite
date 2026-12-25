@@ -49,7 +49,7 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
         $aggregateQueryProvider = new AggregateControllerQueryProvider([ 'controller' ], $this->getFieldsBuilder(), $container);
 
         $queries = $aggregateQueryProvider->getQueries();
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
 
         $mutations = $aggregateQueryProvider->getMutations();
         $this->assertCount(2, $mutations);

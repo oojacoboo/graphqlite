@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ClassAccess;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses;
 
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Input;

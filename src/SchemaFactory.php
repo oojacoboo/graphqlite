@@ -57,8 +57,8 @@ use TheCodingMachine\GraphQLite\Mappers\Root\UndefinedTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\VoidTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
-use TheCodingMachine\GraphQLite\Middlewares\AuthorizationFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\AuthorizationInputFieldMiddleware;
+use TheCodingMachine\GraphQLite\Middlewares\AccessFieldMiddleware;
+use TheCodingMachine\GraphQLite\Middlewares\AccessInputFieldMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\DirectiveFieldMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\DirectiveInputFieldMiddleware;
@@ -70,10 +70,9 @@ use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeMiddlewarePipe;
-use TheCodingMachine\GraphQLite\Middlewares\SecurityFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\SecurityInputFieldMiddleware;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\CachedDocBlockFactory;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\PhpDocumentorDocBlockFactory;
+use TheCodingMachine\GraphQLite\Security\AccessCheck;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\FailAuthenticationService;
@@ -520,6 +519,7 @@ class SchemaFactory
         $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
 
         $callableResolver = new CallableResolver($this->container);
+        $accessCheck = new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver);
 
         $directiveRegistry = new DirectiveRegistry(
             $annotationReader,
@@ -533,9 +533,7 @@ class SchemaFactory
         foreach ($this->fieldMiddlewares as $fieldMiddleware) {
             $fieldMiddlewarePipe->pipe($fieldMiddleware);
         }
-        // TODO: add a logger to the SchemaFactory and make use of it everywhere (and most particularly in SecurityFieldMiddleware)
-        $fieldMiddlewarePipe->pipe(new SecurityFieldMiddleware($expressionLanguage, $authenticationService, $authorizationService, $callableResolver));
-        $fieldMiddlewarePipe->pipe(new AuthorizationFieldMiddleware($authenticationService, $authorizationService));
+        $fieldMiddlewarePipe->pipe(new AccessFieldMiddleware($accessCheck));
         $fieldMiddlewarePipe->pipe(new CostFieldMiddleware());
         $fieldMiddlewarePipe->pipe(new DirectiveFieldMiddleware($directiveAstBuilder));
 
@@ -543,9 +541,7 @@ class SchemaFactory
         foreach ($this->inputFieldMiddlewares as $inputFieldMiddleware) {
             $inputFieldMiddlewarePipe->pipe($inputFieldMiddleware);
         }
-        // TODO: add a logger to the SchemaFactory and make use of it everywhere (and most particularly in SecurityInputFieldMiddleware)
-        $inputFieldMiddlewarePipe->pipe(new SecurityInputFieldMiddleware($expressionLanguage, $authenticationService, $authorizationService, $callableResolver));
-        $inputFieldMiddlewarePipe->pipe(new AuthorizationInputFieldMiddleware($authenticationService, $authorizationService));
+        $inputFieldMiddlewarePipe->pipe(new AccessInputFieldMiddleware($accessCheck));
         $inputFieldMiddlewarePipe->pipe(new DirectiveInputFieldMiddleware($directiveAstBuilder));
 
         $objectTypeMiddlewarePipe = new ObjectTypeMiddlewarePipe();

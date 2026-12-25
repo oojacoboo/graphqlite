@@ -101,7 +101,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $usersQuery = $queries['test'];
         $this->assertSame('test', $usersQuery->name);
 
@@ -280,7 +280,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $fixedQuery = $queries['testFixReturnType'];
 
         $this->assertInstanceOf(IDType::class, $fixedQuery->getType());
@@ -294,7 +294,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $fixedQuery = $queries['testFixComplexReturnType'];
 
         $this->assertInstanceOf(NonNull::class, $fixedQuery->getType());
@@ -324,7 +324,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $fields = $queryProvider->getFields($controller);
 
-        $this->assertCount(3, $fields);
+        $this->assertCount(5, $fields);
 
         $this->assertSame('customField', $fields['customField']->name);
         $this->assertSame('test', $fields['test']->name);
@@ -370,7 +370,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         )->fieldsBuilder;
 
         $fields = $queryProvider->getFields(new TestType());
-        $this->assertCount(4, $fields);
+        $this->assertCount(5, $fields);
 
         $this->assertSame('testBool', $fields['testBool']->name);
     }
@@ -390,7 +390,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         )->fieldsBuilder;
 
         $fields = $queryProvider->getFields(new TestType());
-        $this->assertCount(4, $fields);
+        $this->assertCount(5, $fields);
 
         $this->assertSame('testRight', $fields['testRight']->name);
     }
@@ -488,7 +488,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $iterableQuery = $queries['arrayObject'];
 
         $this->assertSame('arrayObject', $iterableQuery->name);
@@ -507,7 +507,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $iterableQuery = $queries['arrayObjectGeneric'];
 
         $this->assertSame('arrayObjectGeneric', $iterableQuery->name);
@@ -524,7 +524,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries(new TestController());
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $iterableQuery = $queries['iterable'];
 
         $this->assertSame('iterable', $iterableQuery->name);
@@ -541,7 +541,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries(new TestController());
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $iterableQuery = $queries['iterableGeneric'];
 
         $this->assertSame('iterableGeneric', $iterableQuery->name);
@@ -568,7 +568,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $unionQuery = $queries['union'];
 
         $this->assertInstanceOf(NonNull::class, $unionQuery->getType());
@@ -735,7 +735,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queries = $queryProvider->getQueries($controller);
 
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
         $usersQuery = $queries['test'];
         $context = [];
 

@@ -11,7 +11,6 @@ use GraphQL\Type\Definition\StringType;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputA;

@@ -30,7 +30,6 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
-use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
@@ -43,6 +42,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames\Shape;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames\ShapeController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames\ShapeImpl;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\HiddenController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\LeaveOut;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\OtherController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\PlainController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\RenamedController;
@@ -197,7 +197,7 @@ class LazyRootFieldsTest extends TestCase
         $this->assertSame($field, $queryType->findField('plain'));
     }
 
-    public function testHiddenFieldIsAbsentForUnauthorizedUser(): void
+    public function testFieldThatAMiddlewareLeavesOutIsAbsent(): void
     {
         foreach (['cold cache', 'warm cache'] as $message) {
             $result = $this->execute($this->factory()->createSchema(), '{ secret }');
@@ -205,28 +205,12 @@ class LazyRootFieldsTest extends TestCase
 
             $result = $this->execute($this->factory()->createSchema(), 'mutation { doSecret }');
             $this->assertStringStartsWith('Cannot query field "doSecret" on type "Mutation".', $result['errors'][0]['message'], $message);
+
+            $schema = $this->factory()->createSchema();
+            $this->assertNull($schema->getQueryType()->findField('secret'), $message);
+            $this->assertFalse($schema->getQueryType()->hasField('secret'), $message);
+            $this->assertNotContains('secret', $this->introspectedNames($schema), $message);
         }
-
-        $schema = $this->factory()->createSchema();
-        $this->assertNotContains('secret', $this->introspectedNames($schema));
-        $this->assertFalse($schema->getQueryType()->hasField('secret'));
-        $this->assertNull($schema->getQueryType()->findField('secret'));
-    }
-
-    public function testHiddenFieldIsAvailableToAuthorizedUser(): void
-    {
-        // The cache is filled while the field is hidden, and has to serve both users.
-        $this->execute($this->factory()->createSchema(), '{ secret }');
-        $this->resetCounters();
-
-        $schema = $this->factory(isLogged: true)->createSchema();
-        $this->assertSame(['data' => ['secret' => 'secret']], $this->execute($schema, '{ secret }'));
-        $this->assertSame(['secret'], $this->built->getArrayCopy());
-        $this->assertSame(['data' => ['doSecret' => 'doSecret']], $this->execute($schema, 'mutation { doSecret }'));
-        $this->assertContains('secret', $this->introspectedNames($schema));
-
-        $result = $this->execute($this->factory()->createSchema(), '{ secret }');
-        $this->assertArrayHasKey('errors', $result);
     }
 
     public function testRenamedFieldAnswersToItsNewNameOnly(): void
@@ -514,7 +498,7 @@ class LazyRootFieldsTest extends TestCase
     }
 
     /** @param list<class-string> $controllers */
-    private function factory(array $controllers = self::CONTROLLERS, bool $isLogged = false): SchemaFactory
+    private function factory(array $controllers = self::CONTROLLERS): SchemaFactory
     {
         $middleware = new class ($this->built) implements FieldMiddlewareInterface {
             public function __construct(private readonly ArrayObject $built)
@@ -524,31 +508,19 @@ class LazyRootFieldsTest extends TestCase
             public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
             {
                 $this->built[] = $queryFieldDescriptor->getName();
+                if ($queryFieldDescriptor->getAttributes()->get(LeaveOut::class) !== null) {
+                    return null;
+                }
+
                 $renameTo = $queryFieldDescriptor->getMiddlewareAnnotations()->getAnnotationByType(RenameTo::class);
 
                 return $fieldHandler->handle($renameTo ? $queryFieldDescriptor->withName($renameTo->name) : $queryFieldDescriptor);
-            }
-        };
-        $authenticationService = new class ($isLogged) implements AuthenticationServiceInterface {
-            public function __construct(private readonly bool $isLogged)
-            {
-            }
-
-            public function isLogged(): bool
-            {
-                return $this->isLogged;
-            }
-
-            public function getUser(): object|null
-            {
-                return null;
             }
         };
 
         return (new SchemaFactory($this->cache, $this->container()))
             ->addNamespace('Unused')
             ->setFinder(new StaticClassFinder($controllers))
-            ->setAuthenticationService($authenticationService)
             ->addFieldMiddleware($middleware)
             ->prodMode();
     }

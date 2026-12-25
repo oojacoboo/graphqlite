@@ -19,14 +19,11 @@ use Psr\SimpleCache\CacheInterface;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Http\Psr15GraphQLMiddlewareBuilder;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
-use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
@@ -70,47 +67,6 @@ final class ChangedInV9Test extends AbstractQueryProvider
         foreach (glob(__DIR__ . '/../Fixtures/ChangedInV9/Attributes/A*.php') as $file) {
             class_exists(self::FIXTURES . 'Attributes\\' . basename($file, '.php'));
         }
-    }
-
-    public function testAccessAttributesOnAClass(): void
-    {
-        $this->assertNotices(
-            [
-                '#[AdminOnly] on class ' . self::FIXTURES . 'ClassAccess\Invoice has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
-                '#[Logged] on class ' . self::FIXTURES . 'ClassAccess\Invoice has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
-                '#[Right] on class ' . self::FIXTURES . 'ClassAccess\InvoiceInput has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
-                '#[Security] on class ' . self::FIXTURES . 'Shared\BaseController has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
-            ],
-            function (): void {
-                $schema = $this->createSchema('ClassAccess');
-
-                $this->assertSame(
-                    ['invoice' => ['total' => 10], 'receipt' => ['total' => 10]],
-                    $this->query($schema, '{ invoice { total } receipt { total } }'),
-                );
-            },
-        );
-    }
-
-    public function testAccessAttributeOnAnAnonymousController(): void
-    {
-        $controller = new #[Logged] class {
-            #[Query]
-            public function email(): string
-            {
-                return 'kate@example.com';
-            }
-        };
-
-        // Built outside the closure, because its containers raise notices of their own.
-        $fieldsBuilder = $this->getFieldsBuilder();
-
-        $this->assertNotices(
-            [
-                '#[Logged] on class class@anonymous has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
-            ],
-            static fn () => $fieldsBuilder->getOperations($controller, Operation::Query),
-        );
     }
 
     public function testDirectivesOnAnInterface(): void

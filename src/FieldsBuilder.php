@@ -13,6 +13,7 @@ use GraphQL\Type\Definition\Type;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use Psr\SimpleCache\InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -20,6 +21,7 @@ use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
+use TheCodingMachine\GraphQLite\Annotations\Exceptions\MisplacedAccessAttributeException;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
@@ -61,7 +63,6 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
-use Throwable;
 
 use function array_diff_key;
 use function array_fill_keys;
@@ -92,8 +93,8 @@ class FieldsBuilder
 {
     private TypeHandler $typeMapper;
 
-    /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
-    private array $checkedForAccessAttributes = [];
+    /** @var array<class-string<object>, true> The classes that have no misplaced access attribute, nor their parents */
+    private array $withoutAccessAttributes = [];
 
     /** Built by {@see SchemaFactory}. */
     public function __construct(
@@ -289,7 +290,7 @@ class FieldsBuilder
     public function getInputFields(string $className, string $inputName): array
     {
         $refClass = new ReflectionClass($className);
-        $this->noticeAccessAttributesOnClass($refClass);
+        $this->refuseAccessAttributesOnClass($refClass);
 
         /** @var ReflectionMethod[]|ReflectionProperty[] $reflectorByFields */
         $reflectorByFields = [];
@@ -448,7 +449,7 @@ class FieldsBuilder
     private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $injectSource, string|null $typeName = null, string|null $declaredName = null): array
     {
         $refClass = new ReflectionClass($controller);
-        $this->noticeAccessAttributesOnClass($refClass);
+        $this->refuseAccessAttributesOnClass($refClass);
 
         /** @var array<string, FieldDefinition> $queryList */
         $queryList = [];
@@ -518,28 +519,32 @@ class FieldsBuilder
         return $queryList;
     }
 
-    /** @param ReflectionClass<object> $refClass */
-    private function noticeAccessAttributesOnClass(ReflectionClass $refClass): void
+    /**
+     * PHP allows the attributes on a class, where nothing reads them and the fields would look protected
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function refuseAccessAttributesOnClass(ReflectionClass $refClass): void
     {
-        for ($class = $refClass; $class !== false; $class = $class->getParentClass()) {
-            if (isset($this->checkedForAccessAttributes[$class->getName()])) {
-                return;
-            }
+        if (isset($this->withoutAccessAttributes[$refClass->getName()])) {
+            return;
+        }
 
-            $this->checkedForAccessAttributes[$class->getName()] = true;
-            foreach (AnnotationReader::namesOf($class, Security::class, Logged::class, Right::class) as $attribute) {
-                if (self::isAllowedOnClasses($attribute)) {
-                    continue;
+        $parent = $refClass->getParentClass();
+        if ($parent !== false) {
+            $this->refuseAccessAttributesOnClass($parent);
+        }
+
+        foreach ([Security::class, Logged::class, Right::class] as $accessAttribute) {
+            foreach ($refClass->getAttributes($accessAttribute, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+                if (! self::isAllowedOnClasses($attribute->getName())) {
+                    throw MisplacedAccessAttributeException::onClass($attribute->getName(), $refClass->getName());
                 }
-
-                Deprecation::once(sprintf(
-                    '#[%s] on class %s has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each '
-                    . 'method or property it is meant for.',
-                    Deprecation::shortName($attribute),
-                    $class->getName(),
-                ));
             }
         }
+
+        // Only now, or a class refused by one request would pass in the next one
+        $this->withoutAccessAttributes[$refClass->getName()] = true;
     }
 
     /**
@@ -549,14 +554,9 @@ class FieldsBuilder
      */
     private static function isAllowedOnClasses(string $attribute): bool
     {
-        try {
-            $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
+        $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
 
-            return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
-        } catch (Throwable) {
-            // PHP refuses to build this attribute, which 8.5 never did.
-            return true;
-        }
+        return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
     }
 
     /**

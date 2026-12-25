@@ -15,8 +15,7 @@ use function array_key_exists;
  *
  * This class is public API: it is the type consumers write into their rule signatures. New
  * information is added as new readonly properties or new methods so that existing rules keep
- * compiling; the constructor is called only by GraphQLite's own Security middlewares and should be
- * treated as internal.
+ * compiling; the constructor is called only by {@see AccessCheck} and should be treated as internal.
  *
  * A rule needing nothing GraphQL-specific can type-hint {@see SecurityRuleContextInterface}
  * instead, which is this same surface expressed as a contract, so the rule can be unit tested

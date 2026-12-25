@@ -69,7 +69,7 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
         );
 
         $queries = $globControllerQueryProvider->getQueries();
-        $this->assertCount(9, $queries);
+        $this->assertCount(11, $queries);
 
         $mutations = $globControllerQueryProvider->getMutations();
         $this->assertCount(2, $mutations);

@@ -17,7 +17,6 @@ use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Factory;
 use TheCodingMachine\GraphQLite\Annotations\FailWith;
 use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\InjectUser;
 use TheCodingMachine\GraphQLite\Annotations\Input;
@@ -234,10 +233,6 @@ final class DeprecatedFormsTest extends TestCase
         yield 'external: false with a class' => [
             static fn () => new Type(class: stdClass::class, external: false),
             [self::EXTERNAL_FALSE],
-        ];
-        yield 'HideIfUnauthorized' => [
-            static fn () => new HideIfUnauthorized(),
-            ['#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.'],
         ];
         yield 'for on Autowire' => [static fn () => new Autowire(for: '$mailer'), [self::forNotice('Autowire', 'mailer')]];
         yield 'for on Autowire with an identifier' => [

@@ -806,7 +806,7 @@ class EndToEndTest extends IntegrationTestCase
             $queryString,
         );
 
-        $this->assertSame('Cannot query field "hidden" on type "ContactInterface".', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
+        $this->assertSame('You do not have sufficient rights to access this field', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
     }
 
     public function testAutowireService(): void
@@ -1651,7 +1651,7 @@ class EndToEndTest extends IntegrationTestCase
     /**
      * Regression test for #[Security] on an #[ExtendType] field method.
      *
-     * SecurityFieldMiddleware captures $parameters at process() time, but
+     * AccessCheck reads the parameters while the schema is built, but
      * QueryField::fromFieldDescriptor prepends an implicit SourceParameter
      * AFTER the middleware runs when isInjectSource() is true. At runtime the
      * resolver receives N+1 args for N captured parameter names, which used

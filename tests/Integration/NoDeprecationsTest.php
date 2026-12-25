@@ -40,7 +40,6 @@ final class NoDeprecationsTest extends TestCase
 
     /** Every notice that building and validating the schema of Fixtures\Integration raises. */
     private const INTEGRATION_NOTICES = [
-        '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
         'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types\ExtendedContactOtherType extends type "ContactOther" by name, and its fields are also added to the default type of TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Contact. GraphQLite 9 only extends the named type. Declare the fields on the class that has the #[Type] of "ContactOther" instead, and on an #[ExtendType(class: ...)] class as well if the default type needs them.',
     ];
 
