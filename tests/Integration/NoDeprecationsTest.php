@@ -26,22 +26,14 @@ use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\User;
 
-use function array_unique;
-use function array_values;
 use function json_decode;
-use function sort;
 
 use const JSON_THROW_ON_ERROR;
 
-/** Code in the form the upgrade guide recommends raises no notice; the deprecated forms raise the ones listed here. */
+/** Code in the form the upgrade guide recommends raises no notice. */
 final class NoDeprecationsTest extends TestCase
 {
     use CollectsDeprecations;
-
-    /** Every notice that building and validating the schema of Fixtures\Integration raises. */
-    private const INTEGRATION_NOTICES = [
-        'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types\ExtendedContactOtherType extends type "ContactOther" by name, and its fields are also added to the default type of TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Contact. GraphQLite 9 only extends the named type. Declare the fields on the class that has the #[Type] of "ContactOther" instead, and on an #[ExtendType(class: ...)] class as well if the default type needs them.',
-    ];
 
     #[TestWith([true])]
     #[TestWith([false])]
@@ -69,15 +61,13 @@ final class NoDeprecationsTest extends TestCase
         }
     }
 
-    public function testNoticesOfTheIntegrationFixtures(): void
+    public function testTheIntegrationFixturesRaiseNothing(): void
     {
         $notices = $this->collectDeprecations(function (): void {
             $this->createSchema('Integration', new Psr16Cache(new ArrayAdapter()), false)->assertValid();
         });
 
-        $notices = array_values(array_unique($notices));
-        sort($notices);
-        $this->assertSame(self::INTEGRATION_NOTICES, $notices);
+        $this->assertSame([], $notices);
     }
 
     private function createSchema(string $fixtures, CacheInterface $cache, bool $devMode): Schema

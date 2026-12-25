@@ -112,7 +112,6 @@ type Contact implements ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!
@@ -171,7 +170,6 @@ interface ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!
@@ -667,7 +665,6 @@ type User implements ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!

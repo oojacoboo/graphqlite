@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 
 use ReflectionClass;
 
+use function assert;
+
 /**
  * The cached results of a GlobTypeMapper
  */
@@ -29,11 +31,27 @@ class GlobExtendTypeMapperCache
 
         $typeClassName = $globExtendAnnotationsCache->getExtendTypeClassName();
         if ($typeClassName !== null) {
+            // The class counts when the attribute has a name as well
             $this->mapClassToExtendTypeArray[$typeClassName][$className] = $className;
+
+            return;
         }
 
         $typeName = $globExtendAnnotationsCache->getExtendTypeName();
+        assert($typeName !== null);
         $this->mapNameToExtendType[$typeName][$className] = $className;
+    }
+
+    /** @return array<string,array<string,string>> The classes with the #[ExtendType] attribute by the class they extend */
+    public function getExtensionsByClass(): array
+    {
+        return $this->mapClassToExtendTypeArray;
+    }
+
+    /** @return array<string,array<string,string>> The classes with the #[ExtendType] attribute by the type name they extend */
+    public function getExtensionsByName(): array
+    {
+        return $this->mapNameToExtendType;
     }
 
     /** @return array<string,string>|null An array of classes with the @ExtendType annotation (key and value = FQCN) */

@@ -28,9 +28,7 @@ class InterfaceFromObjectType extends InterfaceType
                     throw new InvalidArgumentException('Expected object for resolveType. Got: "' . gettype($value) . '"');
                 }
 
-                $className = $value::class;
-
-                return $typeMapper->mapClassToType($className);
+                return $typeMapper->mapClassToObjectType($value::class);
             },
         ]);
     }

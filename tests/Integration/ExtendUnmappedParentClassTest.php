@@ -10,6 +10,7 @@ use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
@@ -26,10 +27,13 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendUnmappedParentClass\Models\
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendUnmappedParentClass\Models\Vehicle;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendUnmappedParentClass\Types\CarExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendUnmappedParentClass\Types\MotorVehicleExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\CapturingTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 use function array_column;
+use function array_intersect;
+use function array_values;
 use function sort;
 
 /** #[ExtendType] on a class without a type, seen by the types of its child classes. */
@@ -113,6 +117,44 @@ final class ExtendUnmappedParentClassTest extends TestCase
         $schema->getTypeMap();
 
         $this->assertSame(['name', 'doors', 'horsepower', 'wheels'], $schema->getType('Car')->getFieldNames());
+    }
+
+    /** Car is extended by its name and through its parent class */
+    #[TestWith(['mapClassToType', Car::class])]
+    #[TestWith(['mapNameToType', 'Car'])]
+    public function testEachExtensionIsAppliedOnce(string $method, string $argument): void
+    {
+        $container = new class (new BasicAutoWiringContainer(new EmptyContainer())) implements ContainerInterface {
+            /** @var list<string> */
+            public array $made = [];
+
+            public function __construct(private readonly ContainerInterface $container)
+            {
+            }
+
+            public function get(string $id): mixed
+            {
+                $this->made[] = $id;
+
+                return $this->container->get($id);
+            }
+
+            public function has(string $id): bool
+            {
+                return $this->container->has($id);
+            }
+        };
+        (new SchemaFactory($this->cache, $container))
+            ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\ExtendUnmappedParentClass')
+            ->addTypeMapperFactory($factory = new CapturingTypeMapperFactory(null))
+            ->createSchema();
+
+        $type = $factory->context->recursiveTypeMapper->{$method}($argument);
+
+        $this->assertSame(['name', 'doors', 'horsepower', 'wheels'], $type->getFieldNames());
+        $extensions = array_values(array_intersect($container->made, [CarExtension::class, MotorVehicleExtension::class]));
+        sort($extensions);
+        $this->assertSame([CarExtension::class, MotorVehicleExtension::class], $extensions);
     }
 
     /** The first of the two extends by the name of a type, the second by its class */

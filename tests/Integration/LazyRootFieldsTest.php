@@ -279,11 +279,17 @@ class LazyRootFieldsTest extends TestCase
 
     public function testTypeNamedLikeTheGeneratedTypeOfItsInterfaceIsReported(): void
     {
-        $schema = $this->factory([ShapeController::class, Shape::class, ShapeImpl::class])->createSchema();
+        $listTypes = '{ __schema { types { name } } }';
+        foreach ([$listTypes, '{ shape { name } drawing { name } }'] as $query) {
+            $schema = $this->factory([ShapeController::class, Shape::class, ShapeImpl::class])->createSchema();
 
-        $this->expectException(DuplicateMappingException::class);
-        $this->expectExceptionMessage("The type 'ShapeImpl' is created by 2 different classes: '" . Shape::class . "' and '" . ShapeImpl::class . "'");
-        $this->execute($schema, '{ shape { name } }');
+            try {
+                $this->execute($schema, $query);
+                $this->fail('The duplicate was not reported');
+            } catch (DuplicateMappingException $e) {
+                $this->assertSame("The type 'ShapeImpl' is created by 2 different classes: '" . Shape::class . "' and '" . ShapeImpl::class . "'", $e->getMessage());
+            }
+        }
     }
 
     /** Some types are registered by the field that returns them, so they can't be looked up by name before. */
@@ -306,7 +312,7 @@ class LazyRootFieldsTest extends TestCase
         // Not returned by any root field.
         $this->assertSame(
             ['data' => ['__type' => ['kind' => 'OBJECT']]],
-            $this->execute($schema('AnnotatedInterfaces'), '{ __type(name: "BarImpl") { kind } }'),
+            $this->execute($schema('AnnotatedInterfaces'), '{ __type(name: "QuxImpl") { kind } }'),
         );
         $this->assertSame(
             ['data' => ['getProduct' => ['name' => 'Special box']]],

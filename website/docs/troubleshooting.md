@@ -21,6 +21,12 @@ A request only builds the queries, mutations, subscriptions and types it uses. C
 or in your deployment to find such an error early (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 
+**Error: Class "X" was returned for GraphQL interface "Y" but has no GraphQL type.**
+
+Another class that implements the interface has a `#[Type]` attribute, so each class returned for it needs one (see
+[Interfaces without an explicit implementing type](inheritance-interfaces.mdx#interfaces-without-an-explicit-implementing-type)).
+
+
 **Error: Cached type in registry is not the type returned by type mapper.**
 
 **Schema must contain unique named types but contains multiple types named "X".**

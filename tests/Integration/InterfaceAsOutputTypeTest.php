@@ -16,9 +16,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 /**
  * A #[Type] on a PHP interface (with a custom name and a single concrete implementer) that is used
- * as an output type used to break schema building: getOutputTypes() called the object-only
- * mapClassToType() on the interface class once it was already registered, throwing
- * "Expected GraphQL type ... to be an MutableObjectType".
+ * as an output type, which may be registered by its name before getOutputTypes() reaches its class.
  */
 class InterfaceAsOutputTypeTest extends TestCase
 {

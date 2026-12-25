@@ -8,6 +8,7 @@ use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\TestWith;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
@@ -16,6 +17,7 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
@@ -39,7 +41,12 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Tests\Loggers\ExceptionLogger;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
+
+use function array_filter;
+use function str_starts_with;
 
 class ClassFinderTypeMapperTest extends AbstractQueryProvider
 {
@@ -229,12 +236,53 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         };
         $extendedFields = ['test', 'customExtendedField'];
         $this->assertSame($extendedFields, $extend($mapper, 'class'));
-        $this->assertSame($extendedFields, $extend($mapper, 'name'));
+        $this->assertSame(['test'], $extend($mapper, 'name'));
 
         // Again to test cache
         $anotherMapperSameCache = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\Types'), $typeGenerator, $this->getInputTypeGenerator(), $this->getInputTypeUtils(), $container, new AnnotationReader(), new NamingStrategy(), $this->getTypeMapper(), $classFinderComputedCache);
         $this->assertSame($extendedFields, $extend($anotherMapperSameCache, 'class'));
-        $this->assertSame($extendedFields, $extend($anotherMapperSameCache, 'name'));
+        $this->assertSame(['test'], $extend($anotherMapperSameCache, 'name'));
+    }
+
+    public function testAnInterfaceIsExtendedByItsName(): void
+    {
+        $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new BasicAutoWiringContainer(new EmptyContainer())))
+            ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendInterfaceByName')
+            ->createSchema();
+        $schema->assertValid();
+
+        $this->assertSame(
+            ['data' => ['shape' => ['__typename' => 'Square', 'name' => 'square', 'title' => 'SQUARE', 'area' => 4.0]]],
+            GraphQL::executeQuery($schema, '{ shape { __typename name title area } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS),
+        );
+    }
+
+    /** The scan maps no type, because mapping one asks for its extensions and starts the scan again */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testExtensionsAreScannedOnce(bool $devMode): void
+    {
+        $cache = new class (new ArrayAdapter()) extends Psr16Cache {
+            /** @var list<string> */
+            public array $written = [];
+
+            public function set($key, $value, $ttl = null): bool
+            {
+                $this->written[] = $key;
+
+                return parent::set($key, $value, $ttl);
+            }
+        };
+
+        (new SchemaFactory($cache, new AutowiringContainer()))
+            ->devMode($devMode)
+            ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\Integration')
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->setAuthorizationService(new VoidAuthorizationService())
+            ->createSchema()
+            ->assertValid();
+
+        $this->assertCount(1, array_filter($cache->written, static fn (string $key): bool => str_starts_with($key, 'typeExtensions.')));
     }
 
     public function testEmptyClassFinderTypeMapper(): void

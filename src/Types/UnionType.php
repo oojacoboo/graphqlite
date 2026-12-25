@@ -11,7 +11,6 @@ use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\NamingStrategyInterface;
 
 use function array_map;
-use function assert;
 use function gettype;
 use function is_object;
 
@@ -43,11 +42,7 @@ class UnionType extends \GraphQL\Type\Definition\UnionType
                         throw new InvalidArgumentException('Expected object for resolveType. Got: "' . gettype($value) . '"');
                     }
 
-                    $className = $value::class;
-
-                    $result =  $typeMapper->mapClassToInterfaceOrType($className);
-                    assert($result instanceof ObjectType);
-                    return $result;
+                    return $typeMapper->mapClassToObjectType($value::class);
                 },
         ]);
     }

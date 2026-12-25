@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
-use Closure;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionProperty;
@@ -36,43 +34,12 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use Throwable;
 
-use function sort;
-
-/** Code that GraphQLite 9 removes: each call raises its notice and still works, and what the notice says to use is silent. */
+/** What the notices of 8.6 about removed code said to use */
 final class RemovedInV9Test extends TestCase
 {
     use CollectsDeprecations;
 
     public string $title = 'Untitled';
-
-    /** @return iterable<string, array{list<string>, Closure(self): void}> */
-    public static function removedProvider(): iterable
-    {
-        yield 'RecursiveTypeMapper::canMapClassToInputType()' => [
-            ['RecursiveTypeMapper::canMapClassToInputType() is deprecated and removed in GraphQLite 9. Call mapClassToInputType() and catch CannotMapTypeExceptionInterface.'],
-            static fn (self $test) => $test->assertFalse($test->recursiveTypeMapper()->canMapClassToInputType(stdClass::class)),
-        ];
-        yield 'RecursiveTypeMapper::canMapNameToType()' => [
-            ['RecursiveTypeMapper::canMapNameToType() is deprecated and removed in GraphQLite 9. Call mapNameToType() and catch TypeNotFoundException.'],
-            static fn (self $test) => $test->assertFalse($test->recursiveTypeMapper()->canMapNameToType('Missing')),
-        ];
-    }
-
-    /**
-     * @param list<string> $expected In alphabetical order
-     * @param Closure(self): void $run
-     */
-    #[DataProvider('removedProvider')]
-    public function testRemovedCodeRaisesANoticeOnceAndWorks(array $expected, Closure $run): void
-    {
-        $notices = $this->collectDeprecations(function () use ($run): void {
-            $run($this);
-            $run($this);
-        });
-        sort($notices);
-
-        $this->assertSame($expected, $notices);
-    }
 
     public function testReplacementsRaiseNothing(): void
     {

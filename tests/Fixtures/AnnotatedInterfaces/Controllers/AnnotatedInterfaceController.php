@@ -7,6 +7,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Control
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\BazInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassA;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassB;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassC;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassD;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\NotAnnotatedQux;
@@ -19,6 +21,13 @@ class AnnotatedInterfaceController
     public function getClassA(): ClassA
     {
         return new ClassA();
+    }
+
+    /** @return ClassA[] A class without a type of its own between two that have one */
+    #[Query]
+    public function getHierarchy(): array
+    {
+        return [new ClassA(), new ClassB(), new ClassC(), new ClassD()];
     }
 
     #[Query]

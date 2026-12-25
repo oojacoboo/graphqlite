@@ -20,6 +20,7 @@ use UnitEnum;
 
 use function array_map;
 use function assert;
+use function explode;
 use function implode;
 use function sprintf;
 
@@ -31,6 +32,19 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     public static function createForType(string $className): self
     {
         return new self('cannot map class "' . $className . '" to a known GraphQL type. Check your TypeMapper configuration.');
+    }
+
+    /** @param class-string<object> $className */
+    public static function createForUntypedImplementation(string $className, string $interfaceName): self
+    {
+        // The name of an anonymous class goes on with the path of its file
+        $className = explode("\0", $className)[0];
+
+        return new self(sprintf(
+            'Class "%1$s" was returned for GraphQL interface "%2$s" but has no GraphQL type, while other classes implementing it have one. Add a #[Type] attribute to "%1$s".',
+            $className,
+            $interfaceName,
+        ));
     }
 
     /** @param class-string<object> $className */

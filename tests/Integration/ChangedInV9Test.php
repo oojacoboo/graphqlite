@@ -16,6 +16,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
@@ -120,43 +121,39 @@ final class ChangedInV9Test extends TestCase
     public function testObjectWithoutATypeForAnInterface(): void
     {
         $cache = new Psr16Cache(new ArrayAdapter());
-        $query = '{ car { __typename wheels } truck { __typename wheels } boat { __typename } aircraft { __typename } }';
 
         foreach (['cold cache', 'warm cache'] as $message) {
-            $this->assertNotices(
-                [
-                    self::FIXTURES . 'UntypedImplementation\Truck was returned for GraphQL interface "Vehicle" but has no GraphQL type, while other classes implementing it have one. GraphQLite 9 throws here. Add #[Type] to it.',
-                ],
-                function () use ($cache, $query): void {
-                    $this->assertSame(
-                        [
-                            'car' => ['__typename' => 'Car', 'wheels' => 4],
-                            'truck' => ['__typename' => 'VehicleImpl', 'wheels' => 6],
-                            'boat' => ['__typename' => 'BoatImpl'],
-                            'aircraft' => ['__typename' => 'AircraftImpl'],
-                        ],
-                        $this->query($this->createSchema('UntypedImplementation', cache: $cache, validate: false), $query),
-                    );
-                },
-                $message,
-            );
+            $this->assertNotices([], function () use ($cache): void {
+                $schema = $this->createSchema('UntypedImplementation', cache: $cache, validate: false);
+
+                $this->assertSame(
+                    ['car' => ['__typename' => 'Car', 'wheels' => 4], 'boat' => ['__typename' => 'BoatImpl'], 'aircraft' => ['__typename' => 'AircraftImpl']],
+                    $this->query($schema, '{ car { __typename wheels } boat { __typename } aircraft { __typename } }'),
+                );
+
+                $errors = GraphQL::executeQuery($schema, '{ truck { __typename wheels } }', contextValue: new Context())->errors;
+                $this->assertCount(1, $errors);
+                $this->assertInstanceOf(CannotMapTypeException::class, $errors[0]->getPrevious());
+                $this->assertSame(
+                    'Class "' . self::FIXTURES . 'UntypedImplementation\Truck" was returned for GraphQL interface "Vehicle" but has no GraphQL type, while other classes implementing it have one. Add a #[Type] attribute to "' . self::FIXTURES . 'UntypedImplementation\Truck".',
+                    $errors[0]->getPrevious()->getMessage(),
+                );
+            }, $message);
         }
     }
 
     public function testExtensionByTheNameOfATypeThatIsNotTheDefault(): void
     {
-        $this->assertNotices(
-            [
-                self::FIXTURES . 'NamedTypeExtension\ContactSummaryExtension extends type "ContactSummary" by name, and its fields are also added to the default type of ' . self::FIXTURES . 'NamedTypeExtension\Contact. GraphQLite 9 only extends the named type. Declare the fields on the class that has the #[Type] of "ContactSummary" instead, and on an #[ExtendType(class: ...)] class as well if the default type needs them.',
-            ],
-            function (): void {
-                $this->assertSame(
-                    ['contact' => ['name' => 'Kate', 'phone' => '555', 'email' => 'kate@example.com'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
-                    $this->query($this->createSchema('NamedTypeExtension'), '{ contact { name phone email } contactSummary { initial phone } }'),
-                );
-            },
-        );
         $this->assertNotices([], function (): void {
+            $schema = $this->createSchema('NamedTypeExtension');
+
+            $this->assertSame(['name', 'email'], $schema->getType('Contact')->getFieldNames());
+            $this->assertSame(['initial', 'phone'], $schema->getType('ContactSummary')->getFieldNames());
+            $this->assertSame(
+                ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
+                $this->query($schema, '{ contact { name email } contactSummary { initial phone } }'),
+            );
+
             $this->assertSame(
                 ['contact' => ['name' => 'Kate', 'phone' => '555'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
                 $this->query($this->createSchema('NamedTypeExtensionReplaced'), '{ contact { name phone } contactSummary { initial phone } }'),

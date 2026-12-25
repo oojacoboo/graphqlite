@@ -12,6 +12,7 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\InputTypeGenerator;
@@ -22,11 +23,11 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
+use function array_key_first;
 use function array_reduce;
 use function assert;
-use function sprintf;
 
 /**
  * Analyzes classes and uses the @Type annotation to find the types automatically.
@@ -34,7 +35,7 @@ use function sprintf;
 class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     private GlobTypeMapperCache|null $globTypeMapperCache = null;
-    private GlobExtendTypeMapperCache|null $globExtendTypeMapperCache = null;
+    private GlobExtendTypeMapperCache|null $typeExtensions = null;
 
     public function __construct(
         private readonly ClassFinder $classFinder,
@@ -124,81 +125,93 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         return $this->globTypeMapperCache;
     }
 
-    private function getMapClassToExtendTypeArray(): GlobExtendTypeMapperCache
+    /** @throws CannotMapTypeExceptionInterface */
+    private function getTypeExtensions(): GlobExtendTypeMapperCache
     {
-        $this->globExtendTypeMapperCache ??= $this->classFinderComputedCache->compute(
+        if ($this->typeExtensions !== null) {
+            return $this->typeExtensions;
+        }
+
+        // Before the targets are checked, because mapping one of them asks for this list
+        $this->typeExtensions = $this->classFinderComputedCache->compute(
             $this->classFinder,
-            // Not the key of 8.5, whose entries have no class for the hand-built types, so that their extensions were lost
-            'classToExtendAnnotationsWithClass',
+            // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
+            'typeExtensions',
             function (ReflectionClass $refClass): GlobExtendAnnotationsCache|null {
                 // Enum's are not types
-                if ($refClass->isEnum()) {
-                    return null;
-                }
+                $extendType = $refClass->isEnum() ? null : $this->annotationReader->getExtendTypeAnnotation($refClass);
 
-                $extendType = $this->annotationReader->getExtendTypeAnnotation($refClass);
-
-                if ($extendType === null) {
-                    return null;
-                }
-
-                $extendClassName = $extendType->getClass();
-                if ($extendClassName !== null) {
-                    try {
-                        $targetType = $this->recursiveTypeMapper->mapClassToType($extendClassName);
-                    } catch (CannotMapTypeException $e) {
-                        $e->addExtendTypeInfo($refClass, $extendType);
-                        throw $e;
-                    }
-                    $typeName = $targetType->name;
-                } else {
-                    $typeName = $extendType->getName();
-                    assert($typeName !== null);
-                    $targetType = $this->recursiveTypeMapper->mapNameToType($typeName);
-                    if (! $targetType instanceof MutableObjectType) {
-                        throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendType);
-                    }
-                    $extendClassName = $targetType->getMappedClassName();
-                    $this->noticeExtensionByName($refClass->getName(), $typeName, $extendClassName);
-                }
-
-                // FIXME: $extendClassName === NULL!!!!!!
-                return new GlobExtendAnnotationsCache($refClass->getName(), $extendClassName, $typeName);
+                return $extendType === null
+                    ? null
+                    : new GlobExtendAnnotationsCache($refClass->getName(), $extendType->getClass(), $extendType->getName());
             },
-            static fn (array $entries) => array_reduce($entries, static function (GlobExtendTypeMapperCache $globExtendTypeMapperCache, GlobExtendAnnotationsCache|null $annotationsCache) {
-                if ($annotationsCache === null) {
-                    return $globExtendTypeMapperCache;
+            static fn (array $entries) => array_reduce($entries, static function (GlobExtendTypeMapperCache $extensions, GlobExtendAnnotationsCache|null $entry) {
+                if ($entry === null) {
+                    return $extensions;
                 }
 
-                $globExtendTypeMapperCache->registerAnnotations($annotationsCache->sourceClass, $annotationsCache);
+                $extensions->registerAnnotations($entry->sourceClass, $entry);
 
-                return $globExtendTypeMapperCache;
+                return $extensions;
             }, new GlobExtendTypeMapperCache()),
         );
 
-        return $this->globExtendTypeMapperCache;
+        try {
+            $this->assertTypesCanBeExtended($this->typeExtensions);
+        } catch (Throwable $e) {
+            // The next request would leave out the extension without a word
+            $this->typeExtensions = null;
+
+            throw $e;
+        }
+
+        return $this->typeExtensions;
     }
 
-    /** @param class-string<object>|null $extendClassName The class the extended type is mapped to */
-    private function noticeExtensionByName(string $extendingClassName, string $typeName, string|null $extendClassName): void
+    /** @throws CannotMapTypeExceptionInterface */
+    private function assertTypesCanBeExtended(GlobExtendTypeMapperCache $typeExtensions): void
     {
-        if ($extendClassName === null) {
-            return;
+        /** @var class-string<object> $className */
+        foreach ($typeExtensions->getExtensionsByClass() as $className => $extendingClasses) {
+            if ($this->recursiveTypeMapper->findClosestMatchingParent($className) !== null) {
+                continue;
+            }
+
+            $exception = CannotMapTypeException::createForType($className);
+            $exception->addExtendTypeInfo(...$this->readExtendType($extendingClasses));
+
+            throw $exception;
         }
 
-        $defaultType = $this->getMaps()->getTypeByObjectClass($extendClassName);
-        if ($defaultType === null || $defaultType === $this->getMaps()->getTypeByGraphQLTypeName($typeName)) {
-            return;
-        }
+        foreach ($typeExtensions->getExtensionsByName() as $typeName => $extendingClasses) {
+            // A type of this mapper is not built for the check
+            if (
+                $this->getMaps()->getTypeByGraphQLTypeName($typeName) !== null
+                || $this->recursiveTypeMapper->mapNameToType($typeName) instanceof MutableInterface
+            ) {
+                continue;
+            }
 
-        Deprecation::once(sprintf(
-            '%1$s extends type "%2$s" by name, and its fields are also added to the default type of %3$s. GraphQLite 9 only '
-            . 'extends the named type. Declare the fields on the class that has the #[Type] of "%2$s" instead, and on an '
-            . '#[ExtendType(class: ...)] class as well if the default type needs them.',
-            $extendingClassName,
-            $typeName,
-            $extendClassName,
-        ));
+            [$extendingClass, $extendType] = $this->readExtendType($extendingClasses);
+
+            throw CannotMapTypeException::extendTypeWithBadTargetedClass($extendingClass->getName(), $extendType);
+        }
+    }
+
+    /**
+     * @param array<string,string> $extendingClasses
+     *
+     * @return array{ReflectionClass<object>, ExtendType} The first class, and its attribute
+     */
+    private function readExtendType(array $extendingClasses): array
+    {
+        /** @var class-string<object> $extendingClassName */
+        $extendingClassName = array_key_first($extendingClasses);
+        $extendingClass = new ReflectionClass($extendingClassName);
+        $extendType = $this->annotationReader->getExtendTypeAnnotation($extendingClass);
+        assert($extendType !== null);
+
+        return [$extendingClass, $extendType];
     }
 
     /** @return array<int,class-string<object>> */
@@ -279,7 +292,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      */
     public function extendTypeForClass(string $className, MutableInterface $type): void
     {
-        foreach ($this->getMapClassToExtendTypeArray()->getExtendTypesByObjectClass($className) ?? [] as $extendingClass) {
+        foreach ($this->getTypeExtensions()->getExtendTypesByObjectClass($className) ?? [] as $extendingClass) {
             $this->typeGenerator->extendAnnotatedObject($this->container->get($extendingClass), $type);
         }
     }
@@ -291,7 +304,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      */
     public function extendTypeForName(string $typeName, MutableInterface $type): void
     {
-        foreach ($this->getMapClassToExtendTypeArray()->getExtendTypesByGraphQLTypeName($typeName) ?? [] as $extendingClass) {
+        foreach ($this->getTypeExtensions()->getExtendTypesByGraphQLTypeName($typeName) ?? [] as $extendingClass) {
             $this->typeGenerator->extendAnnotatedObject($this->container->get($extendingClass), $type);
         }
     }

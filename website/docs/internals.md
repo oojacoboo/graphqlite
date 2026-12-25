@@ -128,6 +128,10 @@ Imagine that class "B" extends class "A" and class "A" maps to GraphQL type "ATy
 
 Since "B" *is a* "A", the "recursive type mapper" role is to make sure that "B" will also map to GraphQL type "AType".
 
+- `mapClassToType()` returns the type of a class or of its nearest mapped parent, and the interface type for a PHP interface
+- `mapClassToInterfaceOrType()` returns what a field publishes: the generated interface when a mapped class extends the class
+- `mapClassToObjectType()` returns the object type that a value resolves to
+
 The `RecursiveTypeMapper` also enforces a per-name identity invariant on the type registry: a given GraphQL type name must
 resolve to a single type instance. In long-lived or coroutine runtimes (Swoole, RoadRunner, FrankenPHP) a concurrent
 first-request build can violate it and surface the `Cached type in registry is not the type returned by type mapper.`

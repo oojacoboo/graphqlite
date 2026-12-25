@@ -13,4 +13,15 @@ class ShapeController
     {
         return new ShapeImpl();
     }
+
+    #[Query]
+    public function drawing(): Shape
+    {
+        return new class implements Shape {
+            public function name(): string
+            {
+                return 'drawing';
+            }
+        };
+    }
 }

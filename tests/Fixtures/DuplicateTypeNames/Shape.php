@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 
-/** GraphQLite generates an object type named "ShapeImpl" for it. */
+/** GraphQLite generates an object type named "ShapeImpl" for it, because no class with a type implements it. */
 #[Type]
 interface Shape
 {

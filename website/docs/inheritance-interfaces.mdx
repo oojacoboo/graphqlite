@@ -121,8 +121,8 @@ Please note that you do not need to put the `#[Field]` attribute again in the im
 
 ### Interfaces without an explicit implementing type
 
-You don't have to explicitly put a `#[Type]` attribute on the class implementing the interface (though this
-is usually a good idea).
+As long as no class with a `#[Type]` attribute implements the interface, you don't have to put one on the classes that do
+(though this is usually a good idea).
 
 ```php
 /**
@@ -145,11 +145,8 @@ class UserController
 }
 ```
 
-<div class="alert alert--info">If GraphQLite cannot find a proper GraphQL Object type implementing an interface, it
-will create an object type "on the fly".</div>
-
-In the example above, because the `User` class has no `#[Type]` attribute, GraphQLite will
-create a `UserImpl` type that implements `UserInterface`.
+In the example above, no class with a `#[Type]` attribute implements `UserInterface`, so GraphQLite creates an object type
+for it, `UserImpl`. Every object returned for the interface has this type.
 
 ```graphql
 interface UserInterface {
@@ -159,4 +156,13 @@ interface UserInterface {
 type UserImpl implements UserInterface {
     userName: String!
 }
+```
+
+Once a class that implements the interface has a `#[Type]` attribute, GraphQLite no longer creates this type, and every other
+class whose objects are returned for the interface needs a `#[Type]` attribute as well, on itself or on a parent class.
+Returning an object without one is an error that names its class:
+
+```
+Class "App\Guest" was returned for GraphQL interface "UserInterface" but has no GraphQL type, while other classes
+implementing it have one. Add a #[Type] attribute to "App\Guest".
 ```

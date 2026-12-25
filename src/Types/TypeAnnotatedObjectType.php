@@ -37,10 +37,8 @@ class TypeAnnotatedObjectType extends MutableObjectType
             'fields' => static function () use ($annotatedObject, $recursiveTypeMapper, $className, $fieldsBuilder, $typeName) {
                 $parentClass = get_parent_class($className);
                 $parentType  = null;
-                if ($parentClass !== false) {
-                    if ($recursiveTypeMapper->canMapClassToType($parentClass)) {
-                        $parentType = $recursiveTypeMapper->mapClassToType($parentClass);
-                    }
+                if ($parentClass !== false && $recursiveTypeMapper->findClosestMatchingParent($parentClass) !== null) {
+                    $parentType = $recursiveTypeMapper->mapClassToType($parentClass);
                 }
 
                 if ($annotatedObject !== null) {
@@ -60,12 +58,9 @@ class TypeAnnotatedObjectType extends MutableObjectType
                 // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
                 // FIXME: write tests for the order!!! => with 2 @ExtendType on the interface
 
-                // FIXME: add an interface with a @Type that is implemented by noone.
-                // Check that it does not trigger an exception.
-
                 $interfaces = class_implements($className);
                 foreach ($interfaces as $interface) {
-                    if (! $recursiveTypeMapper->canMapClassToType($interface)) {
+                    if ($recursiveTypeMapper->findClosestMatchingParent($interface) === null) {
                         continue;
                     }
 

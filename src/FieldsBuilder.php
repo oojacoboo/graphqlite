@@ -58,6 +58,7 @@ use TheCodingMachine\GraphQLite\Parameters\InputTypeParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
+use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
@@ -718,7 +719,7 @@ class FieldsBuilder
         $typeName = $extendType->getName();
         assert($typeName !== null);
         $extendedType = $this->recursiveTypeMapper->mapNameToType($typeName);
-        if (! $extendedType instanceof MutableObjectType) {
+        if (! $extendedType instanceof MutableObjectType && ! $extendedType instanceof MutableInterfaceType) {
             throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendType);
         }
 
