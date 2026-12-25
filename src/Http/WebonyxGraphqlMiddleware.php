@@ -18,7 +18,6 @@ use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 
 use function array_map;
-use function count;
 use function explode;
 use function in_array;
 use function is_array;
@@ -75,49 +74,24 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
 
         $result = $this->standardServer->executePsrRequest($request);
 
-        return $this->getJsonResponse($this->processResult($result), $this->decideHttpCode($result));
+        if ($result instanceof Promise) {
+            throw new RuntimeException('Only SyncPromiseAdapter is supported');
+        }
+
+        $results = is_array($result) ? $result : [$result];
+        $bodies = array_map(fn (ExecutionResult $result) => $result->toArray($this->config->getDebugFlag()), $results);
+
+        return $this->getJsonResponse(is_array($result) ? $bodies : $bodies[0], $this->highestHttpCode($results));
     }
 
-    /**
-     * @param ExecutionResult|array<int,ExecutionResult>|Promise $result
-     *
-     * @return mixed[]
-     */
-    private function processResult(ExecutionResult|array|Promise $result): array
+    /** @param array<int,ExecutionResult> $results */
+    private function highestHttpCode(array $results): int
     {
-        if ($result instanceof ExecutionResult) {
-            return $result->toArray($this->config->getDebugFlag());
+        if ($results === []) {
+            throw new RuntimeException('Unable to determine HTTP status code');
         }
 
-        if (is_array($result)) {
-            return array_map(function (ExecutionResult $executionResult) {
-                return $executionResult->toArray($this->config->getDebugFlag());
-            }, $result);
-        }
-
-        throw new RuntimeException('Only SyncPromiseAdapter is supported');
-    }
-
-    /** @param ExecutionResult|array<int,ExecutionResult>|Promise $result */
-    private function decideHttpCode(ExecutionResult|array|Promise $result): int
-    {
-        if ($result instanceof ExecutionResult) {
-            return $this->httpCodeDecider->decideHttpStatusCode($result);
-        }
-
-        if (is_array($result)) {
-            $codes = array_map(function (ExecutionResult $executionResult) {
-                return $this->httpCodeDecider->decideHttpStatusCode($executionResult);
-            }, $result);
-
-            if (count($codes) === 0) {
-                throw new RuntimeException('Unable to determine HTTP status code');
-            }
-
-            return (int) max($codes);
-        }
-
-        throw new RuntimeException('Only SyncPromiseAdapter is supported');
+        return max(array_map($this->httpCodeDecider->decideHttpStatusCode(...), $results));
     }
 
     private function isGraphqlRequest(ServerRequestInterface $request): bool

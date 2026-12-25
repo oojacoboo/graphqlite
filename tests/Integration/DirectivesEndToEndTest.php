@@ -25,6 +25,7 @@ use function array_filter;
 use function assert;
 use function count;
 use function is_array;
+use function preg_match_all;
 
 /**
  * End-to-end custom directives: builds a schema from the `DirectivesIntegration` fixtures and checks
@@ -59,6 +60,27 @@ final class DirectivesEndToEndTest extends TestCase
         // @oneOf is webonyx's: printed from the isOneOf flag, not re-declared in the custom list.
         $this->assertStringNotContainsString('directive @oneOf ', $sdl);
         $this->assertStringContainsString('input OneOfLookupInput @oneOf', $sdl);
+    }
+
+    public function testDevModeReadsDirectivesBackFromTheCache(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+
+        $printDirectives = static function () use ($cache): array {
+            $factory = new SchemaFactory($cache, new BasicAutoWiringContainer(new EmptyContainer()));
+            $factory->devMode();
+            $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\DirectivesIntegration');
+
+            preg_match_all('/^directive @.+$/m', SchemaPrinter::doPrint($factory->createSchema()), $matches);
+
+            return $matches[0];
+        };
+
+        $scanned = $printDirectives();
+
+        $this->assertContains('directive @uppercase on FIELD_DEFINITION', $scanned);
+        $this->assertContains('directive @palette(name: String!) on ENUM', $scanned);
+        $this->assertSame($scanned, $printDirectives());
     }
 
     public function testIntrospectionExposesEveryDirective(): void

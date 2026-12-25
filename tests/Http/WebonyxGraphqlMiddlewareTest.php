@@ -2,6 +2,7 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Http;
 
+use GraphQL\Error\Error;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Promise\Adapter\SyncPromise;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
@@ -121,6 +122,57 @@ class WebonyxGraphqlMiddlewareTest extends TestCase
         $this->assertSame(
             '{"data":["café 🎉"]}',
             (string) $middleware->process($request, $handler)->getBody()
+        );
+    }
+
+    public function testBatchAnswersWithItsHighestStatusCode() : void
+    {
+        $response = $this->respondTo([
+            new ExecutionResult(['foo']),
+            new ExecutionResult(null, [new Error('Oops')]),
+            new ExecutionResult(['bar']),
+        ]);
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame(
+            '[{"data":["foo"]},{"errors":[{"message":"Oops"}]},{"data":["bar"]}]',
+            (string) $response->getBody()
+        );
+    }
+
+    public function testBatchOfOneIsStillAList() : void
+    {
+        $response = $this->respondTo([new ExecutionResult(['foo'])]);
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('[{"data":["foo"]}]', (string) $response->getBody());
+    }
+
+    public function testEmptyBatchHasNoStatusCode() : void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Unable to determine HTTP status code');
+
+        $this->respondTo([]);
+    }
+
+    /** @param list<ExecutionResult> $results */
+    private function respondTo(array $results) : ResponseInterface
+    {
+        $standardServer = $this->createStub(StandardServer::class);
+        $standardServer->method('executePsrRequest')->willReturn($results);
+
+        $middleware = new WebonyxGraphqlMiddleware(
+            new ServerConfig(),
+            new ResponseFactory(),
+            new StreamFactory(),
+            new HttpCodeDecider(),
+            handler: $standardServer,
+        );
+
+        return $middleware->process(
+            $this->createRequest()->withUri(new Uri('/graphql')),
+            $this->createStub(RequestHandlerInterface::class)
         );
     }
 
