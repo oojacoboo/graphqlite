@@ -27,9 +27,11 @@ use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
 use function assert;
 use function count;
+use function is_a;
 use function iterator_to_array;
 use function sprintf;
 
@@ -74,7 +76,7 @@ class IteratorTypeMapper implements RootTypeMapperInterface
         }
         assert($result instanceof OutputType);
         assert(! $result instanceof NonNull);
-        if ($this->leavesOutMembers($type)) {
+        if ($this->leavesOutMembers($type) && ! $this->hasOneOutputType($type, $result, $reflector, $docBlockObj)) {
             Deprecation::once(sprintf(
                 'The %s %s of %s is published as "%s", leaving out its other members. GraphQLite 9 publishes a union of '
                 . 'all of them or refuses it. Return one type, or set outputType.',
@@ -114,7 +116,7 @@ class IteratorTypeMapper implements RootTypeMapperInterface
             Deprecation::once(sprintf(
                 '%s has type %s and is published as "%s". GraphQLite 9 refuses it as an input union. Keep one '
                 . 'class, or one class and one array. The native type and the docblock are read together: if the native type '
-                . 'already has the array, name only the class in the docblock.',
+                . 'already has the array, name only the class in the docblock. Write a native iterable|null as ?iterable.',
                 $reflector instanceof ReflectionProperty
                     ? 'Property ' . self::describe($reflector)
                     : 'Parameter $' . $argumentName . ' of ' . self::describe($reflector),
@@ -133,20 +135,72 @@ class IteratorTypeMapper implements RootTypeMapperInterface
      */
     private function leavesOutMembers(Compound $type): bool
     {
+        $members = self::membersInVersion9($type);
+        if (count($members) !== 2) {
+            return count($members) > 2;
+        }
+
+        return $this->getTypeInArray($members[0]) === null && $this->getTypeInArray($members[1]) === null;
+    }
+
+    /**
+     * Whether the compound is a class with a parent or child of the same GraphQL type, which GraphQLite 9 publishes once
+     *
+     * @param Compound<Type> $type
+     */
+    private function hasOneOutputType(Compound $type, OutputType&GraphQLType $result, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): bool
+    {
+        $members = self::membersInVersion9($type);
+        if (count($members) !== 2) {
+            return false;
+        }
+
+        foreach ($members as $member) {
+            if (! $member instanceof Object_ || $member instanceof Generic) {
+                return false;
+            }
+        }
+
+        [$first, $second] = [(string) $members[0], (string) $members[1]];
+        if (! is_a($first, $second, true) && ! is_a($second, $first, true)) {
+            return false;
+        }
+
+        foreach ($members as $member) {
+            try {
+                $memberType = $this->topRootTypeMapper->toGraphQLOutputType($member, null, $reflector, $docBlockObj);
+            } catch (Throwable) {
+                // The class left out was not mapped before, so an error in it must not stop the build.
+                return false;
+            }
+
+            if (GraphQLType::getNullableType($memberType) !== $result) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The members that GraphQLite 9 makes a union of: it drops null and every iterable
+     *
+     * @param Compound<Type> $type
+     *
+     * @return list<Type>
+     */
+    private static function membersInVersion9(Compound $type): array
+    {
         $members = [];
         foreach ($type as $member) {
-            if ($member instanceof Null_ || ($member instanceof Iterable_ && (string) $member === 'iterable')) {
+            if ($member instanceof Null_ || $member instanceof Iterable_) {
                 continue;
             }
 
             $members[] = $member;
         }
 
-        if (count($members) !== 2) {
-            return count($members) > 2;
-        }
-
-        return $this->getTypeInArray($members[0]) === null && $this->getTypeInArray($members[1]) === null;
+        return $members;
     }
 
     private static function describe(ReflectionMethod|ReflectionProperty $reflector): string

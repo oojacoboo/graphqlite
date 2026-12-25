@@ -70,9 +70,9 @@ class AggregateQueryProviderTest extends TestCase
     {
         $this->assertSame(
             [
-                QueryProviderInterface::class . '@anonymous only provides fields through getQueries(), getMutations() and '
-                . 'getSubscriptions(), which GraphQLite 9 no longer calls. Add getFields(Operation $operation) and let the '
-                . 'three methods call it.',
+                QueryProviderInterface::class . '@anonymous has getQueries(), getMutations() or getSubscriptions() without a '
+                . 'public getFields(Operation $operation) in the same class. GraphQLite 9 only calls getFields(). Add it there and '
+                . 'let the three methods call it.',
             ],
             $this->collectDeprecations(fn () => new AggregateQueryProvider([$this->getMockQueryProvider()])),
         );
@@ -104,7 +104,7 @@ class AggregateQueryProviderTest extends TestCase
 
         $notices = $this->collectDeprecations(static fn () => new AggregateQueryProvider([$provider]));
         $this->assertCount(1, $notices);
-        $this->assertStringContainsString('only provides fields through getQueries()', $notices[0]);
+        $this->assertStringContainsString('without a public getFields(Operation $operation) in the same class', $notices[0]);
     }
 
     public function testGetterOverriddenBelowGetFieldsIsDeprecated(): void
@@ -118,7 +118,7 @@ class AggregateQueryProviderTest extends TestCase
 
         $notices = $this->collectDeprecations(static fn () => new AggregateQueryProvider([$provider]));
         $this->assertCount(1, $notices);
-        $this->assertStringStartsWith(AggregateQueryProvider::class . '@anonymous only provides fields through', $notices[0]);
+        $this->assertStringStartsWith(AggregateQueryProvider::class . '@anonymous has getQueries(), getMutations() or getSubscriptions() without', $notices[0]);
     }
 
     public function testSubclassIsDeprecated(): void

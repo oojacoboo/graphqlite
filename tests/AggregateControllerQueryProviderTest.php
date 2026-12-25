@@ -94,8 +94,8 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
         };
 
         $this->assertProvidesExtraField([
-            get_debug_type($provider) . ' only provides fields through getQueries(), getMutations() and getSubscriptions(), which GraphQLite 9 no '
-            . 'longer calls. Add getFields(Operation $operation) and let the three methods call it.',
+            get_debug_type($provider) . ' has getQueries(), getMutations() or getSubscriptions() without a public getFields(Operation $operation) in '
+            . 'the same class. GraphQLite 9 only calls getFields(). Add it there and let the three methods call it.',
         ], $provider);
     }
 

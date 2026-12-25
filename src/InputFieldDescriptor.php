@@ -31,7 +31,7 @@ class InputFieldDescriptor
      * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
      * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
-     * @param bool $isUpdate Removed in GraphQLite 9; pass $hasDefaultValue and the arguments after it by name
+     * @param bool $isUpdate Removed in GraphQLite 9; pass the arguments after $parameters by name
      */
     public function __construct(
         private readonly string $name,

@@ -11,7 +11,7 @@ use TheCodingMachine\GraphQLite\Annotations\Type;
 
 /** @implements IteratorAggregate<int, Item> */
 #[Type]
-final class Feed implements IteratorAggregate
+class Feed implements IteratorAggregate
 {
     #[Field]
     public string $title = 'feed';

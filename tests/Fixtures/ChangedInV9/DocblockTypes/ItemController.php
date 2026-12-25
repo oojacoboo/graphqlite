@@ -50,6 +50,38 @@ class ItemController
         return new Feed();
     }
 
+    #[Query]
+    public function albumOrLiveAlbum(): Album|LiveAlbum
+    {
+        return new Album();
+    }
+
+    #[Query]
+    public function feedOrDraftFeed(): Feed|DraftFeed
+    {
+        return new Feed();
+    }
+
+    #[Query]
+    public function feedOrLiveFeed(): Feed|LiveFeed
+    {
+        return new Feed();
+    }
+
+    /** @return Feed|iterable<Item> */
+    #[Query]
+    public function feedOrIterableOfItems()
+    {
+        return new Feed();
+    }
+
+    /** @return ItemList|Item[]|iterable<Item> */
+    #[Query]
+    public function listOrIterableOfItems()
+    {
+        return new ItemList();
+    }
+
     /** @return iterable|Feed */
     #[Query]
     public function iterableFeed()
@@ -122,6 +154,27 @@ class ItemController
     /** @param InputList $list */
     #[Query]
     public function listNamedOnly(InputList|array $list): bool
+    {
+        return true;
+    }
+
+    /** @param InputList|null $list */
+    #[Query]
+    public function listAndIterableOrNull(iterable|null $list): bool
+    {
+        return true;
+    }
+
+    /** @param InputList|null $list */
+    #[Query]
+    public function listAndNullableIterable(?iterable $list): bool
+    {
+        return true;
+    }
+
+    /** @param InputList|iterable<ItemInput> $list */
+    #[Query]
+    public function listOrIterableOfInputs($list): bool
     {
         return true;
     }

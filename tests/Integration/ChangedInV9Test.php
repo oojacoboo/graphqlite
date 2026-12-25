@@ -277,7 +277,7 @@ final class ChangedInV9Test extends AbstractQueryProvider
 
         $this->assertNotices(
             [
-                'A field returns ' . $playlist . ' together with an array and is published as a list. GraphQLite 9 publishes the type of ' . $playlist . '. To keep the list, write ' . $playlist . '<Item> in the docblock or set outputType.',
+                'A field returns ' . $playlist . ' together with an array and is published as a list. GraphQLite 9 publishes the type of ' . $playlist . '. To keep the list, set outputType, or write ' . $playlist . '<Item> in the docblock if the native return type is not nullable.',
             ],
             function (): void {
                 $this->assertQueriesHaveTypes(['playlist' => '[Item!]!'], $this->createPlaylistSchema('WithArray'));
@@ -342,12 +342,15 @@ final class ChangedInV9Test extends AbstractQueryProvider
     {
         $namespace = '\\' . self::FIXTURES . 'DocblockTypes\\';
         $controller = self::FIXTURES . 'DocblockTypes\ItemController';
-        $inputAdvice = 'Keep one class, or one class and one array. The native type and the docblock are read together: if the native type already has the array, name only the class in the docblock.';
+        $inputAdvice = 'Keep one class, or one class and one array. The native type and the docblock are read together: if the native type already has the array, name only the class in the docblock. Write a native iterable|null as ?iterable.';
 
         $this->assertNotices(
             [
                 'Parameter $list of ' . $controller . '::feedOrItemInput() has type ' . $namespace . 'InputList|' . $namespace . 'ItemInput and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
                 'Parameter $list of ' . $controller . '::listAndDocblockList() has type ' . $namespace . 'InputList|array|' . $namespace . 'ItemInput[] and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
+                'Parameter $list of ' . $controller . '::listAndIterableOrNull() has type \Traversable|array|' . $namespace . 'InputList and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
+                'The return type ' . $namespace . 'Album|' . $namespace . 'LiveAlbum of ' . $controller . '::albumOrLiveAlbum() is published as "AlbumInterface", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
+                'The return type ' . $namespace . 'Feed|' . $namespace . 'DraftFeed of ' . $controller . '::feedOrDraftFeed() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
                 'The return type ' . $namespace . 'Feed|' . $namespace . 'Item of ' . $controller . '::feedOrItem() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
                 'The return type ' . $namespace . 'Feed|false of ' . $controller . '::feedOrFalse() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
                 'The return type ' . $namespace . 'ItemList|' . $namespace . 'Item[]|' . $namespace . 'Feed of ' . $controller . '::listOrFeed() is published as "[Item!]", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
@@ -363,6 +366,14 @@ final class ChangedInV9Test extends AbstractQueryProvider
                     'feedOrItemInput' => 'Boolean!',
                     'listAndDocblockList' => 'Boolean!',
                     'listNamedOnly' => 'Boolean!',
+                    'listAndIterableOrNull' => 'Boolean!',
+                    'albumOrLiveAlbum' => 'AlbumInterface!',
+                    'feedOrDraftFeed' => 'Feed!',
+                    'feedOrLiveFeed' => 'Feed!',
+                    'feedOrIterableOfItems' => 'Feed!',
+                    'listOrIterableOfItems' => '[Item!]!',
+                    'listAndNullableIterable' => 'Boolean!',
+                    'listOrIterableOfInputs' => 'Boolean!',
                     'feedOfItems' => 'Feed',
                     'iterableFeed' => 'Feed!',
                     'iterableList' => '[Item!]!',
@@ -420,6 +431,9 @@ final class ChangedInV9Test extends AbstractQueryProvider
                 '#[ApiExtendType] on ' . self::FIXTURES . 'AttributeSubclass\BookExtension extends #[ExtendType] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
                 '#[ApiFactory] on ' . self::FIXTURES . 'AttributeSubclass\BookFactory::createBook() extends #[Factory] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
                 '#[ApiInputType] on parameter $title of ' . self::FIXTURES . 'AttributeSubclass\BookInput::setTitle() extends #[UseInputType] and names a type that is not null, but the field is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so the field becomes required. Name the type without "!" to keep it optional.',
+                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Binding extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
+                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Condition extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
+                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Language extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
                 '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Shelf extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
             ],
             function (): void {
@@ -427,6 +441,10 @@ final class ChangedInV9Test extends AbstractQueryProvider
 
                 $this->assertSame(['title'], $schema->getType('Book')->getFieldNames());
                 $this->assertArrayNotHasKey('Shelf', $schema->getTypeMap());
+                $this->assertSame(
+                    ['binding' => 'Hardcover', 'condition' => 'Mint', 'genre' => 'Novel', 'language' => 'English', 'rating' => 'Good'],
+                    $this->query($schema, '{ binding condition genre language rating }'),
+                );
                 $this->assertEquals(
                     ['title' => 'String', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
                     array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),

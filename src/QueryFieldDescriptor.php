@@ -28,7 +28,8 @@ class QueryFieldDescriptor
     /**
      * @param array<string, ParameterInterface> $parameters
      * @param callable $resolver
-     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
+     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9; pass the
+     *     arguments after $parameters by name
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
      */
     public function __construct(

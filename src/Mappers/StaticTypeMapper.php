@@ -94,7 +94,7 @@ final class StaticTypeMapper implements TypeMapperInterface
             if (isset($this->types[$className])) {
                 Deprecation::once(sprintf(
                     'A field returns %1$s together with an array and is published as a list. GraphQLite 9 publishes the type of %1$s. '
-                    . 'To keep the list, write %1$s<Item> in the docblock or set outputType.',
+                    . 'To keep the list, set outputType, or write %1$s<Item> in the docblock if the native return type is not nullable.',
                     $className,
                 ));
             }

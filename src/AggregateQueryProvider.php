@@ -59,8 +59,8 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
             }
 
             Deprecation::once(sprintf(
-                '%s only provides fields through getQueries(), getMutations() and getSubscriptions(), which GraphQLite 9 no '
-                . 'longer calls. Add getFields(Operation $operation) and let the three methods call it.',
+                '%s has getQueries(), getMutations() or getSubscriptions() without a public getFields(Operation $operation) in the '
+                . 'same class. GraphQLite 9 only calls getFields(). Add it there and let the three methods call it.',
                 get_debug_type($queryProvider),
             ));
         }

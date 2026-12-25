@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionClassConstant;
+use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -31,6 +32,8 @@ use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
+use UnitEnum;
 
 use function array_diff_key;
 use function array_filter;
@@ -129,6 +132,10 @@ class AnnotationReader
     private static function noticeSubclass(ReflectionClass|ReflectionMethod $element, string $annotationClass): void
     {
         foreach (self::namesOf($element, $annotationClass) as $name) {
+            if ($element instanceof ReflectionClass && $element->isEnum() && $annotationClass === Type::class && self::changesNothingOnEnum($element, $name)) {
+                continue;
+            }
+
             Deprecation::once(sprintf(
                 '#[%s] on %s extends #[%s] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the '
                 . 'printed schema when you upgrade, or stop extending the attribute.',
@@ -138,6 +145,29 @@ class AnnotationReader
                     : $element->getName(),
                 Deprecation::shortName($annotationClass),
             ));
+        }
+    }
+
+    /**
+     * Whether an enum is published the same with and without this attribute, because it needs no #[Type] to be published
+     *
+     * @param ReflectionClass<object> $refEnum
+     * @param class-string<object> $subclass A subclass of {@see Type}
+     */
+    private static function changesNothingOnEnum(ReflectionClass $refEnum, string $subclass): bool
+    {
+        try {
+            $type = $refEnum->getAttributes($subclass)[0]->newInstance();
+            assert($type instanceof Type);
+            /** @var class-string<UnitEnum> $enumClass */
+            $enumClass = $refEnum->getName();
+
+            return ($type->getName() ?? $refEnum->getShortName()) === $refEnum->getShortName()
+                && $type->getDescription() === null
+                && (! $type->useEnumValues() || (string) (new ReflectionEnum($enumClass))->getBackingType() !== 'string');
+        } catch (Throwable) {
+            // It was not built before, so an error in it must not stop the build.
+            return false;
         }
     }
 
