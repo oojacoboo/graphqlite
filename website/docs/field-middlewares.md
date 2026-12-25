@@ -34,26 +34,31 @@ interface FieldMiddlewareInterface
 ```
 
 ```php
-class QueryFieldDescriptor
+class QueryFieldDescriptor extends FieldDescriptor
 {
-    public function getName() { /* ... */ }
-    public function withName(string $name): self  { /* ... */ }
-    public function getType() { /* ... */ }
-    public function withType($type): self  { /* ... */ }
-    public function getParameters(): array  { /* ... */ }
-    public function withParameters(array $parameters): self  { /* ... */ }
-    public function getDescription(): ?string { /* ... */ }
-    public function withDescription(?string $description): self { /* ... */ }
-    public function getDescriptionItems(): array { /* ... */ }
-    public function withAddedDescriptionItem(string $item): self { /* ... */ }
-    public function getAttributes(): AttributeBag { /* ... */ }
-    public function getOriginalResolver(): ResolverInterface { /* ... */ }
+    // Inherited from FieldDescriptor
+    public function getName(): string { /* ... */ }
+    public function withName(string $name): static { /* ... */ }
+    public function getParameters(): array { /* ... */ }
+    public function withParameters(array $parameters): static { /* ... */ }
     public function getResolver(): callable { /* ... */ }
-    public function withResolver(callable $resolver): self { /* ... */ }
+    public function withResolver(callable $resolver): static { /* ... */ }
+    public function getDescription(): ?string { /* ... */ }
+    public function withDescription(?string $description): static { /* ... */ }
+    public function getDescriptionItems(): array { /* ... */ }
+    public function withAddedDescriptionItem(string $item): static { /* ... */ }
+    public function getAttributes(): AttributeBag { /* ... */ }
+
+    // Its own
+    public function getType(): OutputType&Type { /* ... */ }
+    public function withType(OutputType&Type $type): static { /* ... */ }
+    public function getOriginalResolver(): ResolverInterface { /* ... */ }
+    public function getDeprecationReason(): ?string { /* ... */ }
+    public function withDeprecationReason(?string $deprecationReason): static { /* ... */ }
     public function getComplexity(): ?Closure { /* ... */ }
-    public function withComplexity(Closure $complexity): self { /* ... */ }
+    public function withComplexity(Closure $complexity): static { /* ... */ }
     public function getAstNode(): ?FieldDefinitionNode { /* ... */ }
-    public function withAstNode(FieldDefinitionNode $astNode): self { /* ... */ }
+    public function withAstNode(FieldDefinitionNode $astNode): static { /* ... */ }
 }
 ```
 

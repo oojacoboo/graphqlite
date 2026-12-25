@@ -8,86 +8,34 @@ use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Utils\Cloneable;
 
-/**
- * A class that describes a field to be created.
- * To contains getters and setters to alter the field behaviour.
- * It is meant to be passed from middleware to middleware.
- */
-class InputFieldDescriptor
+/** Describes a field of an input type before it is built */
+class InputFieldDescriptor extends FieldDescriptor
 {
-    use Cloneable;
-
     /**
      * @param array<string, ParameterInterface> $parameters
-     * @param callable $resolver
-     * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
      */
     public function __construct(
-        private readonly string $name,
-        private readonly InputType&Type $type,
-        private readonly mixed $resolver,
-        private readonly SourceInputPropertyResolver|SourceConstructorParameterResolver|SourceMethodResolver|ServiceResolver $originalResolver,
-        private readonly array $parameters = [],
-        private readonly bool $forConstructorHydration = false,
-        private readonly string|null $description = null,
-        private readonly MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
-        private readonly bool $hasDefaultValue = false,
-        private readonly mixed $defaultValue = null,
-        private readonly bool $undefinedWhenOmitted = false,
-        private readonly array $descriptionItems = [],
-        private readonly InputValueDefinitionNode|null $astNode = null,
-    )
-    {
-    }
-
-    /** Whether an omitted field hydrates its constructor parameter or property with Undefined */
-    public function isUndefinedWhenOmitted(): bool
-    {
-        return $this->undefinedWhenOmitted;
-    }
-
-    public function withUndefinedWhenOmitted(bool $undefinedWhenOmitted): self
-    {
-        return $this->with(undefinedWhenOmitted: $undefinedWhenOmitted);
-    }
-
-    public function hasDefaultValue(): bool
-    {
-        return $this->hasDefaultValue;
-    }
-
-    public function withHasDefaultValue(bool $hasDefaultValue): self
-    {
-        return $this->with(hasDefaultValue: $hasDefaultValue);
-    }
-
-    public function getDefaultValue(): mixed
-    {
-        return $this->defaultValue;
-    }
-
-    public function withDefaultValue(mixed $defaultValue): self
-    {
-        return $this->with(defaultValue: $defaultValue);
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    public function withName(string $name): self
-    {
-        return $this->with(name: $name);
+        string $name,
+        private InputType&Type $type,
+        callable $resolver,
+        private SourceInputPropertyResolver|SourceConstructorParameterResolver|SourceMethodResolver|ServiceResolver $originalResolver,
+        array $parameters = [],
+        string|null $description = null,
+        MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
+        private bool $hasDefaultValue = false,
+        private mixed $defaultValue = null,
+        private bool $undefinedWhenOmitted = false,
+        array $descriptionItems = [],
+        private InputValueDefinitionNode|null $astNode = null,
+    ) {
+        parent::__construct($name, $resolver, $parameters, $description, $middlewareAnnotations, $descriptionItems);
     }
 
     public function getType(): InputType&Type
@@ -95,80 +43,12 @@ class InputFieldDescriptor
         return $this->type;
     }
 
-    public function withType(InputType&Type $type): self
+    public function withType(InputType&Type $type): static
     {
-        return $this->with(type: $type);
-    }
+        $clone = clone $this;
+        $clone->type = $type;
 
-    /** @return array<string, ParameterInterface> */
-    public function getParameters(): array
-    {
-        return $this->parameters;
-    }
-
-    /** @param array<string, ParameterInterface> $parameters */
-    public function withParameters(array $parameters): self
-    {
-        return $this->with(parameters: $parameters);
-    }
-
-    /**
-     * @deprecated Check whether {@see getOriginalResolver()} is a {@see SourceConstructorParameterResolver}.
-     *     Removed in GraphQLite 9.
-     */
-    public function isForConstructorHydration(): bool
-    {
-        return $this->forConstructorHydration;
-    }
-
-    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
-    public function withForConstructorHydration(bool $forConstructorHydration): self
-    {
-        return $this->with(forConstructorHydration: $forConstructorHydration);
-    }
-
-    public function getDescription(): string|null
-    {
-        return $this->description;
-    }
-
-    public function withDescription(string|null $description): self
-    {
-        return $this->with(description: $description);
-    }
-
-    /** @return list<string> */
-    public function getDescriptionItems(): array
-    {
-        return $this->descriptionItems;
-    }
-
-    /**
-     * Appends a metadata item, rendered as a Markdown list after the description
-     *
-     * Items keep the order they were added in and survive {@see withDescription()}.
-     */
-    public function withAddedDescriptionItem(string $item): self
-    {
-        return $this->with(descriptionItems: [...$this->descriptionItems, $item]);
-    }
-
-    /** The attributes of the field, with or without a library interface */
-    public function getAttributes(): AttributeBag
-    {
-        return $this->middlewareAnnotations;
-    }
-
-    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations
-    {
-        return $this->middlewareAnnotations;
-    }
-
-    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
-    {
-        return $this->with(middlewareAnnotations: $middlewareAnnotations);
+        return $clone;
     }
 
     /**
@@ -179,18 +59,44 @@ class InputFieldDescriptor
         return $this->originalResolver;
     }
 
-    /**
-     * Returns the callable that will be used to evaluate the field. This callable might have been modified to wrap
-     * the original callable.
-     */
-    public function getResolver(): callable
+    public function hasDefaultValue(): bool
     {
-        return $this->resolver;
+        return $this->hasDefaultValue;
     }
 
-    public function withResolver(callable $resolver): self
+    public function withHasDefaultValue(bool $hasDefaultValue): static
     {
-        return $this->with(resolver: $resolver);
+        $clone = clone $this;
+        $clone->hasDefaultValue = $hasDefaultValue;
+
+        return $clone;
+    }
+
+    public function getDefaultValue(): mixed
+    {
+        return $this->defaultValue;
+    }
+
+    public function withDefaultValue(mixed $defaultValue): static
+    {
+        $clone = clone $this;
+        $clone->defaultValue = $defaultValue;
+
+        return $clone;
+    }
+
+    /** Whether an omitted field hydrates its constructor parameter or property with Undefined */
+    public function isUndefinedWhenOmitted(): bool
+    {
+        return $this->undefinedWhenOmitted;
+    }
+
+    public function withUndefinedWhenOmitted(bool $undefinedWhenOmitted): static
+    {
+        $clone = clone $this;
+        $clone->undefinedWhenOmitted = $undefinedWhenOmitted;
+
+        return $clone;
     }
 
     /** Read from the published field by server-side code; the directives of the field are added to it */
@@ -199,8 +105,11 @@ class InputFieldDescriptor
         return $this->astNode;
     }
 
-    public function withAstNode(InputValueDefinitionNode $astNode): self
+    public function withAstNode(InputValueDefinitionNode $astNode): static
     {
-        return $this->with(astNode: $astNode);
+        $clone = clone $this;
+        $clone->astNode = $astNode;
+
+        return $clone;
     }
 }

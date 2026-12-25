@@ -13,6 +13,7 @@ use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\QueryField;
+use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
@@ -25,14 +26,20 @@ class QueryFieldTest extends TestCase
     public function testExceptionsHandling(): void
     {
         $sourceResolver = new SourceMethodResolver(new ReflectionMethod(TestObject::class, 'getTest'));
-        $queryField = new QueryField('foo', Type::string(), [
-            new class implements ParameterInterface {
-                public function resolve(?object $source, array $args, mixed $context, ResolveInfo $info): mixed
-                {
-                    throw new Error('boum');
-                }
-            },
-        ], $sourceResolver, $sourceResolver, null, null);
+        $queryField = new QueryField(new QueryFieldDescriptor(
+            name: 'foo',
+            type: Type::string(),
+            resolver: $sourceResolver,
+            originalResolver: $sourceResolver,
+            parameters: [
+                new class implements ParameterInterface {
+                    public function resolve(?object $source, array $args, mixed $context, ResolveInfo $info): mixed
+                    {
+                        throw new Error('boum');
+                    }
+                },
+            ],
+        ));
 
         $resolve = $queryField->resolveFn;
 
@@ -43,9 +50,15 @@ class QueryFieldTest extends TestCase
     public function testParametersDescription(): void
     {
         $sourceResolver = new ServiceResolver(static fn () => null);
-        $queryField = new QueryField('foo', Type::string(), [
-             'arg' => new InputTypeParameter('arg', Type::string(), 'Foo argument', false, null, false, new ArgumentResolver()),
-        ], $sourceResolver, $sourceResolver, null, null);
+        $queryField = new QueryField(new QueryFieldDescriptor(
+            name: 'foo',
+            type: Type::string(),
+            resolver: $sourceResolver,
+            originalResolver: $sourceResolver,
+            parameters: [
+                 'arg' => new InputTypeParameter('arg', Type::string(), 'Foo argument', false, null, new ArgumentResolver()),
+            ],
+        ));
 
         $this->assertEquals('Foo argument', $queryField->args[0]->description);
     }
@@ -55,7 +68,12 @@ class QueryFieldTest extends TestCase
         $sourceResolver = new ServiceResolver(static fn () => function () {
             return 123;
         });
-        $queryField = new QueryField('foo', Type::string(), [], $sourceResolver, $sourceResolver, null, null);
+        $queryField = new QueryField(new QueryFieldDescriptor(
+            name: 'foo',
+            type: Type::string(),
+            resolver: $sourceResolver,
+            originalResolver: $sourceResolver,
+        ));
 
         $deferred = ($queryField->resolveFn)(null, [], null, $this->createStub(ResolveInfo::class));
 

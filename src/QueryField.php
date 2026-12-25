@@ -9,12 +9,10 @@ use GraphQL\Deferred;
 use GraphQL\Executor\Promise\Adapter\SyncPromise;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\ListOfType;
-use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 /**
@@ -24,40 +22,32 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
  */
 final class QueryField extends FieldDefinition
 {
-    /**
-     * @deprecated Use {@see fromFieldDescriptor()}; in GraphQLite 9 the constructor takes the descriptor.
-     *
-     * @param OutputType&Type $type
-     * @param array<string, ParameterInterface> $arguments Indexed by argument name.
-     * @param ResolverInterface $originalResolver A pointer to the resolver being called (but not wrapped by any field middleware)
-     * @param callable $resolver The resolver actually called
-     */
-    public function __construct(
-        string $name,
-        OutputType $type,
-        array $arguments,
-        ResolverInterface $originalResolver,
-        callable $resolver,
-        string|null $description,
-        string|null $deprecationReason,
-    )
+    public function __construct(QueryFieldDescriptor $descriptor)
     {
+        $name = $descriptor->getName();
+        $parameters = $descriptor->getParameters();
+        $resolver = $descriptor->getResolver();
+        $originalResolver = $descriptor->getOriginalResolver();
+
         $config = [
             'name' => $name,
-            'type' => $type,
-            'args' => InputTypeUtils::getInputTypeArgs($arguments),
+            'type' => $descriptor->getType(),
+            'args' => InputTypeUtils::getInputTypeArgs($parameters),
+            'complexity' => $descriptor->getComplexity(),
+            'astNode' => $descriptor->getAstNode(),
         ];
+        $description = DescriptionResolver::appendItems($descriptor->getDescription(), $descriptor->getDescriptionItems());
         if ($description) {
             $config['description'] = $description;
         }
-        if ($deprecationReason) {
-            $config['deprecationReason'] = $deprecationReason;
+        if ($descriptor->getDeprecationReason()) {
+            $config['deprecationReason'] = $descriptor->getDeprecationReason();
         }
 
         $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver, $wrapMissingArgument) {
-            $toPassArgs = ResolveUtils::resolveParameters($arguments, $source, $args, $context, $info, $wrapMissingArgument);
+        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
+            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {
                 $result = $resolver($source, ...$args);
@@ -113,24 +103,6 @@ final class QueryField extends FieldDefinition
         }
 
         ResolveUtils::assertInnerReturnType($result, $type);
-    }
-
-    /** In GraphQLite 9 `new QueryField($descriptor)` replaces this. */
-    public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
-    {
-        $field = new self(
-            $fieldDescriptor->getName(),
-            $fieldDescriptor->getType(),
-            $fieldDescriptor->getParameters(),
-            $fieldDescriptor->getOriginalResolver(),
-            $fieldDescriptor->getResolver(),
-            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->getDeprecationReason(),
-        );
-        $field->complexityFn = $fieldDescriptor->getComplexity();
-        $field->astNode = $fieldDescriptor->getAstNode();
-
-        return $field;
     }
 
     /**

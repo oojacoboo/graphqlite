@@ -79,14 +79,14 @@ final class RemovedInV9Test extends TestCase
         $notices = $this->collectDeprecations(function (): void {
             $descriptor = $this->inputFieldDescriptor();
 
-            $field = InputField::fromFieldDescriptor($descriptor->withDescription('Text')->withUndefinedWhenOmitted(true));
+            $field = new InputField($descriptor->withDescription('Text')->withUndefinedWhenOmitted(true));
             $this->assertSame('Text', $field->description);
             $this->assertSame('Untitled', $field->defaultValue);
             $this->assertTrue($field->isUndefinedWhenOmitted());
 
             $nullable = $descriptor->getType();
             $this->assertInstanceOf(NonNull::class, $nullable);
-            $optional = InputField::fromFieldDescriptor($descriptor->withType($nullable->getWrappedType())->withHasDefaultValue(false));
+            $optional = new InputField($descriptor->withType($nullable->getWrappedType())->withHasDefaultValue(false));
             $this->assertFalse($optional->defaultValueExists());
 
             $this->assertSame([], $this->directiveRegistry()->webonyxDirectives());

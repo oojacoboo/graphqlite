@@ -323,7 +323,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()` | An exception of your own |
 | notice | `$location->isTypeSystem()` | `! $location->isExecutable()`. In 9 every location left in the enum is a type system one. |
 | tag | `$input->isUpdate()` | Look at the types of the fields |
-| tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name. In 9 `getDefaultValue()` is null for a setter: to publish a default for one, call `withDefaultValue()` as well as `withHasDefaultValue(true)`. |
+| tag | `$descriptor->isUpdate()`, and positional arguments after the fifth of `new QueryFieldDescriptor()` and `new InputFieldDescriptor()` | Remove the call; pass the arguments after `$parameters` by name. In 9 `getDefaultValue()` is null for a setter: to publish a default for one, call `withDefaultValue()` as well as `withHasDefaultValue(true)`. |
 | notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withHasDefaultValue(false)` |
 | tag | `$inputTypeGenerator->mapInput($class, $name, $description, false)`, `$fieldsBuilder->getInputFields($class, $name, false)` | In 9 without the last argument. Never pass it by name. |
 | tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String', hasDefaultValue: true)`. `hasDefaultValue: true` keeps the null default that `$isNullable` gave; leave it out for a property whose type contains `Undefined`. |
@@ -342,7 +342,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | A resolver wrapper on a field of an `#[ExtendType]` class gets the source twice: `fn ($source, $sourceAgain, $name)` | In 9 once: `fn ($source, $name)`. For both, with `$parameters = $descriptor->getParameters()`: `fn ($source, ...$arguments)` where the values are `count($arguments) > count($parameters) ? array_slice($arguments, 1) : $arguments` |
 | none | `$resolver->executionSource($source)` is the type class for those fields | In 9 it is the source. Use `$resolver->callable()[0]` for the instance. |
 | tag | `QueryField::fromFieldDescriptor($d)`, `InputField::fromFieldDescriptor($d)` | A middleware returns the descriptor. Elsewhere, in 9 `new QueryField($d)`, `new InputField($d)`. |
-| tag | `$descriptor->isForConstructorHydration()` | `$descriptor->getOriginalResolver() instanceof SourceConstructorParameterResolver` |
+| tag | `$descriptor->isForConstructorHydration()`, `withForConstructorHydration()` and the argument `forConstructorHydration:` | `$descriptor->getOriginalResolver() instanceof SourceConstructorParameterResolver`. In 9 pass that resolver as the original one. |
 | tag | `$descriptor->with(name: 'x', type: $type)` | `$descriptor->withName('x')->withType($type)` |
 | none | The text of the error for a missing argument in a nested factory | In 9 it also names the field the factory is used in; match on the class |
 | new | `class AppContext implements ContextInterface` | `class AppContext`: any object, new for each operation |

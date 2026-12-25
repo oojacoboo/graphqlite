@@ -9,6 +9,7 @@ use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputObjectType;
+use TheCodingMachine\GraphQLite\Undefined;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function array_key_exists;
@@ -22,7 +23,6 @@ class InputTypeParameter implements InputTypeParameterInterface
         private readonly string|null $description,
         private readonly bool $hasDefaultValue,
         private readonly mixed $defaultValue,
-        private readonly bool $defaultValueImplicit,
         private readonly ArgumentResolver $argumentResolver,
         private readonly bool $refusesNull = false,
         private readonly bool $acceptsUndefined = false,
@@ -75,18 +75,18 @@ class InputTypeParameter implements InputTypeParameterInterface
         // query is executed. Unlike regular defaults, this one shouldn't be treated as such -
         // because GraphQL itself doesn't have a concept of undefined values, at least not on Schema level.
         // It would fail to serialize during printing/introspection.
-        return $this->hasDefaultValue && ! $this->defaultValueImplicit;
+        return $this->hasDefaultValue && $this->defaultValue !== Undefined::VALUE;
     }
 
     public function getDefaultValue(): mixed
     {
-        return ! $this->defaultValueImplicit ? $this->defaultValue : null;
+        return $this->defaultValue !== Undefined::VALUE ? $this->defaultValue : null;
     }
 
     /** Whether an omitted value resolves to Undefined, a default GraphQL can't print */
     public function isDefaultValueUndefined(): bool
     {
-        return $this->hasDefaultValue && $this->defaultValueImplicit;
+        return $this->hasDefaultValue && $this->defaultValue === Undefined::VALUE;
     }
 
     /** Whether the receiving PHP type contains Undefined */

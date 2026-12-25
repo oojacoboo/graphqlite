@@ -1257,7 +1257,6 @@ class FieldsBuilder
                 resolver: $resolver,
                 originalResolver: $resolver,
                 parameters: [$inputProperty->getName() => $inputProperty],
-                forConstructorHydration: $forConstructorHydration,
                 description: $description !== null ? trim($description) : null,
                 descriptionItems: $descriptionItems,
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
@@ -1290,7 +1289,7 @@ class FieldsBuilder
             }
         }
 
-        return QueryField::fromFieldDescriptor($field);
+        return new QueryField($field);
     }
 
     /** The input field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
@@ -1303,7 +1302,7 @@ class FieldsBuilder
             }
         }
 
-        return InputField::fromFieldDescriptor($field);
+        return new InputField($field);
     }
 
     /**

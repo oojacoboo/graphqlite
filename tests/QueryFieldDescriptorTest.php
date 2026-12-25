@@ -29,7 +29,7 @@ class QueryFieldDescriptorTest extends TestCase
         self::assertSame(['Audience: librarians', 'Cost: complexity = 5'], $descriptor->getDescriptionItems());
         self::assertSame(
             "Explicit\n\n- Audience: librarians\n- Cost: complexity = 5",
-            QueryField::fromFieldDescriptor($descriptor)->description,
+            (new QueryField($descriptor))->description,
         );
     }
 }

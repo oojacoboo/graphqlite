@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\InputObjectField;
-use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
+use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 /**
@@ -24,43 +23,34 @@ final class InputField extends InputObjectField
     /** @var callable */
     private $resolve;
 
-    /**
-     * @deprecated Use {@see fromFieldDescriptor()}; in GraphQLite 9 the constructor takes the descriptor.
-     *
-     * @param (Type&InputType) $type
-     * @param array<string, ParameterInterface> $arguments Indexed by argument name.
-     * @param mixed|null $defaultValue the default value set for this field
-     */
-    public function __construct(
-        string $name,
-        InputType $type,
-        array $arguments,
-        private readonly ResolverInterface $originalResolver,
-        callable $resolver,
-        private bool $forConstructorHydration,
-        string|null $description,
-        bool $hasDefaultValue,
-        mixed $defaultValue,
-        private readonly bool $undefinedWhenOmitted = false,
-    ) {
+    private readonly ResolverInterface $originalResolver;
+
+    private readonly bool $undefinedWhenOmitted;
+
+    public function __construct(InputFieldDescriptor $descriptor)
+    {
+        $name = $descriptor->getName();
+        $parameters = $descriptor->getParameters();
+        $resolver = $descriptor->getResolver();
+        $originalResolver = $descriptor->getOriginalResolver();
+        $this->originalResolver = $originalResolver;
+        $this->undefinedWhenOmitted = $descriptor->isUndefinedWhenOmitted();
+
+        // All that is published, because the input type builds its fields again from their config
         $config = [
             'name' => $name,
-            'type' => $type,
-            'description' => $description,
+            'type' => $descriptor->getType(),
+            'description' => DescriptionResolver::appendItems($descriptor->getDescription(), $descriptor->getDescriptionItems()),
+            'astNode' => $descriptor->getAstNode(),
         ];
-
-        if ($hasDefaultValue) {
-            $config['defaultValue'] = $defaultValue;
+        if ($descriptor->hasDefaultValue()) {
+            $config['defaultValue'] = $descriptor->getDefaultValue();
         }
 
         $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver, $wrapMissingArgument) {
-            if ($this->forConstructorHydration) {
-                $toPassArgs = [$arguments[$this->name]->resolve($source, $args, $context, $info)];
-            } else {
-                $toPassArgs = ResolveUtils::resolveParameters($arguments, $source, $args, $context, $info, $wrapMissingArgument);
-            }
+        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
+            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $result = $resolver($source, ...$toPassArgs);
 
@@ -92,9 +82,10 @@ final class InputField extends InputObjectField
         ResolveUtils::assertInnerReturnType($input, $type);
     }
 
+    /** Whether the field gives a constructor parameter its value */
     public function forConstructorHydration(): bool
     {
-        return $this->forConstructorHydration;
+        return $this->originalResolver instanceof SourceConstructorParameterResolver;
     }
 
     /** Whether an omitted field hydrates its constructor parameter or property with Undefined */
@@ -130,27 +121,5 @@ final class InputField extends InputObjectField
         }
 
         return $property->getValue($source) !== null;
-    }
-
-    /** In GraphQLite 9 `new InputField($descriptor)` replaces this. */
-    public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
-    {
-        $field = new self(
-            $fieldDescriptor->getName(),
-            $fieldDescriptor->getType(),
-            $fieldDescriptor->getParameters(),
-            $fieldDescriptor->getOriginalResolver(),
-            $fieldDescriptor->getResolver(),
-            $fieldDescriptor->isForConstructorHydration(),
-            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->hasDefaultValue(),
-            $fieldDescriptor->getDefaultValue(),
-            $fieldDescriptor->isUndefinedWhenOmitted(),
-        );
-        $field->astNode = $fieldDescriptor->getAstNode();
-        // The input type builds its fields again from their config
-        $field->config['astNode'] = $field->astNode;
-
-        return $field;
     }
 }

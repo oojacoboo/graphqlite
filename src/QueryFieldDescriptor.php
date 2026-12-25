@@ -9,53 +9,34 @@ use GraphQL\Language\AST\FieldDefinitionNode;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\MagicPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourcePropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Utils\Cloneable;
 
-/**
- * A class that describes a field to be created.
- * To contains getters and setters to alter the field behaviour.
- * It is meant to be passed from middleware to middleware.
- */
-class QueryFieldDescriptor
+/** Describes a query, mutation, subscription or field of an output type before it is built */
+class QueryFieldDescriptor extends FieldDescriptor
 {
-    use Cloneable;
-
     /**
      * @param array<string, ParameterInterface> $parameters
-     * @param callable $resolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
      * @param (Closure(int, array<string, mixed>): int)|null $complexity
      */
     public function __construct(
-        private readonly string $name,
-        private readonly OutputType&Type $type,
-        private readonly mixed $resolver,
-        private readonly SourcePropertyResolver|MagicPropertyResolver|SourceMethodResolver|ServiceResolver $originalResolver,
-        private readonly array $parameters = [],
-        private readonly string|null $description = null,
-        private readonly string|null $deprecationReason = null,
-        private readonly MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
-        private readonly array $descriptionItems = [],
-        private readonly Closure|null $complexity = null,
-        private readonly FieldDefinitionNode|null $astNode = null,
-    )
-    {
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    public function withName(string $name): self
-    {
-        return $this->with(name: $name);
+        string $name,
+        private OutputType&Type $type,
+        callable $resolver,
+        private SourcePropertyResolver|MagicPropertyResolver|SourceMethodResolver|ServiceResolver $originalResolver,
+        array $parameters = [],
+        string|null $description = null,
+        private string|null $deprecationReason = null,
+        MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
+        array $descriptionItems = [],
+        private Closure|null $complexity = null,
+        private FieldDefinitionNode|null $astNode = null,
+    ) {
+        parent::__construct($name, $resolver, $parameters, $description, $middlewareAnnotations, $descriptionItems);
     }
 
     public function getType(): OutputType&Type
@@ -63,75 +44,12 @@ class QueryFieldDescriptor
         return $this->type;
     }
 
-    public function withType(OutputType&Type $type): self
+    public function withType(OutputType&Type $type): static
     {
-        return $this->with(type: $type);
-    }
+        $clone = clone $this;
+        $clone->type = $type;
 
-    /** @return array<string, ParameterInterface> */
-    public function getParameters(): array
-    {
-        return $this->parameters;
-    }
-
-    /** @param array<string, ParameterInterface> $parameters */
-    public function withParameters(array $parameters): self
-    {
-        return $this->with(parameters: $parameters);
-    }
-
-    public function getDescription(): string|null
-    {
-        return $this->description;
-    }
-
-    public function withDescription(string|null $description): self
-    {
-        return $this->with(description: $description);
-    }
-
-    /** @return list<string> */
-    public function getDescriptionItems(): array
-    {
-        return $this->descriptionItems;
-    }
-
-    /**
-     * Appends a metadata item, rendered as a Markdown list after the description
-     *
-     * Items keep the order they were added in and survive {@see withDescription()}.
-     */
-    public function withAddedDescriptionItem(string $item): self
-    {
-        return $this->with(descriptionItems: [...$this->descriptionItems, $item]);
-    }
-
-    public function getDeprecationReason(): string|null
-    {
-        return $this->deprecationReason;
-    }
-
-    public function withDeprecationReason(string|null $deprecationReason): self
-    {
-        return $this->with(deprecationReason: $deprecationReason);
-    }
-
-    /** The attributes of the field, with or without a library interface */
-    public function getAttributes(): AttributeBag
-    {
-        return $this->middlewareAnnotations;
-    }
-
-    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations
-    {
-        return $this->middlewareAnnotations;
-    }
-
-    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
-    {
-        return $this->with(middlewareAnnotations: $middlewareAnnotations);
+        return $clone;
     }
 
     /**
@@ -142,18 +60,17 @@ class QueryFieldDescriptor
         return $this->originalResolver;
     }
 
-    /**
-     * Returns the callable that will be used to evaluate the field. This callable might have been modified to wrap
-     * the original callable.
-     */
-    public function getResolver(): callable
+    public function getDeprecationReason(): string|null
     {
-        return $this->resolver;
+        return $this->deprecationReason;
     }
 
-    public function withResolver(callable $resolver): self
+    public function withDeprecationReason(string|null $deprecationReason): static
     {
-        return $this->with(resolver: $resolver);
+        $clone = clone $this;
+        $clone->deprecationReason = $deprecationReason;
+
+        return $clone;
     }
 
     /** @return (Closure(int, array<string, mixed>): int)|null */
@@ -163,9 +80,12 @@ class QueryFieldDescriptor
     }
 
     /** @param Closure(int, array<string, mixed>): int $complexity Given the complexity of the child fields, and the arguments */
-    public function withComplexity(Closure $complexity): self
+    public function withComplexity(Closure $complexity): static
     {
-        return $this->with(complexity: $complexity);
+        $clone = clone $this;
+        $clone->complexity = $complexity;
+
+        return $clone;
     }
 
     /** Read from the published field by server-side code; the directives of the field are added to it */
@@ -174,8 +94,11 @@ class QueryFieldDescriptor
         return $this->astNode;
     }
 
-    public function withAstNode(FieldDefinitionNode $astNode): self
+    public function withAstNode(FieldDefinitionNode $astNode): static
     {
-        return $this->with(astNode: $astNode);
+        $clone = clone $this;
+        $clone->astNode = $astNode;
+
+        return $clone;
     }
 }
