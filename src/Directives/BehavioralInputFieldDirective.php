@@ -18,5 +18,6 @@ use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
  */
 interface BehavioralInputFieldDirective extends InputFieldDirective
 {
+    /** GraphQLite 9 has no $next: `applyToInputField(InputFieldDescriptor $field): InputFieldDescriptor|null`. */
     public function applyToInputField(InputFieldDescriptor $descriptor, InputFieldHandlerInterface $next): InputField|null;
 }

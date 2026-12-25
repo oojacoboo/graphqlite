@@ -28,12 +28,17 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns true if this type mapper can map the $className FQCN to a GraphQL type.
      *
+     * @deprecated Use `findClosestMatchingParent($className) !== null`. Removed in GraphQLite 9.
+     *
      * @param class-string<object> $className The class name to look for (this function looks into parent classes if the class does not match a type).
      */
     public function canMapClassToType(string $className): bool;
 
     /**
      * Maps a PHP fully qualified class name to a GraphQL type.
+     *
+     * $subType is removed in GraphQLite 9. An implementation for both versions gives it a default:
+     * `OutputType|null $subType = null`.
      *
      * @param class-string<object> $className The class name to look for (this function looks into parent classes if the class does not match a type).
      *
@@ -43,6 +48,9 @@ interface RecursiveTypeMapperInterface
 
     /**
      * Maps a PHP fully qualified class name to a GraphQL interface (or returns null if no interface is found).
+     *
+     * $subType is removed in GraphQLite 9. An implementation for both versions gives it a default:
+     * `OutputType|null $subType = null`.
      *
      * @param string      $className                                   The exact class name to look for (this function does not look into parent classes).
      * @param (OutputType&Type)|null $subType A subtype (if the main className is an iterator)
@@ -60,6 +68,9 @@ interface RecursiveTypeMapperInterface
 
     /**
      * Returns true if this type mapper can map the $className FQCN to a GraphQL input type.
+     *
+     * @deprecated Call {@see mapClassToInputType()} and catch {@see CannotMapTypeExceptionInterface}. Removed in
+     *     GraphQLite 9.
      */
     public function canMapClassToInputType(string $className): bool;
 
@@ -83,6 +94,8 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns true if this type mapper can map the $typeName GraphQL name to a GraphQL type.
      *
+     * @deprecated Call {@see mapNameToType()} and catch {@see TypeNotFoundException}. Removed in GraphQLite 9.
+     *
      * @param string $typeName The name of the GraphQL type
      */
     public function canMapNameToType(string $typeName): bool;
@@ -103,6 +116,8 @@ interface RecursiveTypeMapperInterface
 
     /**
      * Generates an object type from an interface type (in case no object type maps this interface)
+     *
+     * @deprecated In GraphQLite 9 mapClassToObjectType() replaces it.
      */
     public function getGeneratedObjectTypeFromInterfaceType(MutableInterfaceType $type): MutableObjectType;
 }

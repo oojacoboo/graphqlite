@@ -15,12 +15,12 @@ Attributes are listed in alphabetical order.
 
 The `#[Assertion]` attribute  is available in the *thecodingmachine/graphqlite-symfony-validator-bridge* third party package.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorator]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorate]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
-*constraint*   | *yes       | attribute | One (or many) Symfony validation attributes.
+for            | *no*       | string | Names the parameter when the attribute is on the method, which is deprecated. Put the attribute on the parameter instead.
+*constraint*   | *yes*      | attribute | One (or many) Symfony validation attributes.
 
 ## #[Autowire]
 
@@ -32,7 +32,7 @@ Useful to inject services directly into `#[Field]` method arguments.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
+for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 *identifier*   | *no*       | string | The identifier of the service to fetch. This is optional. Please avoid using this attribute as this leads to a "service locator" anti-pattern.
 
 ## #[Cost]
@@ -66,7 +66,7 @@ GraphQL enum value.
 **Schema exposure**: the moment any case of a `#[Type]`-mapped enum carries `#[EnumValue]`, the
 enum is in opt-in mode and only annotated cases are exposed; unannotated cases are hidden. An
 enum with no `#[EnumValue]` on any case stays in legacy mode (every case exposed) and triggers a
-deprecation notice. See [enum value descriptions](descriptions.md#enum-value-descriptions).
+deprecation notice; GraphQLite 9 refuses it. See [enum value descriptions](descriptions.md#enum-value-descriptions).
 
 Attribute         | Compulsory | Type   | Definition
 ------------------|------------|--------|-----------
@@ -142,6 +142,10 @@ description                   | *no*       | string        | Field description d
 
 ## #[HideIfUnauthorized]
 
+<div class="alert alert--warning">This attribute is deprecated, and refused in GraphQLite 9. Without it, <code>#[Logged]</code>,
+<code>#[Right]</code> and <code>#[Security]</code> answer with an error. To leave a field out of the schema, return null from a
+<a href="field-middlewares">field middleware</a>.</div>
+
 <div class="alert alert--warning">This attribute only works when a Schema is used to handle exactly one use request.
 If you serve your GraphQL API from long-running standalone servers (like Laravel Octane, Swoole, RoadRunner etc) and
 share the same Schema instance between multiple requests, please avoid using #[HideIfUnauthorized]: a query, mutation or
@@ -160,7 +164,7 @@ Removes [an argument from the GraphQL schema](input-types.mdx#ignoring-some-para
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter to hide
+for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 
 ## #[InjectUser]
 
@@ -173,7 +177,7 @@ See [the authentication and authorization page](authentication-authorization.mdx
 
 Attribute      | Compulsory | Type   | Definition
 ---------------|------------|--------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
+for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 
 ## #[Input]
 
@@ -186,7 +190,7 @@ Attribute      | Compulsory | Type   | Definition
 name           | *no*       | string | The name of the GraphQL input type generated. If not passed, the name of the class with suffix "Input" is used. If the class ends with "Input", the "Input" suffix is not added.
 description    | *no*       | string | Description of the input type in the documentation. If not passed, PHP doc comment is used.
 default        | *no*       | bool   | Name of the input type represented in your GraphQL schema. Defaults to `true` *only if* the name is not specified. If `name` is specified, this will default to `false`, so must also be included for `true` when `name` is used.
-update         | *no*       | bool   | Deprecated. `#[Input(update: true)]` still works for compatibility, but for partial updates you should prefer nullable fields with `Undefined` so omitted values can be distinguished from explicit `null`.
+update         | *no*       | bool   | Deprecated, and refused in GraphQLite 9. For partial updates, write a separate input class whose optional fields are typed with [`Undefined`](input-types.mdx#optional-input-fields).
 
 ## #[Logged]
 
@@ -209,7 +213,7 @@ name           | *yes*       | string | The name of the field.
 phpType     | *no*(*)       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If not set, no description will be shown.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
 
 (*) **Note**: `outputType` and `phpType` are mutually exclusive. You MUST provide one of them.
 
@@ -292,7 +296,8 @@ name           | *yes*       | string | The name of the field.
 phpType        | *no*       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If it's empty PHP doc comment of the method in the source class is used instead.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`. Needs GraphQLite 8.6; earlier releases ignore the list.
+parameterAttributes | *no*  | array\<string, array\<object\>\>  | The attributes that apply to a parameter of the method, with the name of the parameter as the key. Needs GraphQLite 8.6.
 
 **Note**: `outputType` and `phpType` are mutually exclusive.
 
@@ -320,7 +325,7 @@ Attribute      | Compulsory | Type | Definition
 class          | *no*       | string | The targeted class/enum for the actual type. If no "class" attribute is passed, the type applies to the current class/enum. The current class/enum is assumed to be an entity (not service). If the "class" attribute *is passed*, [the class/enum annotated with `#[Type]` becomes a service](external-type-declaration.mdx).
 name           | *no*       | string | The name of the GraphQL type generated. If not passed, the name of the class is used. If the class ends with "Type", the "Type" suffix is removed
 default        | *no*       | bool   | Defaults to *true*. Whether the targeted PHP class should be mapped by default to this type.
-external       | *no*       | bool   | Whether this is an [external type declaration](external-type-declaration.mdx) or not. You usually do not need to use this attribute since this value defaults to true if a "class" attribute is set. This is only useful if you are declaring a type with no PHP class mapping using the "name" attribute.
+external       | *no*       | bool   | Deprecated, and refused in GraphQLite 9. A type is [external](external-type-declaration.mdx) when it names a class.
 description    | *no*       | string | Description of the GraphQL type in the schema documentation. When omitted, the class docblock summary is used (see [schema descriptions](descriptions.md)). An explicit empty string `''` deliberately suppresses the docblock fallback.
 
 ## #[UseInputType]
@@ -331,5 +336,5 @@ Used to override the GraphQL input type of a PHP parameter.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
+for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 *inputType*    | *yes*      | string | The GraphQL input type to force for this input field

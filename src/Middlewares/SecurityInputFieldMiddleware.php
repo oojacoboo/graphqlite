@@ -28,6 +28,9 @@ use function is_bool;
 /**
  * A field input middleware that reads "Security" Symfony annotations.
  * it is the equivalent to the SecurityFieldMiddleware.
+ *
+ * @deprecated Call setAuthenticationService() and setAuthorizationService() on SchemaFactory, which adds the checks.
+ *     Removed in GraphQLite 9.
  */
 class SecurityInputFieldMiddleware implements InputFieldMiddlewareInterface
 {

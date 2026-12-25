@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 
+use function class_alias;
+
 /**
  * Attaches GraphQL metadata to an individual enum case.
  *
@@ -50,3 +52,5 @@ final class EnumValue
     ) {
     }
 }
+
+class_alias(EnumValue::class, 'TheCodingMachine\GraphQLite\Attributes\EnumValue');

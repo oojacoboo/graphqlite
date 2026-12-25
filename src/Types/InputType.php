@@ -23,7 +23,10 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
     /** @var InputField[] */
     private array $inputFields = [];
 
-    /** @param class-string<object> $className */
+    /**
+     * @param class-string<object> $className
+     * @param bool $isUpdate Removed in GraphQLite 9, where the arguments after it move up
+     */
     public function __construct(
         private string $className,
         string $inputName,
@@ -39,6 +42,10 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
 
         $fields = function () use ($isUpdate, $inputName, $className, $fieldsBuilder) {
             $inputFields = $fieldsBuilder->getInputFields($className, $inputName, $isUpdate);
+
+            // webonyx calls this closure again in assertValid()
+            $this->constructorInputFields = [];
+            $this->inputFields = [];
 
             $fieldConfigs = [];
             foreach ($inputFields as $field) {

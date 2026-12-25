@@ -87,19 +87,21 @@ to successfully expose a different set of fields based on the query context.
 
 ## Extending a non-default type
 
-If you want to extend a type using the `#[ExtendType]` attribute and if this type is declared as non-default,
-you need to target the type by name instead of by class.
-
-So instead of writing:
+`#[ExtendType(class: Product::class)]` adds fields to the default type of the class, "Product" here. To add a field to a
+non-default type, declare it on the class that has the `#[Type]` attribute of that type:
 
 ```php
-#[ExtendType(class: Product::class)]
+#[Type(class: Product::class, name: "LimitedProduct", default: false)]
+#[SourceField(name: "name")]
+class LimitedProductType
+{
+    #[Field]
+    public function getLabel(Product $product): string
+    {
+        return strtoupper($product->getName());
+    }
+}
 ```
 
-you will write:
-
-```php
-#[ExtendType(name: "LimitedProduct")]
-```
-
-Notice how we use the "name" attribute instead of the "class" attribute in the `#[ExtendType]` attribute.
+Don't use `#[ExtendType(name: "LimitedProduct")]` for this before GraphQLite 9: it adds the fields to "Product" as well, and
+raises a deprecation notice.

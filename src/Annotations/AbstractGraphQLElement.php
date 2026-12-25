@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations;
 
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+
+use function class_alias;
+use function get_debug_type;
+use function strrpos;
+use function substr;
+
 /**
  * Shared base for every attribute that declares an invokable GraphQL schema element with a
  * return type — {@see Query}, {@see Mutation}, {@see Subscription}, and {@see Field}. Each of
@@ -28,6 +35,16 @@ abstract class AbstractGraphQLElement
         $this->outputType  = $outputType ?? $attributes['outputType'] ?? null;
         $this->name        = $name ?? $attributes['name'] ?? null;
         $this->description = $description ?? $attributes['description'] ?? null;
+
+        $class = get_debug_type($this);
+        Deprecation::arrayArgument(
+            substr($class, (int) strrpos('\\' . $class, '\\')),
+            $attributes,
+            $this instanceof Field
+                ? ['name', 'outputType', 'for', 'description', 'inputType']
+                : ['name', 'outputType', 'description'],
+            refused: $this instanceof Field ? ['prefetchMethod'] : [],
+        );
     }
 
     /**
@@ -60,3 +77,5 @@ abstract class AbstractGraphQLElement
         return $this->description;
     }
 }
+
+class_alias(AbstractGraphQLElement::class, 'TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement');

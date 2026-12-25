@@ -29,6 +29,7 @@ use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\EnumType;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use UnitEnum;
 
@@ -39,9 +40,6 @@ use function assert;
 use function enum_exists;
 use function ltrim;
 use function sprintf;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
 
 /**
  * Maps an enum class to a GraphQL type (only available in PHP>=8.1)
@@ -55,6 +53,10 @@ class EnumTypeMapper implements RootTypeMapperInterface
     /** @var array<string, class-string<UnitEnum>> */
     private array $nameToClassMapping;
 
+    /**
+     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
+     * them is optional.
+     */
     public function __construct(
         private readonly RootTypeMapperInterface $next,
         private readonly AnnotationReader $annotationReader,
@@ -253,33 +255,17 @@ class EnumTypeMapper implements RootTypeMapperInterface
     }
 
     /**
-     * Emits a deprecation notice when a GraphQL-mapped enum declares zero {@see EnumValue}
-     * attributes across its cases — the signal that the developer has not yet engaged with the
-     * per-case opt-in model.
-     *
-     * `#[EnumValue]` is now the per-case exposure toggle. As soon as an enum carries the attribute
-     * on at least one case it enters opt-in mode: only the annotated cases are exposed and every
-     * unannotated case is hidden from the schema (mirroring `#[Field]`'s opt-in model on classes).
-     * A fully-unannotated enum stays in legacy mode — every case is still exposed — and this notice
-     * fires to flag that the enum has not opted in, so a future major release that makes the
-     * attribute mandatory would otherwise hide all of its cases.
-     *
-     * Partial annotation is deliberately silent: leaving a case unannotated is now the supported
-     * mechanism for keeping it out of the public schema, so it must not itself produce an advisory.
+     * An enum with #[EnumValue] on some of its cases is silent: leaving a case out is how it is hidden.
      *
      * @param class-string<UnitEnum> $enumClass
      */
     private function warnEnumHasNoEnumValueAttribute(string $enumClass): void
     {
-        trigger_error(
-            sprintf(
-                'Enum "%s" is mapped to a GraphQL enum type but declares no #[EnumValue] attributes on any case. '
-                . 'Every case is exposed in legacy mode; adding #[EnumValue] to any case switches the enum to opt-in mode, where only annotated cases are exposed and unannotated ones are hidden (mirroring #[Field]\'s opt-in model on classes). '
-                . 'Add #[EnumValue] to every case you want exposed. Omit it only from cases you want hidden from the public schema.',
-                $enumClass,
-            ),
-            E_USER_DEPRECATED,
-        );
+        Deprecation::once(sprintf(
+            'Enum "%s" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. '
+            . 'Add #[EnumValue] to every case you want in the schema.',
+            $enumClass,
+        ));
     }
 
     private function getTypeName(ReflectionClass $reflectionClass): string

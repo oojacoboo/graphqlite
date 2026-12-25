@@ -45,6 +45,7 @@ class SnapshotClassFinderComputedCache implements ClassFinderComputedCache
     /** @var WeakMap<ClassFinder, array<string, list<ReflectionClass<object>>>> Classes by path of the changed file */
     private readonly WeakMap $changedClasses;
 
+    /** GraphQLite 9 requires `$modificationTimes`; make a new one for each schema build. */
     public function __construct(
         private readonly CacheInterface $cache,
         private readonly ModificationTimes|null $modificationTimes = null,

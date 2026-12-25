@@ -8,7 +8,10 @@ use Attribute;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_key_exists;
+use function class_alias;
 use function class_exists;
 use function interface_exists;
 use function ltrim;
@@ -49,6 +52,23 @@ class Type implements TypeInterface
         bool|null $useEnumValues = null,
         string|null $description = null,
     ) {
+        if ($external !== null || array_key_exists('external', $attributes)) {
+            Deprecation::once(
+                ($external ?? $attributes['external']) === false && ($class ?? $attributes['class'] ?? null) !== null
+                    ? '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type '
+                        . 'that names no class is its own class.'
+                    : '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it '
+                        . 'names a class.',
+            );
+        }
+
+        Deprecation::arrayArgument(
+            'Type',
+            $attributes,
+            ['class', 'name', 'default', 'useEnumValues', 'description'],
+            refused: ['external'],
+        );
+
         $external = $external ?? $attributes['external'] ?? null;
         $class = $class ?? $attributes['class'] ?? null;
         if ($class !== null) {
@@ -74,6 +94,8 @@ class Type implements TypeInterface
     /**
      * Returns the fully qualified class name of the targeted class.
      *
+     * Answers null in GraphQLite 9 when the type is its own class, which {@see isSelfType()} tells in both.
+     *
      * @return class-string<object>
      */
     public function getClass(): string
@@ -85,6 +107,7 @@ class Type implements TypeInterface
         return $this->class;
     }
 
+    /** @deprecated Pass the class to the constructor. Removed in GraphQLite 9. */
     public function setClass(string $className): void
     {
         $className = ltrim($className, '\\');
@@ -144,3 +167,5 @@ class Type implements TypeInterface
         return $this->description;
     }
 }
+
+class_alias(Type::class, 'TheCodingMachine\GraphQLite\Attributes\Type');

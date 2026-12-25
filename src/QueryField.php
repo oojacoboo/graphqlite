@@ -34,6 +34,8 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 final class QueryField extends FieldDefinition
 {
     /**
+     * @deprecated Use {@see fromFieldDescriptor()}; in GraphQLite 9 the constructor takes the descriptor.
+     *
      * @param OutputType&Type $type
      * @param array<string, ParameterInterface> $arguments Indexed by argument name.
      * @param ResolverInterface $originalResolver A pointer to the resolver being called (but not wrapped by any field middleware)
@@ -169,6 +171,7 @@ final class QueryField extends FieldDefinition
         );
     }
 
+    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new QueryField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();
@@ -182,6 +185,8 @@ final class QueryField extends FieldDefinition
 
     /**
      * Casts parameters array into an array of arguments ready to be passed to the resolver.
+     *
+     * @deprecated In GraphQLite 9 ResolveUtils::resolveParameters() replaces it.
      *
      * @param ParameterInterface[] $parameters
      * @param array<string, mixed> $args

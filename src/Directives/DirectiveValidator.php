@@ -48,7 +48,7 @@ final class DirectiveValidator
                 continue;
             }
 
-            $locations = $directiveClass::definition()->locations;
+            $locations = DirectiveResolver::locations($directiveClass, $directiveClass::definition());
             if (in_array($location, $locations, true)) {
                 continue;
             }

@@ -7,7 +7,9 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function class_alias;
 use function class_exists;
 use function interface_exists;
 use function ltrim;
@@ -30,8 +32,8 @@ class ExtendType
         string|null $name = null,
         string|null $description = null,
     ) {
-        $className = isset($attributes['class']) ? ltrim($attributes['class'], '\\') : null;
-        $className = $className ?? $class;
+        $className = $attributes['class'] ?? $class;
+        $className = $className === null ? null : ltrim($className, '\\');
         if ($className !== null && ! class_exists($className) && ! interface_exists($className)) {
             throw ClassNotFoundException::couldNotFindClass($className);
         }
@@ -41,6 +43,8 @@ class ExtendType
         if (! $this->class && ! $this->name) {
             throw new BadMethodCallException('In attribute #[ExtendType], missing one of the compulsory parameter "class" or "name".');
         }
+
+        Deprecation::arrayArgument('ExtendType', $attributes, ['class', 'name', 'description']);
     }
 
     /**
@@ -72,3 +76,5 @@ class ExtendType
         return $this->description;
     }
 }
+
+class_alias(ExtendType::class, 'TheCodingMachine\GraphQLite\Attributes\ExtendType');

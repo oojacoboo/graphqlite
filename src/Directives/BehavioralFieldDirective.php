@@ -18,5 +18,6 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
  */
 interface BehavioralFieldDirective extends FieldDirective
 {
+    /** GraphQLite 9 has no $next: `applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor|null`. */
     public function applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): FieldDefinition|null;
 }

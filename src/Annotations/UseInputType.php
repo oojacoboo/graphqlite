@@ -6,7 +6,9 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function class_alias;
 use function is_string;
 use function ltrim;
 
@@ -29,6 +31,8 @@ class UseInputType implements ParameterAnnotationInterface
         $values = $inputType;
         if (is_string($values)) {
             $values = ['inputType' => $values];
+        } else {
+            Deprecation::arrayArgument('UseInputType', $values, ['inputType']);
         }
         if (is_string($for) && $for !== '') {
             $values['for'] = $for;
@@ -42,6 +46,7 @@ class UseInputType implements ParameterAnnotationInterface
         }
 
         $this->for = ltrim($values['for'], '$');
+        Deprecation::forArgument('UseInputType', $this->for);
     }
 
     public function getTarget(): string
@@ -57,3 +62,5 @@ class UseInputType implements ParameterAnnotationInterface
         return $this->inputType;
     }
 }
+
+class_alias(UseInputType::class, 'TheCodingMachine\GraphQLite\Attributes\UseInputType');

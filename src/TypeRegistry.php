@@ -58,6 +58,16 @@ class TypeRegistry
         return $type;
     }
 
+    /**
+     * Forgets a type whose extension failed.
+     *
+     * @internal
+     */
+    public function unregisterType(string $typeName): void
+    {
+        unset($this->types[$typeName]);
+    }
+
     public function hasType(string $typeName): bool
     {
         return isset($this->types[$typeName]);

@@ -13,6 +13,8 @@ use TheCodingMachine\GraphQLite\NamingStrategy;
 
 class RootTypeMapperFactoryContextTest extends AbstractQueryProvider
 {
+    use CollectsDeprecations;
+
     const GLOB_TTL_SECONDS = 2;
 
     public function testContext(): void
@@ -47,5 +49,24 @@ class RootTypeMapperFactoryContextTest extends AbstractQueryProvider
         $this->assertSame($classFinder, $context->getClassFinder());
         $this->assertSame($classFinderComputedCache, $context->getClassFinderComputedCache());
         $this->assertSame($classBoundCache, $context->getClassBoundCache());
+
+        $this->assertSame($context->getTypeResolver(), $context->typeResolver);
+        $this->assertSame($context->getNamingStrategy(), $context->namingStrategy);
+        $this->assertSame($context->getTypeRegistry(), $context->typeRegistry);
+        $this->assertSame($context->getRecursiveTypeMapper(), $context->recursiveTypeMapper);
+        $this->assertSame($context->getContainer(), $context->container);
+        $this->assertSame($context->getCache(), $context->cache);
+        $this->assertSame($context->getClassFinder(), $context->classFinder);
+        $this->assertSame($context->getClassFinderComputedCache(), $context->classFinderComputedCache);
+
+        $notices = $this->collectDeprecations(static function () use ($context): void {
+            foreach (['getAnnotationReader', 'getClassBoundCache', 'getCache', 'getRecursiveTypeMapper', 'getContainer'] as $getter) {
+                $context->{$getter}();
+            }
+        });
+        $this->assertSame([
+            'getAnnotationReader() on a factory context is deprecated and removed in GraphQLite 9. Use AttributeReader.',
+            'getClassBoundCache() on a factory context is deprecated and removed in GraphQLite 9. Use $context->cache.',
+        ], $notices);
     }
 }

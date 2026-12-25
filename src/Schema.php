@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\Directive;
+use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\SchemaConfig;
+use GraphQL\Utils\InterfaceImplementations;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Types\RootObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
+use Throwable;
 
 /**
  * A GraphQL schema that takes into constructor argument a QueryProvider.
@@ -137,10 +140,17 @@ class Schema extends \GraphQL\Type\Schema
 
             // Unions and generated interfaces and objects have no name to look up until something that uses them is built.
             $isEverythingBuilt = true;
-            foreach ([$query, $mutation, $subscription] as $rootType) {
-                $rootType->getFields();
+            try {
+                foreach ([$query, $mutation, $subscription] as $rootType) {
+                    $rootType->getFields();
+                }
+                $recursiveTypeMapper->getOutputTypes();
+            } catch (Throwable $e) {
+                // A later request would take a type that was not reached for one that does not exist
+                $isEverythingBuilt = false;
+
+                throw $e;
             }
-            $recursiveTypeMapper->getOutputTypes();
 
             return $rootTypeMapper->mapNameToType($name);
         });
@@ -158,5 +168,13 @@ class Schema extends \GraphQL\Type\Schema
         $typeResolver->registerSchema($this);
 
         parent::__construct($config);
+    }
+
+    public function getImplementations(InterfaceType $abstractType): InterfaceImplementations
+    {
+        // webonyx starts from an empty list and then builds every type, so a type that fails would leave the list empty.
+        $this->getTypeMap();
+
+        return parent::getImplementations($abstractType);
     }
 }

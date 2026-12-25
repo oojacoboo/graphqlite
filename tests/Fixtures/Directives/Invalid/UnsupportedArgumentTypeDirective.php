@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid;
 use Attribute;
 use stdClass;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 /** Non-scalar constructor arg; rejected by the resolver. */
@@ -22,7 +21,6 @@ final class UnsupportedArgumentTypeDirective implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'unsupportedArg',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
         );
     }
 }

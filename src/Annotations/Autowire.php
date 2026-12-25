@@ -6,7 +6,10 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function class_alias;
+use function is_array;
 use function is_string;
 use function ltrim;
 
@@ -34,7 +37,15 @@ class Autowire implements ParameterAnnotationInterface
             if (isset($values['for']) || $for !== null) {
                 $this->for = ltrim($for ?? $values['for'], '$');
             }
+            Deprecation::arrayArgument('Autowire', $values, ['identifier'], ['value' => 'identifier'], ['for']);
         }
+
+        $for ??= is_array($params) ? $params['for'] ?? null : null;
+        if ($for === null) {
+            return;
+        }
+
+        Deprecation::forArgument('Autowire', ltrim($for, '$'));
     }
 
     public function getTarget(): string
@@ -50,3 +61,5 @@ class Autowire implements ParameterAnnotationInterface
         return $this->identifier;
     }
 }
+
+class_alias(Autowire::class, 'TheCodingMachine\GraphQLite\Attributes\Autowire');

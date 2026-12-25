@@ -218,11 +218,18 @@ PHP 8.1 introduced native support for Enums.  GraphQLite now also supports nativ
 #[Type]
 enum Status: string
 {
+    #[EnumValue]
     case ON = 'on';
+
+    #[EnumValue]
     case OFF = 'off';
+
+    #[EnumValue]
     case PENDING = 'pending';
 }
 ```
+
+`#[EnumValue]` publishes a case. See [enum value descriptions](descriptions.md#enum-value-descriptions).
 
 ```php
 /**

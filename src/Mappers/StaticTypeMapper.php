@@ -16,10 +16,12 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_keys;
 use function array_map;
 use function array_reduce;
+use function sprintf;
 
 /**
  * A simple implementation of the TypeMapperInterface that expects mapping to be passed in a setter.
@@ -89,6 +91,14 @@ final class StaticTypeMapper implements TypeMapperInterface
     {
         // TODO: add support for $subType
         if ($subType !== null) {
+            if (isset($this->types[$className])) {
+                Deprecation::once(sprintf(
+                    'A field returns %1$s together with an array and is published as a list. GraphQLite 9 publishes the type of %1$s. '
+                    . 'To keep the list, set outputType, or write %1$s<Item> in the docblock if the native return type is not nullable.',
+                    $className,
+                ));
+            }
+
             throw CannotMapTypeException::createForType($className);
         }
 

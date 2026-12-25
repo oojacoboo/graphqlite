@@ -43,25 +43,43 @@ class QueryFieldDescriptor
     public function withType($type): self  { /* ... */ }
     public function getParameters(): array  { /* ... */ }
     public function withParameters(array $parameters): self  { /* ... */ }
-    public function withCallable(callable $callable): self { /* ... */ }
-    public function withTargetMethodOnSource(?string $targetMethodOnSource): self { /* ... */ }
-    public function isInjectSource(): bool { /* ... */ }
-    public function withInjectSource(bool $injectSource): self { /* ... */ }
     public function getDescription(): ?string { /* ... */ }
     public function withDescription(?string $description): self { /* ... */ }
     public function getDescriptionItems(): array { /* ... */ }
     public function withAddedDescriptionItem(string $item): self { /* ... */ }
-    /** @deprecated Use withAddedDescriptionItem() */
-    public function withAddedDescriptionLines(string $description): self { /* ... */ }
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations { /* ... */ }
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self { /* ... */ }
+    public function getAttributes(): AttributeBag { /* ... */ }
     public function getOriginalResolver(): ResolverInterface { /* ... */ }
     public function getResolver(): callable { /* ... */ }
     public function withResolver(callable $resolver): self { /* ... */ }
 }
 ```
 
-The role of a middleware is to analyze the `QueryFieldDescriptor` and modify it (or to directly return a `FieldDefinition`).
+The role of a middleware is to analyze the `QueryFieldDescriptor` and modify it, then to pass it to the handler, which
+builds the field. Don't build the field yourself: GraphQLite 9 doesn't allow it, and 8.6 raises a deprecation notice when a
+middleware returns another field than the handler gave it.
+
+### Supporting GraphQLite 9
+
+In GraphQLite 9 a middleware gets no handler. It has one method that takes the descriptor and returns it, or `null` to leave
+the field out:
+
+```php
+public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null;
+```
+
+Put your code in that method now, and let `process()` call it. The same class then works in both versions. Since GraphQLite
+8.6, `SchemaFactory::addFieldMiddleware()` raises a deprecation notice for a middleware without `processField()`.
+
+```php
+public function process(QueryFieldDescriptor $descriptor, FieldHandlerInterface $handler): FieldDefinition|null
+{
+    $field = $this->processField($descriptor);
+
+    return $field === null ? null : $handler->handle($field);
+}
+```
+
+### Descriptions and hidden fields
 
 To publish metadata about a field (an access rule, a cost), add it with `withAddedDescriptionItem()` rather than
 editing the description: items are listed after the description as a Markdown list (see
@@ -85,9 +103,12 @@ using the name runs the field that declares it, without the guards of the rename
 
 ## Attributes parsing
 
-Take a look at the `QueryFieldDescriptor::getMiddlewareAnnotations()`.
+Take a look at the `QueryFieldDescriptor::getAttributes()`.
 
-It returns the list of attributes applied to your field that implements the `MiddlewareAnnotationInterface`.
+It returns an `AttributeBag` with the attributes applied to your field: those on the method or property, and those passed in the
+"attributes" argument of a `#[SourceField]` or `#[MagicField]`. Ask it for an attribute by class: `get()` returns the attribute, or
+`null` if the field doesn't have it, and `all()` returns a list, for an attribute that can be repeated. The class can be a parent class
+or an interface of the attribute.
 
 Let's imagine you want to add a `#[OnlyDebug]` attribute that displays a field/query/mutation only in debug mode (and
 hides the field in production). That could be useful, right?
@@ -98,15 +119,14 @@ First, we have to define the attribute.
 namespace App\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class OnlyDebug implements MiddlewareAnnotationInterface
+class OnlyDebug
 {
 }
 ```
 
-Apart from being a classical attribute, this class implements the `MiddlewareAnnotationInterface`. This interface is a "marker" interface. It does not have any methods. It is just used to tell GraphQLite that this attribute is to be used by middlewares.
+It's a regular PHP attribute; it doesn't have to implement or extend anything.
 
 Now, we can write a middleware that will act upon this attribute.
 
@@ -114,8 +134,9 @@ Now, we can write a middleware that will act upon this attribute.
 namespace App\Middlewares;
 
 use App\Annotations\OnlyDebug;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use GraphQL\Type\Definition\FieldDefinition;
+use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
+use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 /**
@@ -123,14 +144,9 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
  */
 class OnlyDebugFieldMiddleware implements FieldMiddlewareInterface
 {
-    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): ?FieldDefinition
+    public function processField(QueryFieldDescriptor $field): ?QueryFieldDescriptor
     {
-        $annotations = $queryFieldDescriptor->getMiddlewareAnnotations();
-
-        /**
-         * @var OnlyDebug $onlyDebug
-         */
-        $onlyDebug = $annotations->getAnnotationByType(OnlyDebug::class);
+        $onlyDebug = $field->getAttributes()->get(OnlyDebug::class);
 
         if ($onlyDebug !== null && !DEBUG) {
             // If the onlyDebug attribute is present, returns null.
@@ -138,8 +154,15 @@ class OnlyDebugFieldMiddleware implements FieldMiddlewareInterface
             return null;
         }
 
-        // Otherwise, let's continue the middleware pipe without touching anything.
-        return $fieldHandler->handle($queryFieldDescriptor);
+        // Otherwise, the field is published as it is.
+        return $field;
+    }
+
+    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): ?FieldDefinition
+    {
+        $field = $this->processField($queryFieldDescriptor);
+
+        return $field === null ? null : $fieldHandler->handle($field);
     }
 }
 ```
@@ -150,3 +173,17 @@ GraphQLite, you can register the field middleware using:
 ```php
 $schemaFactory->addFieldMiddleware(new OnlyDebugFieldMiddleware());
 ```
+
+Input fields work the same way, with an `InputFieldMiddlewareInterface` registered by `addInputFieldMiddleware()` and
+`InputFieldDescriptor::getAttributes()`. The method GraphQLite 9 calls is
+`processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null`.
+
+To read attributes outside a middleware, for instance from a class, use `AttributeReader`:
+
+```php
+use TheCodingMachine\GraphQLite\AttributeReader;
+
+$onlyDebug = AttributeReader::first(new ReflectionMethod(ProductController::class, 'products'), OnlyDebug::class);
+```
+
+`AttributeReader::all()` returns every attribute of the class instead of the first one.

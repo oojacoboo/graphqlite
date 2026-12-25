@@ -65,6 +65,9 @@ In order to find existing types, the schema is using *type mappers* (classes imp
 
 You need to make sure that one of these type mappers can return an instance of your type.
 
+If you write a type mapper that also adds fields to a type another mapper returned, or decorates an input type, implement
+`TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface` next to `TypeMapperInterface`.
+
 The easiest way is to use a `StaticTypeMapper`. Use this class to register custom output types.
 
 ```php
@@ -232,12 +235,15 @@ How do you get the `$next` type mapper? Through a factory:
 ```php
 class AnyScalarTypeMapperFactory implements RootTypeMapperFactoryInterface
 {
-    public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext $context): RootTypeMapperInterface
+    public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext|FactoryContext $context): RootTypeMapperInterface
     {
         return new AnyScalarTypeMapper($next);
     }
 }
 ```
+
+GraphQLite 9 passes a `TheCodingMachine\GraphQLite\FactoryContext` instead of a `RootTypeMapperFactoryContext`. With both types,
+the factory works in both versions; with the old one alone, GraphQLite 8.6 raises a deprecation notice.
 
 Now, you need to register this factory in your application, and we are done.
 

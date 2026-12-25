@@ -10,5 +10,9 @@ namespace TheCodingMachine\GraphQLite\Mappers\Root;
  */
 interface RootTypeMapperFactoryInterface
 {
+    /**
+     * GraphQLite 9 passes a FactoryContext; type `RootTypeMapperFactoryContext|FactoryContext $context` to support
+     * both versions.
+     */
     public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext $context): RootTypeMapperInterface;
 }

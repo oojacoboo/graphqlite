@@ -25,18 +25,19 @@ final class StaticClassListTypeMapperFactory implements TypeMapperFactoryInterfa
 
     public function create(FactoryContext $context): TypeMapperInterface
     {
-        $inputTypeUtils = new InputTypeUtils($context->getAnnotationReader(), $context->getNamingStrategy());
+        $annotationReader = $context->annotationReader();
+        $inputTypeUtils = new InputTypeUtils($annotationReader, $context->namingStrategy);
 
         return new ClassFinderTypeMapper(
             new StaticClassFinder($this->classList),
-            $context->getTypeGenerator(),
-            $context->getInputTypeGenerator(),
+            $context->typeGenerator,
+            $context->inputTypeGenerator,
             $inputTypeUtils,
-            $context->getContainer(),
-            $context->getAnnotationReader(),
-            $context->getNamingStrategy(),
-            $context->getRecursiveTypeMapper(),
-            $context->getClassFinderComputedCache(),
+            $context->container,
+            $annotationReader,
+            $context->namingStrategy,
+            $context->recursiveTypeMapper,
+            $context->classFinderComputedCache,
         );
     }
 }

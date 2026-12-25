@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
 
 #[Attribute(Attribute::TARGET_CLASS_CONSTANT)]
@@ -21,7 +20,6 @@ final class AnnotatedDirective implements BehavioralEnumValueDirective
     {
         return new DirectiveDefinition(
             name: 'annotated',
-            locations: [DirectiveLocation::ENUM_VALUE],
         );
     }
 

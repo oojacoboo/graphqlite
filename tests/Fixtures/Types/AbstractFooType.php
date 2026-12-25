@@ -11,8 +11,8 @@ use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 
 #[SourceField(name: 'test')]
-#[SourceField(name: 'testBool', annotations: [new Logged()])]
-#[SourceField(name: 'testRight', annotations: [new Right(name: 'FOOBAR')])]
+#[SourceField(name: 'testBool', attributes: [new Logged()])]
+#[SourceField(name: 'testRight', attributes: [new Right(name: 'FOOBAR')])]
 abstract class AbstractFooType
 {
     #[Field]

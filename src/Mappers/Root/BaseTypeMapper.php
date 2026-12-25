@@ -24,6 +24,7 @@ use phpDocumentor\Reflection\Type;
 use phpDocumentor\Reflection\Types\AbstractList;
 use phpDocumentor\Reflection\Types\Array_;
 use phpDocumentor\Reflection\Types\Boolean;
+use phpDocumentor\Reflection\Types\Collection;
 use phpDocumentor\Reflection\Types\Float_;
 use phpDocumentor\Reflection\Types\Integer;
 use phpDocumentor\Reflection\Types\Object_;
@@ -36,9 +37,13 @@ use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\ID;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Traversable;
 
 use function end;
+use function is_a;
 use function ltrim;
+use function sprintf;
 
 /**
  * Casts base GraphQL types (scalar, lists, DateTime, ID, UploadedFileInterface.
@@ -64,6 +69,9 @@ class BaseTypeMapper implements RootTypeMapperInterface
             /*if ($innerType === null) {
                 return $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);
             }*/
+            if ($type instanceof Collection) {
+                self::expectIterable($type);
+            }
 
             return GraphQLType::listOf($innerType);
         }
@@ -72,6 +80,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
         if ($type instanceof Generic && $type->getTypes() !== []) {
             $genericTypes = $type->getTypes();
             $innerType = $this->topRootTypeMapper->toGraphQLOutputType(end($genericTypes), $subType, $reflector, $docBlockObj);
+            self::expectIterable($type);
 
             return GraphQLType::listOf($innerType);
         }
@@ -82,6 +91,22 @@ class BaseTypeMapper implements RootTypeMapperInterface
         }
 
         return $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);
+    }
+
+    /** A generic class, which is a `Collection` with type-resolver 1 and a `Generic` with type-resolver 2 */
+    private static function expectIterable(Collection|Generic $type): void
+    {
+        $className = ltrim((string) $type->getFqsen(), '\\');
+        if ($className === '' || is_a($className, Traversable::class, true)) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '%s is published as a list, but %s is not iterable. GraphQLite 9 publishes the type of the class. To keep the '
+            . 'list, set outputType, or write Item[] and make the native type iterable or array.',
+            (string) $type,
+            $className,
+        ));
     }
 
     /**

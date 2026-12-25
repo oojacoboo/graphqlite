@@ -11,10 +11,14 @@ use function array_key_exists;
 /**
  * This works around the limitations of PHP 8.1 of being unable to clone readonly properties. This
  * has been fixed in the readonly amendments RFC, accepted for PHP 8.3, but for now this is the workaround.
+ *
+ * @deprecated Copy with() into your class, or write with*() methods of your own. Removed in GraphQLite 9.
  */
 trait Cloneable
 {
     /**
+     * Not public on the field descriptors in GraphQLite 9; call their withName(), withType() and the like there.
+     *
      * @param array<string, mixed> ...$values
      *
      * @phpcsSuppress SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint

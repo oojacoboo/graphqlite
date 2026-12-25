@@ -70,6 +70,8 @@ class PostType {
 ```
 
 When a `#[Prefetch]` attribute is detected on a parameter of `#[Field]` attribute, the method is called automatically.
+The operation needs a [context](other-frameworks.mdx#graphqlite-context): any object, new for each operation.
+
 The prefetch callable must be one of the following:
   - a static method in the same class: `#[Prefetch('prefetchMethod')]`
   - a static method in a different class: `#[Prefetch([OtherClass::class, 'prefetchMethod'])]`

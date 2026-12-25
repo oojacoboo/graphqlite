@@ -14,6 +14,9 @@ use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 
 /**
  * Middleware in charge of managing "Logged" and "Right" annotations.
+ *
+ * @deprecated Call setAuthenticationService() and setAuthorizationService() on SchemaFactory, which adds the checks.
+ *     Removed in GraphQLite 9.
  */
 class AuthorizationInputFieldMiddleware implements InputFieldMiddlewareInterface
 {

@@ -12,5 +12,9 @@ use TheCodingMachine\GraphQLite\InputFieldDescriptor;
  */
 interface InputFieldMiddlewareInterface
 {
+    /**
+     * @deprecated Add `processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null` and let this method
+     *     call it. Removed in GraphQLite 9.
+     */
     public function process(InputFieldDescriptor $inputFieldDescriptor, InputFieldHandlerInterface $inputFieldHandler): InputField|null;
 }

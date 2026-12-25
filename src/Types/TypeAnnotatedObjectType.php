@@ -14,6 +14,8 @@ use function get_parent_class;
 /**
  * An object type built from the Type annotation
  *
+ * @deprecated Check for a {@see MutableObjectType} whose getMappedClassName() is not null. Removed in GraphQLite 9.
+ *
  * @phpstan-import-type ObjectConfig from ObjectType
  */
 class TypeAnnotatedObjectType extends MutableObjectType

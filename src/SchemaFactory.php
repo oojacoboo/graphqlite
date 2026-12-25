@@ -14,6 +14,8 @@ use Kcs\ClassFinder\Finder\FinderInterface;
 use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
@@ -80,6 +82,7 @@ use TheCodingMachine\GraphQLite\Security\SecurityExpressionLanguageProvider;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\InputTypeValidatorInterface;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\NamespacedCache;
@@ -87,16 +90,20 @@ use TheCodingMachine\GraphQLite\Utils\NamespacedCache;
 use function array_reverse;
 use function array_walk_recursive;
 use function assert;
+use function class_alias;
+use function class_exists;
+use function get_cfg_var;
+use function get_debug_type;
 use function implode;
 use function is_object;
 use function md5;
+use function method_exists;
 use function preg_replace;
 use function serialize;
+use function sprintf;
 use function str_contains;
+use function str_starts_with;
 use function substr;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
 
 /**
  * A class to help getting started with GraphQLite.
@@ -104,6 +111,37 @@ use const E_USER_DEPRECATED;
  */
 class SchemaFactory
 {
+    /** What has the same name in the Annotations and the Attributes namespace */
+    private const ATTRIBUTES = [
+        'AbstractGraphQLElement',
+        'Autowire',
+        'Cost',
+        'Decorate',
+        'EnumValue',
+        'ExtendType',
+        'Factory',
+        'FailWith',
+        'Field',
+        'HideIfUnauthorized',
+        'HideParameter',
+        'InjectUser',
+        'Input',
+        'Logged',
+        'MagicField',
+        'Mutation',
+        'Prefetch',
+        'Query',
+        'Right',
+        'Security',
+        'SourceField',
+        'Subscription',
+        'Type',
+        'UseInputType',
+        'Exceptions\ClassNotFoundException',
+        'Exceptions\DuplicateDescriptionOnTypeException',
+        'Exceptions\InvalidParameterException',
+    ];
+
     /** @var array<int,string> */
     private array $namespaces = [];
 
@@ -162,24 +200,55 @@ class SchemaFactory
 
     private string $cacheNamespace;
 
+    /**
+     * @param ClassBoundCache|null $classBoundCache Removed in GraphQLite 9; choose {@see prodMode()} or {@see devMode()},
+     *     or wrap the PSR-16 cache you pass
+     */
     public function __construct(
         private readonly CacheInterface $cache,
         private readonly ContainerInterface $container,
         private ClassBoundCache|null $classBoundCache = null,
     ) {
         $this->cacheNamespace = substr(md5(InstalledVersions::getVersion('thecodingmachine/graphqlite') ?? ''), 0, 8);
+        self::declareNewNames();
+        self::noticeClassBoundCache($classBoundCache);
+    }
+
+    /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
+    private static function declareNewNames(): void
+    {
+        if (! get_cfg_var('opcache.preload')) {
+            return;
+        }
+
+        $names = [
+            'MissingAttributeException' => 'MissingAnnotationException',
+            'Attributes\TooManyAttributesException' => 'Annotations\TooManyAnnotationsException',
+        ];
+        foreach (self::ATTRIBUTES as $name) {
+            $names['Attributes\\' . $name] = 'Annotations\\' . $name;
+        }
+
+        foreach ($names as $newName => $oldName) {
+            if (! class_exists(__NAMESPACE__ . '\\' . $oldName, false) || class_exists(__NAMESPACE__ . '\\' . $newName, false)) {
+                continue;
+            }
+
+            class_alias(__NAMESPACE__ . '\\' . $oldName, __NAMESPACE__ . '\\' . $newName);
+        }
     }
 
     /**
      * Registers a namespace that can contain GraphQL controllers.
      *
-     * @deprecated Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace()
+     * @deprecated Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace().
+     *     Removed in GraphQLite 9.
      */
     public function addControllerNamespace(string $namespace): self
     {
-        trigger_error(
-            'Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace().',
-            E_USER_DEPRECATED,
+        Deprecation::once(
+            'Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in '
+            . 'GraphQLite 9.',
         );
 
         return $this->addNamespace($namespace);
@@ -188,13 +257,14 @@ class SchemaFactory
     /**
      * Registers a namespace that can contain GraphQL types.
      *
-     * @deprecated Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace()
+     * @deprecated Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace().
+     *     Removed in GraphQLite 9.
      */
     public function addTypeNamespace(string $namespace): self
     {
-        trigger_error(
-            'Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace().',
-            E_USER_DEPRECATED,
+        Deprecation::once(
+            'Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in '
+            . 'GraphQLite 9.',
         );
 
         return $this->addNamespace($namespace);
@@ -235,6 +305,15 @@ class SchemaFactory
      */
     public function addRootTypeMapperFactory(RootTypeMapperFactoryInterface $rootTypeMapperFactory): self
     {
+        $contextType = ((new ReflectionMethod($rootTypeMapperFactory, 'create'))->getParameters()[1] ?? null)?->getType();
+        if ($contextType instanceof ReflectionNamedType && $contextType->getName() === RootTypeMapperFactoryContext::class) {
+            Deprecation::once(sprintf(
+                '%s::create() takes a RootTypeMapperFactoryContext, which GraphQLite 9 replaces with FactoryContext. Type it '
+                . 'RootTypeMapperFactoryContext|FactoryContext to support both.',
+                get_debug_type($rootTypeMapperFactory),
+            ));
+        }
+
         $this->rootTypeMapperFactories[] = $rootTypeMapperFactory;
 
         return $this;
@@ -329,12 +408,15 @@ class SchemaFactory
         return $this;
     }
 
-    /** @deprecated setGlobTTL(null) or setGlobTTL(0) is equivalent to prodMode(), and any other values are equivalent to devMode() */
+    /**
+     * @deprecated setGlobTTL(null) or setGlobTTL(0) is equivalent to prodMode(), and any other values are equivalent to
+     *     devMode(). Removed in GraphQLite 9.
+     */
     public function setGlobTTL(int|null $globTTL): self
     {
-        trigger_error(
-            'Using SchemaFactory::setGlobTTL() is deprecated in favor of SchemaFactory::devMode() and SchemaFactory::prodMode().',
-            E_USER_DEPRECATED,
+        Deprecation::once(
+            'Using SchemaFactory::setGlobTTL() is deprecated in favor of SchemaFactory::devMode() and SchemaFactory::prodMode(). '
+            . 'Removed in GraphQLite 9.',
         );
 
         return $globTTL ? $this->devMode() : $this->prodMode();
@@ -342,9 +424,12 @@ class SchemaFactory
 
     /**
      * Set a custom class bound cache. By default in dev mode it looks at file modification times.
+     *
+     * @deprecated Choose {@see prodMode()} or {@see devMode()}, or wrap the PSR-16 cache you pass. Removed in GraphQLite 9.
      */
     public function setClassBoundCache(ClassBoundCache|null $classBoundCache): self
     {
+        self::noticeClassBoundCache($classBoundCache);
         $this->classBoundCache = $classBoundCache;
 
         return $this;
@@ -406,6 +491,14 @@ class SchemaFactory
      */
     public function addFieldMiddleware(FieldMiddlewareInterface $fieldMiddleware): self
     {
+        if (! method_exists($fieldMiddleware, 'processField') && ! self::isBuiltInMiddleware($fieldMiddleware)) {
+            Deprecation::once(sprintf(
+                '%s has no processField(). GraphQLite 9 calls processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null '
+                . 'instead of process(). Add it, and let process() call it.',
+                get_debug_type($fieldMiddleware),
+            ));
+        }
+
         $this->fieldMiddlewares[] = $fieldMiddleware;
 
         return $this;
@@ -416,6 +509,14 @@ class SchemaFactory
      */
     public function addInputFieldMiddleware(InputFieldMiddlewareInterface $inputFieldMiddleware): self
     {
+        if (! method_exists($inputFieldMiddleware, 'processInputField') && ! self::isBuiltInMiddleware($inputFieldMiddleware)) {
+            Deprecation::once(sprintf(
+                '%s has no processInputField(). GraphQLite 9 calls processInputField(InputFieldDescriptor $field): '
+                . 'InputFieldDescriptor|null instead of process(). Add it, and let process() call it.',
+                get_debug_type($inputFieldMiddleware),
+            ));
+        }
+
         $this->inputFieldMiddlewares[] = $inputFieldMiddleware;
 
         return $this;
@@ -601,15 +702,16 @@ class SchemaFactory
             );
         }
 
+        $typeMappers = $this->typeMappers;
         foreach ($this->typeMapperFactories as $typeMapperFactory) {
-            $this->typeMappers[] = $typeMapperFactory->create($context);
+            $typeMappers[] = $typeMapperFactory->create($context);
         }
 
-        if (empty($this->namespaces) && empty($this->typeMappers)) {
+        if (empty($this->namespaces) && empty($typeMappers)) {
             throw new GraphQLRuntimeException('Cannot create schema: no namespace for types found (You must call the SchemaFactory::addNamespace() at least once).');
         }
 
-        foreach ($this->typeMappers as $typeMapper) {
+        foreach ($typeMappers as $typeMapper) {
             $compositeTypeMapper->addTypeMapper($typeMapper);
         }
 
@@ -649,6 +751,35 @@ class SchemaFactory
             $this->schemaConfig,
             $directiveRegistry->webonyxDirectives(),
         );
+    }
+
+    private static function noticeClassBoundCache(ClassBoundCache|null $classBoundCache): void
+    {
+        if ($classBoundCache === null) {
+            return;
+        }
+
+        Deprecation::once(
+            'Passing a ClassBoundCache to SchemaFactory is deprecated and removed in GraphQLite 9. Choose prodMode() or '
+            . 'devMode(), or wrap the PSR-16 cache you pass.',
+        );
+    }
+
+    /** Whether the middleware is GraphQLite's own, with the notice for those GraphQLite 9 removes */
+    private static function isBuiltInMiddleware(FieldMiddlewareInterface|InputFieldMiddlewareInterface $middleware): bool
+    {
+        if (! str_starts_with($middleware::class, __NAMESPACE__ . '\\Middlewares\\')) {
+            return false;
+        }
+
+        if (! $middleware instanceof CostFieldMiddleware) {
+            Deprecation::removed(
+                $middleware::class,
+                'Add your own middlewares to SchemaFactory one by one; it already adds those of GraphQLite.',
+            );
+        }
+
+        return true;
     }
 
     private function createClassFinder(ModificationTimes $modificationTimes): ClassFinder

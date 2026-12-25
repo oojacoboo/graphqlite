@@ -353,7 +353,7 @@ class EndToEndTest extends IntegrationTestCase
         );
 
         $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage('When using "prefetch", you should ensure that the GraphQL execution "context" (passed to the GraphQL::executeQuery method) is an instance of \\TheCodingMachine\\GraphQLite\\Context');
+        $this->expectExceptionMessage('A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for instance new \\TheCodingMachine\\GraphQLite\\Context\\Context().');
         $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
     }
 

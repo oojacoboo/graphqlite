@@ -163,7 +163,7 @@ as `#[Field]` on classes:
   `Genre` example above, `NonFiction` has no `#[EnumValue]`, so it does not appear in the schema.
 - **Legacy mode**: a mapped enum with **zero** `#[EnumValue]` attributes keeps every case
   exposed, and GraphQLite emits a deprecation notice recommending you annotate the cases you
-  want exposed. (Partial annotation triggers no notice; it is the supported way to hide a case.)
+  want exposed. GraphQLite 9 refuses such an enum. (Partial annotation triggers no notice; it is the supported way to hide a case.)
 
 Add `#[EnumValue]` to every case you want in the public schema; omit it only from cases you want
 hidden, such as internal values that should never reach API consumers.

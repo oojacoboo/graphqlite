@@ -8,7 +8,6 @@ use Attribute;
 use LogicException;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
 
 /** Its hook throws, so a schema that builds proves the hook never ran. */
@@ -19,7 +18,6 @@ final class RefusingDirective implements BehavioralEnumValueDirective
     {
         return new DirectiveDefinition(
             name: 'refusing',
-            locations: [DirectiveLocation::ENUM_VALUE],
         );
     }
 

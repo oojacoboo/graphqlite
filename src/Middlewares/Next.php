@@ -10,6 +10,8 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 /**
  * Iterate a queue of middlewares and execute them.
+ *
+ * @deprecated Use SchemaFactory::addFieldMiddleware(). Removed in GraphQLite 9.
  */
 final class Next implements FieldHandlerInterface
 {

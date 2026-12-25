@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 /**
  * Applies to all GraphQL "Type" annotations (Type and Input)
+ *
+ * Removed in GraphQLite 9, where a naming strategy gets a {@see Type}; type `Type|TypeInterface` to support both versions.
  */
 interface TypeInterface
 {

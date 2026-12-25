@@ -12,12 +12,22 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
+use function array_flip;
+use function array_intersect_key;
+use function array_key_exists;
 use function array_map;
 use function array_merge;
 use function array_unique;
+use function class_exists;
+use function class_parents;
+use function get_debug_type;
+use function interface_exists;
+use function sprintf;
 
-class CompositeTypeMapper implements TypeMapperInterface
+class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     /** @var array<int,TypeMapperInterface> */
     private array $typeMappers = [];
@@ -28,6 +38,13 @@ class CompositeTypeMapper implements TypeMapperInterface
      * @var array<int,string>
      */
     private array|null $supportedClasses = null;
+
+    /**
+     * The classes each type mapper lists, or null once a class it does not list has been reported.
+     *
+     * @var array<int,array<string,int>|null>
+     */
+    private array $listedClasses = [];
 
     public function addTypeMapper(TypeMapperInterface $typeMapper): void
     {
@@ -60,9 +77,12 @@ class CompositeTypeMapper implements TypeMapperInterface
      */
     public function mapClassToType(string $className, OutputType|null $subType): MutableInterface
     {
-        foreach ($this->typeMappers as $typeMapper) {
+        foreach ($this->typeMappers as $position => $typeMapper) {
             if ($typeMapper->canMapClassToType($className)) {
-                return $typeMapper->mapClassToType($className, $subType);
+                $type = $typeMapper->mapClassToType($className, $subType);
+                $this->expectListedClass($position, $className);
+
+                return $type;
             }
         }
 
@@ -190,6 +210,7 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->extendTypeForClass($className, $type);
         }
     }
@@ -224,6 +245,7 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->extendTypeForName($typeName, $type);
         }
     }
@@ -254,7 +276,73 @@ class CompositeTypeMapper implements TypeMapperInterface
                 continue;
             }
 
+            self::expectTypeExtender($typeMapper);
             $typeMapper->decorateInputTypeForName($typeName, $type);
         }
+    }
+
+    private function expectListedClass(int $position, string $className): void
+    {
+        if (array_key_exists($position, $this->listedClasses)) {
+            if ($this->listedClasses[$position] === null || isset($this->listedClasses[$position][$className])) {
+                return;
+            }
+        }
+
+        $typeMapper = $this->typeMappers[$position];
+        // GraphQLite 9 changes the first two itself, and a nested composite checks its own mappers.
+        if ($typeMapper instanceof ClassFinderTypeMapper || $typeMapper instanceof PorpaginasTypeMapper || $typeMapper instanceof self) {
+            $this->listedClasses[$position] = null;
+
+            return;
+        }
+
+        $this->listedClasses[$position] ??= array_flip($typeMapper->getSupportedClasses());
+        if (isset($this->listedClasses[$position][$className])) {
+            return;
+        }
+
+        try {
+            // A class that cannot be loaded cannot be listed either.
+            if (! class_exists($className) && ! interface_exists($className)) {
+                return;
+            }
+        } catch (Throwable) {
+            return;
+        }
+
+        // GraphQLite 9 gives the class the type of its closest listed parent, and only the mapper knows whether that is this one
+        $family = [$className => $className] + (class_parents($className) ?: []);
+        if (array_intersect_key($family, $this->listedClasses[$position]) !== []) {
+            return;
+        }
+
+        // The list may have grown since it was read
+        $this->listedClasses[$position] = array_flip($typeMapper->getSupportedClasses());
+        if (array_intersect_key($family, $this->listedClasses[$position]) !== []) {
+            return;
+        }
+
+        $this->listedClasses[$position] = null;
+        Deprecation::once(sprintf(
+            '%s maps %s but does not list it in getSupportedClasses(). GraphQLite 9 only asks a type mapper about the classes '
+            . 'it lists. List it, or map it with a root type mapper (SchemaFactory::addRootTypeMapperFactory()).',
+            get_debug_type($typeMapper),
+            $className,
+        ));
+    }
+
+    private static function expectTypeExtender(TypeMapperInterface $typeMapper): void
+    {
+        if ($typeMapper instanceof TypeExtenderInterface) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '%s extends or decorates types without implementing %s. GraphQLite 9 only asks mappers that do, and no longer '
+            . 'calls canExtendTypeForClass(), canExtendTypeForName() or canDecorateInputTypeForName() first.',
+            get_debug_type($typeMapper),
+            TypeExtenderInterface::class,
+        ));
     }
 }

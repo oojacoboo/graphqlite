@@ -12,6 +12,8 @@ use function assert;
 
 /**
  * Iterates the queue of input-object-type middlewares and dispatches each one.
+ *
+ * @deprecated Write a directive that implements BehavioralInputObjectTypeDirective. Removed in GraphQLite 9.
  */
 final class InputObjectTypeNext implements InputObjectTypeHandlerInterface
 {

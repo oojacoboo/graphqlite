@@ -14,5 +14,9 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
  */
 interface FieldMiddlewareInterface
 {
+    /**
+     * @deprecated Add `processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null` and let this method call
+     *     it. Removed in GraphQLite 9.
+     */
     public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null;
 }

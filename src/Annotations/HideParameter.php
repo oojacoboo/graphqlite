@@ -6,7 +6,9 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function class_alias;
 use function ltrim;
 
 /**
@@ -26,6 +28,7 @@ class HideParameter implements ParameterAnnotationInterface
         }
 
         $this->for = ltrim($for ?? $values['for'], '$');
+        Deprecation::forArgument('HideParameter', $this->for);
     }
 
     public function getTarget(): string
@@ -36,3 +39,5 @@ class HideParameter implements ParameterAnnotationInterface
         return $this->for;
     }
 }
+
+class_alias(HideParameter::class, 'TheCodingMachine\GraphQLite\Attributes\HideParameter');

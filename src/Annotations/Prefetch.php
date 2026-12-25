@@ -7,6 +7,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
+use function class_alias;
+
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class Prefetch implements ParameterAnnotationInterface
 {
@@ -29,3 +31,5 @@ class Prefetch implements ParameterAnnotationInterface
         throw new GraphQLRuntimeException();
     }
 }
+
+class_alias(Prefetch::class, 'TheCodingMachine\GraphQLite\Attributes\Prefetch');

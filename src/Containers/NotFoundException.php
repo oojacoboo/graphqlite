@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Containers;
 use Psr\Container\NotFoundExceptionInterface;
 use RuntimeException;
 
+/** @deprecated Catch {@see NotFoundExceptionInterface}. Removed in GraphQLite 9. */
 class NotFoundException extends RuntimeException implements NotFoundExceptionInterface
 {
     public static function notFound(string $id): NotFoundException
