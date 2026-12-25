@@ -506,6 +506,8 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 
     public function isExtendable(string $typeName): bool
     {
-        return $this->typeMapper->mapNameToType($typeName) instanceof MutableInterface;
+        return $this->typeMapper instanceof CompositeTypeMapper
+            ? $this->typeMapper->isExtendable($typeName)
+            : $this->typeMapper->mapNameToType($typeName) instanceof MutableInterface;
     }
 }

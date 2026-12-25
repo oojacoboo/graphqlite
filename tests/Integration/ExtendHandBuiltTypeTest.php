@@ -16,6 +16,7 @@ use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\GlobExtendTypeMapperCache;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -26,6 +27,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Gadget
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Machine;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Robot;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Types\WorkshopExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendListedType\WorkshopType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 use function array_column;
@@ -38,7 +40,7 @@ use function strtoupper;
 /** #[ExtendType] on a hand-built webonyx type registered with StaticTypeMapper. */
 final class ExtendHandBuiltTypeTest extends TestCase
 {
-    private function buildSchema(ArrayAdapter $cache = new ArrayAdapter(), bool $devMode = false, ContainerInterface $container = new EmptyContainer()): Schema
+    private function buildSchema(ArrayAdapter $cache = new ArrayAdapter(), bool $devMode = false, ContainerInterface $container = new EmptyContainer(), bool $listWorkshop = false): Schema
     {
         $factory = new SchemaFactory(new Psr16Cache($cache), new BasicAutoWiringContainer($container));
         $factory->devMode($devMode);
@@ -73,13 +75,16 @@ final class ExtendHandBuiltTypeTest extends TestCase
                     ],
                 ],
             ]),
-        ], notMappedTypes: [
+        ], notMappedTypes: $listWorkshop ? [] : [
             new MutableObjectType([
                 'name' => 'Workshop',
                 'fields' => ['label' => Type::nonNull(Type::string())],
             ]),
         ]);
         $factory->addTypeMapper($typeMapper);
+        if ($listWorkshop) {
+            $factory->addTypeMapperFactory(new StaticClassListTypeMapperFactory([WorkshopType::class]));
+        }
 
         return $factory->createSchema();
     }
@@ -162,6 +167,26 @@ final class ExtendHandBuiltTypeTest extends TestCase
 
         $this->expectExceptionMessage('The extension is down');
         GraphQL::executeQuery($this->buildSchema($cache, $devMode, $container), '{ workshop { label } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
+    }
+
+    /** The check that the target of an extension exists does not make the class another type mapper found it in */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testTargetThatFailsDoesNotReachOtherTypes(bool $devMode): void
+    {
+        $cache = new ArrayAdapter();
+        $container = new LazyContainer([WorkshopType::class => static fn () => throw new RuntimeException('The target is down')]);
+
+        foreach (['cold', 'warm'] as $state) {
+            $result = GraphQL::executeQuery($this->buildSchema($cache, $devMode, $container, listWorkshop: true), '{ gadget { label } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
+            $this->assertSame(['data' => ['gadget' => ['label' => 'lamp']]], $result, 'With a ' . $state . ' cache');
+        }
+
+        $result = GraphQL::executeQuery($this->buildSchema($cache, $devMode, listWorkshop: true), '{ workshop { label motto } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
+        $this->assertSame(['data' => ['workshop' => ['label' => 'lamp', 'motto' => 'We mend every lamp']]], $result);
+
+        $this->expectExceptionMessage('The target is down');
+        GraphQL::executeQuery($this->buildSchema($cache, $devMode, $container, listWorkshop: true), '{ workshop { label } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
     }
 
     public function testExtensionsAreNotReadFromTheCacheOf8(): void

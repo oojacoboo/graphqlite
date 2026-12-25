@@ -175,7 +175,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         foreach ($typeExtensions->getExtensionsByName() as $typeName => $extendingClasses) {
             // Mapping the name comes last, because it finishes the type, which makes its extensions
             if (
-                $this->getMaps()->getTypeByGraphQLTypeName($typeName) !== null
+                $this->isExtendable($typeName)
                 || $this->recursiveTypeMapper->isExtendable($typeName)
                 || $this->recursiveTypeMapper->mapNameToType($typeName) instanceof MutableInterface
             ) {
@@ -272,6 +272,16 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         }
 
         return null;
+    }
+
+    /**
+     * Whether a class found here declares an output type with this name
+     *
+     * @internal
+     */
+    public function isExtendable(string $typeName): bool
+    {
+        return $this->getMaps()->getTypeByGraphQLTypeName($typeName) !== null;
     }
 
     /**

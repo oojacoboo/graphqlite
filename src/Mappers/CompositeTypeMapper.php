@@ -88,6 +88,26 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     }
 
     /**
+     * Whether a type mapper has an object or interface type with this name
+     *
+     * @internal
+     */
+    public function isExtendable(string $typeName): bool
+    {
+        foreach ($this->typeMappers as $typeMapper) {
+            // Mapping the name would take the class with the #[Type] attribute out of the container
+            $isExtendable = $typeMapper instanceof ClassFinderTypeMapper || $typeMapper instanceof self
+                ? $typeMapper->isExtendable($typeName)
+                : $typeMapper->mapNameToType($typeName) instanceof MutableInterface;
+            if ($isExtendable) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param class-string<object> $className
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
      */

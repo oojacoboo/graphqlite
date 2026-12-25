@@ -69,6 +69,18 @@ final class CompositeTypeMapperTest extends TestCase
         $this->assertEqualsCanonicalizing([TestObject::class, TestObject2::class], $composite->getSupportedClasses());
     }
 
+    public function testOnlyAnOutputTypeIsExtendable(): void
+    {
+        $composite = $this->compose(
+            new StaticTypeMapper(inputTypes: [TestObject::class => $this->inputType('FirstInput')]),
+            $this->compose(new StaticTypeMapper(notMappedTypes: [$this->objectType('First')])),
+        );
+
+        $this->assertTrue($composite->isExtendable('First'));
+        $this->assertFalse($composite->isExtendable('FirstInput'));
+        $this->assertFalse($composite->isExtendable('Second'));
+    }
+
     public function testNothingFound(): void
     {
         foreach ([$this->compose(), $this->compose(new StaticTypeMapper())] as $composite) {
