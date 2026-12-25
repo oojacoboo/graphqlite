@@ -69,12 +69,12 @@ class InputFieldDescriptor
         return $this->isUpdate;
     }
 
-    /** @deprecated Use {@see withHasDefaultValue()} with false. Removed in GraphQLite 9. */
+    /** @deprecated Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true). Removed in GraphQLite 9. */
     public function withIsUpdate(bool $isUpdate): self
     {
         Deprecation::removed(
             'InputFieldDescriptor::withIsUpdate()',
-            'Use withHasDefaultValue(false).',
+            'Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true).',
         );
 
         return $this->with(isUpdate: $isUpdate);

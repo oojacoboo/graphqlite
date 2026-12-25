@@ -47,7 +47,8 @@ class MutableObjectType extends ObjectType implements MutableInterface
 
     public function implementsInterface(InterfaceType $interfaceType): bool
     {
-        $this->getInterfaces();
+        // Not $this: an override of getInterfaces() may call this method.
+        self::getInterfaces();
 
         return parent::implementsInterface($interfaceType);
     }
