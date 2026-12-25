@@ -4,7 +4,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Containers;
 
 use PHPUnit\Framework\TestCase;
 use Psr\Container\NotFoundExceptionInterface;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 class EmptyContainerTest extends TestCase
 {

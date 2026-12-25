@@ -18,9 +18,6 @@ use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
-use TheCodingMachine\GraphQLite\Containers\LazyContainer;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
@@ -57,20 +54,6 @@ final class RemovedInV9Test extends TestCase
     /** @return iterable<string, array{list<string>, Closure(self): void}> */
     public static function removedProvider(): iterable
     {
-        yield 'containers' => [
-            [
-                BasicAutoWiringContainer::class . ' is deprecated and removed in GraphQLite 9. Use any PSR-11 container.',
-                EmptyContainer::class . ' is deprecated and removed in GraphQLite 9. Use any PSR-11 container.',
-                LazyContainer::class . ' is deprecated and removed in GraphQLite 9. Use any PSR-11 container.',
-            ],
-            static function (self $test): void {
-                $empty = new class () extends EmptyContainer {
-                };
-                $lazy = new LazyContainer(['service' => static fn (): stdClass => new stdClass()]);
-                $test->assertFalse($empty->has('service'));
-                $test->assertInstanceOf(stdClass::class, (new BasicAutoWiringContainer($lazy))->get('service'));
-            },
-        ];
         yield 'RecursiveTypeMapper::canMapClassToInputType()' => [
             ['RecursiveTypeMapper::canMapClassToInputType() is deprecated and removed in GraphQLite 9. Call mapClassToInputType() and catch CannotMapTypeExceptionInterface.'],
             static fn (self $test) => $test->assertFalse($test->recursiveTypeMapper()->canMapClassToInputType(stdClass::class)),

@@ -17,11 +17,11 @@ use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Discovery\ForgetsRegisteredLoaders;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Types\ID;
 use UnexpectedValueException;
 
@@ -439,7 +439,7 @@ class SchemaFactoryDevModeTest extends TestCase
                 }
                 $loader->register();
                 $cache = new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\FilesystemAdapter(directory: %s));
-                $container = new TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer(new TheCodingMachine\GraphQLite\Containers\EmptyContainer());
+                $container = new TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer(new TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer());
                 $schema = (new TheCodingMachine\GraphQLite\SchemaFactory($cache, $container))
                     ->setFinder(new Kcs\ClassFinder\Finder\ComposerFinder($loader))
                     ->addNamespace(%s)

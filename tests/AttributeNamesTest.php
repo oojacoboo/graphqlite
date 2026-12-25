@@ -167,7 +167,7 @@ final class AttributeNamesTest extends AbstractQueryProvider
             }
             new TheCodingMachine\GraphQLite\SchemaFactory(
                 new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
-                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+                new TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer(),
             );
             foreach ($names as [$newName]) {
                 if (! class_exists($newName, false)) {
@@ -183,7 +183,7 @@ final class AttributeNamesTest extends AbstractQueryProvider
             eval('namespace TheCodingMachine\GraphQLite\Annotations; class Logged {}');
             new TheCodingMachine\GraphQLite\SchemaFactory(
                 new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
-                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+                new TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer(),
             );
             echo json_encode(class_exists('TheCodingMachine\GraphQLite\Attributes\Logged', false));
             PHP;
@@ -197,7 +197,7 @@ final class AttributeNamesTest extends AbstractQueryProvider
         $this->assertSame([], $this->runInNewProcess(<<<'PHP'
             new TheCodingMachine\GraphQLite\SchemaFactory(
                 new Symfony\Component\Cache\Psr16Cache(new Symfony\Component\Cache\Adapter\ArrayAdapter()),
-                new TheCodingMachine\GraphQLite\Containers\EmptyContainer(),
+                new TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer(),
             );
             echo implode("\n", preg_grep('/GraphQLite.(Annotations|Attributes)./', get_declared_classes()));
             PHP));

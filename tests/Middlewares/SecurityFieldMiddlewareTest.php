@@ -15,7 +15,6 @@ use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\CallableResolver;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
 use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
@@ -28,6 +27,7 @@ use TheCodingMachine\GraphQLite\Security\SecurityRuleContextInterface;
 use TheCodingMachine\GraphQLite\Security\SecurityRuleMessageInterface;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 use function class_exists;
 

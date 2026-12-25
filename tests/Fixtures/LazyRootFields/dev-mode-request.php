@@ -8,9 +8,9 @@ use GraphQL\GraphQL;
 use Kcs\ClassFinder\Finder\RecursiveFinder;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 require __DIR__ . '/../../../vendor/autoload.php';
 

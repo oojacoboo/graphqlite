@@ -2,21 +2,18 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Containers;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Containers;
 
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
 use ReflectionClass;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_exists;
 
 /**
  * The BasicAutoWiringContainer is a container wrapper that will automatically instantiate classes that have
  * no constructor arguments.
- *
- * @deprecated Use any PSR-11 container. Removed in GraphQLite 9.
  */
 class BasicAutoWiringContainer implements ContainerInterface
 {
@@ -26,7 +23,6 @@ class BasicAutoWiringContainer implements ContainerInterface
     /** @param ContainerInterface $container The proxied container. */
     public function __construct(private ContainerInterface $container)
     {
-        Deprecation::removed(self::class, 'Use any PSR-11 container.');
     }
 
     /**

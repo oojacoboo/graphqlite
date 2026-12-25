@@ -18,7 +18,6 @@ use TheCodingMachine\GraphQLite\AggregateQueryProvider;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
 use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
@@ -147,11 +146,6 @@ abstract class AbstractQueryProvider extends TestCase
     protected function getRegistry(): ContainerInterface
     {
         return $this->getFactoryContext()->container;
-    }
-
-    protected function buildAutoWiringContainer(ContainerInterface $container): BasicAutoWiringContainer
-    {
-        return new BasicAutoWiringContainer($container);
     }
 
     protected function getAnnotationReader(): AnnotationReader
