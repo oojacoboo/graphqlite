@@ -35,7 +35,7 @@ class SecurityRuleContextTest extends TestCase
     }
 
     /**
-     * The accessors exist because an interface cannot declare properties on PHP 8.2, so they must
+     * The accessors exist because an interface cannot declare properties before PHP 8.4, so they must
      * report exactly what the readonly properties hold. A rule reads one or the other and must not
      * be able to tell which it got.
      */

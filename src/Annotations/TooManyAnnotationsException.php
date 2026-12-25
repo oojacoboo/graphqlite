@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations;
 
-use LogicException;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-class TooManyAnnotationsException extends LogicException
-{
-    public static function forClass(string $className): self
-    {
-        return new self('Expected at most one annotation @"' . $className . '"');
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\TooManyAttributesException::class) && ! class_exists(TooManyAnnotationsException::class, false)) {
+    class_alias(Attributes\TooManyAttributesException::class, TooManyAnnotationsException::class);
 }
 
-class_alias(TooManyAnnotationsException::class, 'TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException. Removed in GraphQLite 10. */
+    class TooManyAnnotationsException extends Attributes\TooManyAttributesException
+    {
+    }
+}

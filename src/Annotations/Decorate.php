@@ -5,43 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
-use function is_string;
+use function class_exists;
 
-/**
- * Methods with this attribute are decorating an input type when the input type is resolved.
- * This is meant to be used only when the input type is provided by a third-party library and you want to modify it.
- */
-#[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Decorate
-{
-    private string $inputTypeName;
-
-    /**
-     * @param array<string, mixed>|string $inputTypeName
-     *
-     * @throws BadMethodCallException
-     */
-    public function __construct(array|string $inputTypeName = [])
-    {
-        $values = $inputTypeName;
-        if (is_string($values)) {
-            $this->inputTypeName = $values;
-        } elseif (! isset($values['value']) && ! isset($values['inputTypeName'])) {
-            throw new BadMethodCallException('The #[Decorate] attribute must be passed an input type. For instance: "#[Decorate("MyInputType")]"');
-        } else {
-            $this->inputTypeName = $values['value'] ?? $values['inputTypeName'];
-            Deprecation::arrayArgument('Decorate', $values, ['inputTypeName'], ['value' => 'inputTypeName']);
-        }
-    }
-
-    public function getInputTypeName(): string
-    {
-        return $this->inputTypeName;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Decorate::class) && ! class_exists(Decorate::class, false)) {
+    class_alias(Attributes\Decorate::class, Decorate::class);
 }
 
-class_alias(Decorate::class, 'TheCodingMachine\GraphQLite\Attributes\Decorate');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Decorate. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
+    class Decorate extends Attributes\Decorate
+    {
+    }
+}

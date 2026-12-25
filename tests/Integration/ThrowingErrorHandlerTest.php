@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
+use Closure;
 use ErrorException;
 use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
@@ -13,6 +14,7 @@ use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -24,45 +26,61 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\NamedTypeExtension\ContactExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\NamedTypeExtension\ContactSummaryExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Controllers\ProductController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\TestTypeExtender;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\Failure;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuiltInterface\Vehicle;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\InterfaceType\AnimalExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Listed\Office;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 use function count;
 use function implode;
-use function restore_error_handler;
-use function set_error_handler;
-use function str_contains;
 
-use const DIRECTORY_SEPARATOR;
-use const E_USER_DEPRECATED;
-
-/** A worker keeps its schema after a request failed on a notice, because the error handler throws. */
+/** A worker keeps its schema after a request failed on an exception, whatever threw it: a service, a type mapper or an attribute. */
 final class ThrowingErrorHandlerTest extends TestCase
 {
     private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\\';
 
-    /** @return iterable<string, array{string, string, string, string|array<string, mixed>}> */
+    /** @return iterable<string, array{string, string, string, string|array<string, mixed>, 4?: class-string}> The last is a service that fails once */
     public static function schemaProvider(): iterable
     {
-        yield 'guard in an extension' => ['ThrowingErrorHandler\Guarded', '{ purse { cash } }', 'Passing an array to #[Security]', 'Access denied.'];
-        yield 'guard in an extension of a hand-built type' => ['ThrowingErrorHandler\HandBuilt', '{ lamp { code } }', 'Passing an array to #[Security]', 'Access denied.'];
-        yield 'extension of a type by its class' => ['ChangedInV9\NamedTypeExtension', '{ contact { name email } }', 'extends type "ContactSummary" by name', ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com']]];
-        yield 'extension of a type by its name' => ['ChangedInV9\NamedTypeExtension', '{ contactSummary { initial phone } }', 'extends type "ContactSummary" by name', ['contactSummary' => ['initial' => 'K', 'phone' => '555']]];
-        yield 'extension of an interface' => ['ThrowingErrorHandler\InterfaceType', '{ animal { name legs } }', 'extends type "DogSummary" by name', ['animal' => ['name' => 'Rex', 'legs' => 4]]];
-        yield 'fields of a decorator' => ['ThrowingErrorHandler\Decorated', '{ order(order: {title: "Tea", note: "Hot"}) }', 'Passing an array to #[UseInputType]', ['order' => 'Tea, Hot']];
+        yield 'guard in an extension' => ['ThrowingErrorHandler\Guarded', '{ purse { cash } }', 'building #[Security]', 'Access denied.'];
+        yield 'guard in an extension of a hand-built type' => ['ThrowingErrorHandler\HandBuilt', '{ lamp { code } }', 'building #[Security]', 'Access denied.'];
+        yield 'extension of a default type' => ['ChangedInV9\NamedTypeExtension', '{ contact { name email } }', 'making ' . ContactExtension::class, ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com']], ContactExtension::class];
+        yield 'extension of a type that is not the default' => ['ChangedInV9\NamedTypeExtension', '{ contactSummary { initial phone } }', 'making ' . ContactSummaryExtension::class, ['contactSummary' => ['initial' => 'K', 'phone' => '555']], ContactSummaryExtension::class];
+        yield 'extension of an interface' => ['ThrowingErrorHandler\InterfaceType', '{ animal { name legs } }', 'making ' . AnimalExtension::class, ['animal' => ['name' => 'Rex', 'legs' => 4]], AnimalExtension::class];
+        yield 'fields of a decorator' => ['ThrowingErrorHandler\Decorated', '{ order(order: {title: "Tea", note: "Hot"}) }', 'building #[UseInputType]', ['order' => 'Tea, Hot']];
     }
 
     /** @param string|array<string, mixed> $expected The error, or the data */
     #[DataProvider('schemaProvider')]
-    public function testLaterRequestsGetTheWholeType(string $fixtures, string $query, string $notice, string|array $expected): void
+    public function testLaterRequestsGetTheWholeType(string $fixtures, string $query, string $failure, string|array $expected, string|null $failingService = null): void
     {
         foreach ([true, false] as $devMode) {
-            $schema = $this->createSchema($fixtures, $devMode);
+            $schema = $this->createSchema($fixtures, $devMode, container: $failingService === null ? null : self::failingContainer($failingService));
 
-            $this->assertRequests($schema, $query, $notice, $expected);
+            $this->assertRequests($schema, $query, $failure, $expected);
+        }
+    }
+
+    /** An extension without a type would otherwise be left out from the second request on, with the guard it adds */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testAnExtensionOfAnUnknownTypeIsAlwaysRefused(bool $devMode): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+
+        foreach (['cold cache', 'warm cache'] as $message) {
+            $schema = $this->createSchema('ThrowingErrorHandler\Misspelled', $devMode, cache: $cache);
+
+            foreach ([1, 2] as $request) {
+                $this->assertSame('Unknown type "Walet"', $this->execute($schema, '{ wallet { cash } }'), $message . ', request ' . $request);
+            }
         }
     }
 
@@ -71,81 +89,59 @@ final class ThrowingErrorHandlerTest extends TestCase
         $cache = new Psr16Cache(new ArrayAdapter());
         $query = '{ shop { name street opensAt } __type(name: "Shop") { description } }';
         $expected = ['shop' => ['name' => 'Corner', 'street' => 'Main Street', 'opensAt' => 9], '__type' => ['description' => 'Sells things']];
-        $notice = 'Passing an array to #[ExtendType]';
+        $failure = 'building #[ExtendType]';
 
-        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $notice, $expected);
-        // The list of extensions comes from the cache now, so the notice is raised between two of them
-        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $notice, $expected);
+        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $failure, $expected);
+        // The list of extensions comes from the cache now, so the attribute fails between two of them
+        $this->assertRequests($this->createSchema('ThrowingErrorHandler\Described', false, cache: $cache), $query, $failure, $expected);
     }
 
     public function testLaterRequestsGetADecoratedInputType(): void
     {
-        $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
-        $typeMapper->method('decorateInputTypeForName')->willReturnCallback(static function (string $name, InputObjectType $type): void {
+        $failure = 'decorating OrderInput';
+        $decorate = static function (InputObjectType $type): void {
             $type->description = 'decorated';
-        });
-        $notice = 'extends or decorates types without implementing';
+        };
 
         $this->assertRequests(
-            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $this->failsOnce('OrderInput', $failure, $decorate)),
             '{ __type(name: "OrderInput") { description } }',
-            $notice,
+            $failure,
             ['__type' => ['description' => 'decorated']],
         );
         $this->assertRequests(
-            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $this->failsOnce('OrderInput', $failure, $decorate)),
             '{ __type(name: "Query") { fields { args { type { ofType { description } } } } } }',
-            $notice,
+            $failure,
             ['__type' => ['fields' => [['args' => [['type' => ['ofType' => ['description' => 'decorated']]]]]]]],
         );
     }
 
-    /** A union has no name to look up until the fields that return it are built, which a notice can stop */
+    /** A union has no name to look up until the fields that return it are built, which an exception can stop */
     public function testLaterRequestsFindAUnionByItsName(): void
     {
-        $schema = $this->createSchema('Integration', false);
-        $query = 'fragment product on UnionProductSpecialProduct { ... on SpecialProduct { name } } { getProduct { ...product } }';
-        $raised = [];
-        $answer = null;
-
-        self::throwNotices();
-        try {
-            // Each notice fails one request
-            while ($answer === null && count($raised) < 10) {
-                try {
-                    $answer = $this->execute($schema, $query);
-                } catch (ErrorException $e) {
-                    $raised[] = $e->getMessage();
-                }
-            }
-        } finally {
-            Deprecation::forget();
-            restore_error_handler();
-        }
-
-        $this->assertNotSame([], $raised);
-        $this->assertSame(['getProduct' => ['name' => 'Special box']], $answer);
+        $this->assertRequests(
+            $this->createSchema('Integration', false, container: self::failingContainer(ProductController::class)),
+            'fragment product on UnionProductSpecialProduct { ... on SpecialProduct { name } } { getProduct { ...product } }',
+            'making ' . ProductController::class,
+            ['getProduct' => ['name' => 'Special box']],
+        );
     }
 
     /**
+     * @param string $target The class or name for which the first extension or decoration fails
      * @param string $fails The query whose request fails first
-     * @param list<string> $notices
+     * @param list<string> $failures
      * @param string|array<string, mixed> $expected The answer to $query
      */
     #[DataProvider('failedExtensionProvider')]
-    public function testAFailedExtensionIsNotAddedTwice(string $fixtures, string $fails, string $query, array $notices, string|array $expected): void
+    public function testAFailedExtensionIsNotAddedTwice(string $fixtures, string $target, string $fails, string $query, array $failures, string|array $expected): void
     {
-        $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
-        $typeMapper->method('canExtendTypeForClass')->willReturnCallback(static fn (string $className): bool => $className === Lamp::class);
-        $schema = $this->createSchema($fixtures, false, $typeMapper);
+        $schema = $this->createSchema($fixtures, false, $this->failsOnce($target, $failures[0]));
 
         $raised = [];
         $answers = [];
-        self::throwNotices();
+        Failure::arm();
         try {
             foreach ([$fails, $query, $query, $query] as $request) {
                 try {
@@ -155,28 +151,26 @@ final class ThrowingErrorHandlerTest extends TestCase
                 }
             }
         } finally {
-            Deprecation::forget();
-            restore_error_handler();
+            Failure::disarm();
         }
 
-        $this->assertCount(count($notices), $raised, implode("\n", $raised));
-        foreach ($notices as $position => $notice) {
-            $this->assertStringContainsString($notice, $raised[$position]);
+        $this->assertCount(count($failures), $raised, implode("\n", $raised));
+        foreach ($failures as $position => $failure) {
+            $this->assertStringContainsString($failure, $raised[$position]);
         }
         $this->assertSame([$expected, $expected], $answers);
     }
 
-    /** @return iterable<string, array{string, string, string, list<string>, string|array<string, mixed>}> */
+    /** @return iterable<string, array{string, string, string, string, list<string>, string|array<string, mixed>}> */
     public static function failedExtensionProvider(): iterable
     {
-        $mapperNotice = 'extends or decorates types without implementing';
         $order = '{ order(order: {title: "Tea", note: "Hot"}) }';
         foreach ([$order, '{ __type(name: "OrderInput") { name } }'] as $fails) {
-            yield 'decorator, ' . $fails => ['ThrowingErrorHandler\Decorated', $fails, $order, [$mapperNotice, 'Passing an array to #[UseInputType]'], ['order' => 'Tea, Hot']];
+            yield 'decorator, ' . $fails => ['ThrowingErrorHandler\Decorated', 'OrderInput', $fails, $order, ['decorating OrderInput', 'building #[UseInputType]'], ['order' => 'Tea, Hot']];
         }
         $lamp = '{ lamp { code } }';
         foreach ([$lamp, '{ __type(name: "Lamp") { name } }'] as $fails) {
-            yield 'hand-built type, ' . $fails => ['ThrowingErrorHandler\HandBuilt', $fails, $lamp, [$mapperNotice, 'Passing an array to #[Security]'], 'Access denied.'];
+            yield 'hand-built type, ' . $fails => ['ThrowingErrorHandler\HandBuilt', Lamp::class, $fails, $lamp, ['extending Lamp', 'building #[Security]'], 'Access denied.'];
         }
     }
 
@@ -186,29 +180,49 @@ final class ThrowingErrorHandlerTest extends TestCase
     public function testTheGuardOfAChildClassIsKept(bool $devMode): void
     {
         $schema = $this->createSchema('ThrowingErrorHandler\ClassTree', $devMode, listedClasses: [Office::class]);
-        $notice = 'Passing an array to #[Type]';
+        $failure = 'building #[Type]';
         $refused = 'You need to be logged to access this field';
 
-        $this->assertRequests($schema, '{ account { balance } }', $notice, $refused);
+        $this->assertRequests($schema, '{ account { balance } }', $failure, $refused);
         $this->assertSame($refused, $this->execute($schema, '{ account { ... on SavingsAccount { balance } } }'));
     }
 
-    public function testLaterRequestsGetTheInterfacesOfAType(): void
+    #[TestWith(['getInterfaces'])]
+    #[TestWith(['implementsInterface'])]
+    public function testLaterRequestsGetTheInterfacesOfAType(string $method): void
     {
         $vehicle = new MutableInterfaceType(['name' => 'Vehicle', 'fields' => ['name' => Type::string()]], Vehicle::class);
         $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canMapClassToType')->willReturnCallback(static fn (string $className): bool => $className === Vehicle::class);
-        $typeMapper->method('mapClassToType')->willReturn($vehicle);
-        $typeMapper->method('canMapNameToType')->willReturnCallback(static fn (string $name): bool => $name === 'Vehicle');
-        $typeMapper->method('mapNameToType')->willReturn($vehicle);
+        $typeMapper->method('getSupportedClasses')->willReturn([Vehicle::class]);
+        $failed = false;
+        $typeMapper->method('mapClassToType')->willReturnCallback(static function (string $className) use ($vehicle, &$failed): MutableInterfaceType|null {
+            if ($className !== Vehicle::class) {
+                return null;
+            }
+            if (! $failed) {
+                $failed = true;
 
-        $this->assertRequests(
-            $this->createSchema('ThrowingErrorHandler\HandBuiltInterface', false, $typeMapper),
-            '{ bicycle { ... on Vehicle { name } } }',
-            'but does not list it in getSupportedClasses()',
-            ['bicycle' => ['name' => 'Tandem']],
-        );
+                throw new ErrorException('mapping Vehicle');
+            }
+
+            return $vehicle;
+        });
+        $typeMapper->method('mapNameToType')->willReturnCallback(static fn (string $name): MutableInterfaceType|null => $name === 'Vehicle' ? $vehicle : null);
+
+        $schema = $this->createSchema('ThrowingErrorHandler\HandBuiltInterface', false, $typeMapper);
+        $bicycle = $schema->getType('Bicycle');
+        $this->assertInstanceOf(MutableObjectType::class, $bicycle);
+
+        try {
+            $bicycle->{$method}($vehicle);
+            $this->fail('Vehicle was mapped.');
+        } catch (ErrorException $e) {
+            $this->assertSame('mapping Vehicle', $e->getMessage());
+        }
+
+        $this->assertTrue($bicycle->implementsInterface($vehicle));
+        $this->assertSame([$vehicle], $bicycle->getInterfaces());
+        $this->assertSame(['bicycle' => ['name' => 'Tandem']], $this->execute($schema, '{ bicycle { ... on Vehicle { name } } }'));
     }
 
     public function testLaterRequestsGetThePossibleTypesOfAnInterface(): void
@@ -216,52 +230,84 @@ final class ThrowingErrorHandlerTest extends TestCase
         $this->assertRequests(
             $this->createSchema('ThrowingErrorHandler\Implementations', false),
             '{ __type(name: "Readable") { possibleTypes { name } } }',
-            'Passing an array to #[Right]',
-            ['__type' => ['possibleTypes' => [['name' => 'Novel'], ['name' => 'ReadableImpl']]]],
-            anyOrder: true,
+            'building #[Right]',
+            ['__type' => ['possibleTypes' => [['name' => 'Novel']]]],
         );
-    }
-
-    private static function throwNotices(): void
-    {
-        set_error_handler(
-            static fn (int $level, string $message, string $file): bool => str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR)
-                || throw new ErrorException($message),
-            E_USER_DEPRECATED,
-        );
-        Deprecation::forget();
     }
 
     /**
-     * @param string|array<string, mixed> $expected
-     * @param bool $anyOrder Lists are compared without their order, which follows the file system
+     * A type mapper that throws the first time it extends or decorates a type
+     *
+     * @param string $target A class or the name of a type
+     * @param (Closure(InputObjectType): void)|null $change What it does from then on
      */
-    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected, bool $anyOrder = false): void
+    private function failsOnce(string $target, string $message, Closure|null $change = null): TestTypeExtender
     {
-        self::throwNotices();
+        $failed = false;
+
+        return new TestTypeExtender(static function (string $classOrName, Type $type) use ($target, $message, $change, &$failed): void {
+            if ($classOrName !== $target) {
+                return;
+            }
+            if (! $failed) {
+                $failed = true;
+
+                throw new ErrorException($message);
+            }
+            if ($change === null) {
+                return;
+            }
+
+            $change($type);
+        });
+    }
+
+    /** @param class-string $service What the container fails to make the first time */
+    private static function failingContainer(string $service): ContainerInterface
+    {
+        return new class (new AutowiringContainer(), $service) implements ContainerInterface {
+            private bool $failed = false;
+
+            public function __construct(private readonly ContainerInterface $container, private readonly string $service)
+            {
+            }
+
+            public function get(string $id): mixed
+            {
+                if ($id === $this->service && ! $this->failed) {
+                    $this->failed = true;
+
+                    throw new ErrorException('making ' . $id);
+                }
+
+                return $this->container->get($id);
+            }
+
+            public function has(string $id): bool
+            {
+                return $this->container->has($id);
+            }
+        };
+    }
+
+    /** @param string|array<string, mixed> $expected */
+    private function assertRequests(Schema $schema, string $query, string $failure, string|array $expected): void
+    {
+        Failure::arm();
 
         try {
             try {
                 $this->execute($schema, $query);
-                $this->fail('Expected the notice.');
+                $this->fail('Expected the failure.');
             } catch (ErrorException $e) {
-                $this->assertStringContainsString($notice, $e->getMessage());
+                $this->assertStringContainsString($failure, $e->getMessage());
             }
 
             foreach (['second', 'third'] as $request) {
-                $actual = $this->execute($schema, $query);
-
-                if ($anyOrder) {
-                    $this->assertEqualsCanonicalizing($expected, $actual, $request);
-
-                    continue;
-                }
-
-                $this->assertSame($expected, $actual, $request);
+                $this->assertSame($expected, $this->execute($schema, $query), $request);
             }
         } finally {
-            Deprecation::forget();
-            restore_error_handler();
+            Failure::disarm();
         }
     }
 
@@ -284,10 +330,11 @@ final class ThrowingErrorHandlerTest extends TestCase
         TypeMapperInterface|null $typeMapper = null,
         CacheInterface|null $cache = null,
         array $listedClasses = [],
+        ContainerInterface|null $container = null,
     ): Schema
     {
         $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'unguarded'];
-        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), $container ?? new AutowiringContainer()))
             ->devMode($devMode)
             ->addNamespace(self::FIXTURES . $fixtures)
             ->setAuthenticationService(new VoidAuthenticationService())

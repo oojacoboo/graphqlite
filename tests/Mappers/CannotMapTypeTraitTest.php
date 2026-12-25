@@ -3,6 +3,9 @@
 namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 
 use ReflectionClass;
+use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId;
@@ -23,25 +26,25 @@ class CannotMapTypeTraitTest extends AbstractQueryProvider
     public function testAddSourceFieldInfo()
     {
         $class = new ReflectionClass(TestTypeId::class);
-        $sourceFields = $this->getAnnotationReader()->getSourceFields($class);
+        $sourceField = AttributeReader::first($class, SourceField::class);
 
         $e = CannotMapTypeException::createForType('Foo');
-        $e->addSourceFieldInfo($class, $sourceFields[0]);
-        $e->addSourceFieldInfo($class, $sourceFields[0]);
+        $e->addSourceFieldInfo($class, $sourceField);
+        $e->addSourceFieldInfo($class, $sourceField);
 
-        $this->assertSame('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
+        $this->assertSame('For #[SourceField] "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
     }
 
     public function testAddExtendTypeInfo()
     {
         $class = new ReflectionClass(FooExtendType::class);
-        $extendType = $this->getAnnotationReader()->getExtendTypeAnnotation($class);
+        $extendType = AttributeReader::first($class, ExtendType::class);
 
         $e = CannotMapTypeException::createForType('Foo');
         $e->addExtendTypeInfo($class, $extendType);
         $e->addExtendTypeInfo($class, $extendType);
 
-        $this->assertSame('For @ExtendType(class="TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject") annotation declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooExtendType", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
+        $this->assertSame('For #[ExtendType(class: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject")] attribute declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooExtendType", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
     }
 
     public function testAddReturnInfo()

@@ -8,11 +8,9 @@ use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
-use TheCodingMachine\GraphQLite\Directives\DirectiveResolver;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
@@ -40,7 +38,6 @@ final class BuiltInDirectivesTest extends TestCase
         $names = array_map(static fn (WebonyxDirective $d) => $d->name, $registry->webonyxDirectives());
 
         $this->assertSame([], $names);
-        $this->assertFalse($registry->hasAny());
     }
 
     public function testOneOfDefinitionMarksItselfAsBuiltIn(): void
@@ -49,7 +46,7 @@ final class BuiltInDirectivesTest extends TestCase
 
         $this->assertSame('oneOf', $definition->name);
         $this->assertTrue($definition->builtIn);
-        $this->assertSame([DirectiveLocation::INPUT_OBJECT], DirectiveResolver::locations(OneOf::class, $definition));
+        $this->assertSame([DirectiveLocation::INPUT_OBJECT], DirectiveLocation::of(OneOf::class));
     }
 
     public function testDiscoveryFindingTheBundledBuiltInClassIsIdempotent(): void
@@ -79,6 +76,6 @@ final class BuiltInDirectivesTest extends TestCase
             new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter())),
         );
 
-        return new DirectiveRegistry(new AnnotationReader(), $finder);
+        return new DirectiveRegistry($finder);
     }
 }

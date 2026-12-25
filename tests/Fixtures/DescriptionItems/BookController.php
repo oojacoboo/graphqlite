@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems;
 
-use TheCodingMachine\GraphQLite\Annotations\Cost;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class BookController
 {

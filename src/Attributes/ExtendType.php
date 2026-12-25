@@ -5,20 +5,61 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
+use BadMethodCallException;
 
 use function class_alias;
-use function class_exists;
+use function ltrim;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\ExtendType::class) && ! class_exists(ExtendType::class, false)) {
-    class_alias(Annotations\ExtendType::class, ExtendType::class);
-}
+/**
+ * Put on a class to add fields to the GraphQL type of another PHP class, or to the type with the given name.
+ */
+#[Attribute(Attribute::TARGET_CLASS)]
+class ExtendType
+{
+    /** @var class-string<object>|null */
+    private readonly string|null $class;
 
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_CLASS)]
-    class ExtendType extends Annotations\ExtendType
+    /** @param class-string<object>|null $class */
+    public function __construct(
+        string|null $class = null,
+        private readonly string|null $name = null,
+        private readonly string|null $description = null,
+    ) {
+        /** @var class-string<object>|null $class */
+        $class = $class === null ? null : ltrim($class, '\\');
+        $this->class = $class;
+        if (! $class && ! $name) {
+            throw new BadMethodCallException('In attribute #[ExtendType], missing one of the compulsory parameter "class" or "name".');
+        }
+    }
+
+    /**
+     * The class whose type is extended, or null when the attribute names the type
+     *
+     * @return class-string<object>|null
+     */
+    public function getClass(): string|null
     {
+        return $this->class;
+    }
+
+    public function getName(): string|null
+    {
+        return $this->name;
+    }
+
+    /**
+     * Returns the explicit description contributed by this type extension, or null if none was provided.
+     *
+     * A GraphQL type carries exactly one description. If both the base #[Type] and this #[ExtendType]
+     * (or multiple #[ExtendType] attributes targeting the same class) provide a description, the
+     * schema builder throws DuplicateDescriptionOnTypeException. Descriptions may therefore live on
+     * #[Type] OR on at most one #[ExtendType], never on both.
+     */
+    public function getDescription(): string|null
+    {
+        return $this->description;
     }
 }
+
+class_alias(ExtendType::class, 'TheCodingMachine\GraphQLite\Annotations\ExtendType');

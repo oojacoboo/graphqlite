@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type(class: TestObject::class)]
-#[SourceField(name: 'sibling', annotations: [new HideParameter(for: 'id')])]
+#[SourceField(name: 'sibling', parameterAttributes: ['id' => [new HideParameter()]])]
 class TestTypeWithSourceFieldInvalidParameterAnnotation
 {
 }

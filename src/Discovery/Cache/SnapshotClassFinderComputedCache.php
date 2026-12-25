@@ -35,8 +35,7 @@ use function sprintf;
  *   - if the finder is a {@see VersionedClassFinder} and its list of files is still the same, it is only iterated
  *     when one of these files has changed
  *
- * When given {@see ModificationTimes}, make a new one for each schema build: the classes of changed files are then
- * remembered for the life of the instance.
+ * Make a new one for each schema build, because it remembers the classes of changed files.
  *
  * @phpstan-type Entry array{data: mixed, dependencies: FilesSnapshot, matching: bool}
  */
@@ -45,10 +44,10 @@ class SnapshotClassFinderComputedCache implements ClassFinderComputedCache
     /** @var WeakMap<ClassFinder, array<string, list<ReflectionClass<object>>>> Classes by path of the changed file */
     private readonly WeakMap $changedClasses;
 
-    /** GraphQLite 9 requires `$modificationTimes`; make a new one for each schema build. */
+    /** @param ModificationTimes $modificationTimes New for each schema build */
     public function __construct(
         private readonly CacheInterface $cache,
-        private readonly ModificationTimes|null $modificationTimes = null,
+        private readonly ModificationTimes $modificationTimes,
     )
     {
         /** @var WeakMap<ClassFinder, array<string, list<ReflectionClass<object>>>> $changedClasses */
@@ -183,10 +182,7 @@ class SnapshotClassFinderComputedCache implements ClassFinderComputedCache
             $classes[$this->offeredPath($classReflection, $offeredPaths)][] = $classReflection;
         }
 
-        // Without shared times the instance may be used for more than one build, and the files may change in between.
-        if ($this->modificationTimes !== null) {
-            $this->changedClasses->offsetSet($classFinder, $classes);
-        }
+        $this->changedClasses->offsetSet($classFinder, $classes);
 
         return $classes;
     }

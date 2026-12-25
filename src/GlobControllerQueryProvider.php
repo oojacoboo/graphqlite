@@ -7,33 +7,22 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\FieldDefinition;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
-use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
 use function array_filter;
-use function sprintf;
 
 /**
  * Scans all the classes in a given namespace of the main project (not the vendor directory).
- * Analyzes all classes and detects "Query", "Mutation", and "Subscription" annotations.
+ * Analyzes all classes and detects the #[Query], #[Mutation] and #[Subscription] attributes.
  *
  * Assumes that the container contains a class whose identifier is the same as the class name.
  *
- * @phpstan-type ControllerIndex array{controllers: list<class-string>, declaredIn: array<class-string<AbstractGraphQLElement>, array<string, class-string>>}
+ * @phpstan-type ControllerIndex array{controllers: list<class-string>, declaredIn: array<value-of<Operation>, array<string, class-string>>}
  */
 final class GlobControllerQueryProvider implements LazyQueryProviderInterface
 {
-    use QueryProviderFields;
-
-    private const OPERATIONS = [Query::class, Mutation::class, Subscription::class];
-
     /**
      * The controllers, and which of them declares each root field
      *
@@ -44,28 +33,24 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
      */
     private array|null $index = null;
 
-    private AggregateControllerQueryProvider|null $aggregateControllerQueryProvider = null;
+    /** Remembers the complete list of each operation type, by the names the field middlewares left */
+    private AggregateQueryProvider|null $completeLists = null;
 
     /** @param ContainerInterface $container The container we will fetch controllers from. */
     public function __construct(
         private readonly FieldsBuilder $fieldsBuilder,
         private readonly ContainerInterface $container,
-        private readonly AnnotationReader $annotationReader,
         private readonly ClassFinder $classFinder,
         private readonly ClassFinderComputedCache $classFinderComputedCache,
     )
     {
     }
 
-    private function getAggregateControllerQueryProvider(): AggregateControllerQueryProvider
+    private function getCompleteLists(): AggregateQueryProvider
     {
-        $this->aggregateControllerQueryProvider ??= new AggregateControllerQueryProvider(
-            $this->getIndex()['controllers'],
-            $this->fieldsBuilder,
-            $this->container,
-        );
-
-        return $this->aggregateControllerQueryProvider;
+        return $this->completeLists ??= new AggregateQueryProvider([
+            new AggregateControllerQueryProvider($this->getIndex()['controllers'], $this->fieldsBuilder, $this->container),
+        ]);
     }
 
     /** @return ControllerIndex */
@@ -74,25 +59,19 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
         /** @phpstan-ignore return.type, assign.propertyType */
         return $this->index ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
-            'globQueryProvider.index',
+            'globQueryProvider.operations',
             function (ReflectionClass $classReflection): array|null {
-                if (! $classReflection->isInstantiable()) {
-                    return null;
-                }
-
-                if (! $this->hasOperations($classReflection)) {
-                    $this->noticeOperationSubclasses($classReflection);
-
-                    return null;
-                }
-
-                if (! $this->container->has($classReflection->getName())) {
+                if (! $classReflection->isInstantiable() || ! $this->container->has($classReflection->getName())) {
                     return null;
                 }
 
                 $fieldNames = [];
-                foreach (self::OPERATIONS as $operation) {
-                    $fieldNames[$operation] = $this->fieldsBuilder->getOperationNames($classReflection, $operation);
+                foreach (Operation::cases() as $operation) {
+                    $fieldNames[$operation->value] = $this->fieldsBuilder->getOperationNames($classReflection, $operation);
+                }
+
+                if (array_filter($fieldNames) === []) {
+                    return null;
                 }
 
                 return [$classReflection->getName(), $fieldNames];
@@ -119,78 +98,20 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
         );
     }
 
-    /** @param ReflectionClass<object> $reflectionClass */
-    private function hasOperations(ReflectionClass $reflectionClass): bool
-    {
-        foreach ($reflectionClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            $queryAnnotation = $this->annotationReader->getGraphQLElementAnnotation($refMethod, Query::class);
-            if ($queryAnnotation !== null) {
-                return true;
-            }
-            $mutationAnnotation = $this->annotationReader->getGraphQLElementAnnotation($refMethod, Mutation::class);
-            if ($mutationAnnotation !== null) {
-                return true;
-            }
-            $subscriptionAnnotation = $this->annotationReader->getGraphQLElementAnnotation($refMethod, Subscription::class);
-            if ($subscriptionAnnotation !== null) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** @param ReflectionClass<object> $reflectionClass A class without any of the three attributes themselves */
-    private function noticeOperationSubclasses(ReflectionClass $reflectionClass): void
-    {
-        foreach ($reflectionClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            if (AnnotationReader::namesOf($refMethod, Query::class, Mutation::class, Subscription::class) === []) {
-                continue;
-            }
-
-            if ($this->container->has($reflectionClass->getName())) {
-                Deprecation::once(sprintf(
-                    '%s is not in the schema because its operations use subclasses of #[Query], #[Mutation] or #[Subscription]. '
-                    . 'GraphQLite 9 publishes it. Check its access rules before you upgrade.',
-                    $reflectionClass->getName(),
-                ));
-            }
-
-            return;
-        }
-    }
-
-    /** @return array<string,FieldDefinition> */
+    /** @return array<string, FieldDefinition> */
     public function getFields(Operation $operation): array
     {
-        return $this->getAggregateControllerQueryProvider()->getFields($operation);
+        return $this->getCompleteLists()->getFields($operation);
     }
 
-    public function findQuery(string $name): FieldDefinition|null
+    public function findField(Operation $operation, string $name): FieldDefinition|null
     {
-        return $this->findField(Query::class, $name);
-    }
+        $controller = $this->getIndex()['declaredIn'][$operation->value][$name] ?? null;
+        $field = $controller === null
+            ? null
+            : $this->fieldsBuilder->getOperation($this->container->get($controller), $operation, $name);
 
-    public function findMutation(string $name): FieldDefinition|null
-    {
-        return $this->findField(Mutation::class, $name);
-    }
-
-    public function findSubscription(string $name): FieldDefinition|null
-    {
-        return $this->findField(Subscription::class, $name);
-    }
-
-    /** @param class-string<AbstractGraphQLElement> $operation */
-    private function findField(string $operation, string $name): FieldDefinition|null
-    {
-        $controller = $this->getIndex()['declaredIn'][$operation][$name] ?? null;
-        if ($controller === null) {
-            return null;
-        }
-
-        $field = $this->fieldsBuilder->getOperation($this->container->get($controller), $operation, $name);
-
-        // A field middleware may have hidden or renamed it.
-        return $field?->getName() === $name ? $field : null;
+        // A field middleware may have hidden or renamed it, or given its name to another field.
+        return $field?->getName() === $name ? $field : $this->getCompleteLists()->findField($operation, $name);
     }
 }

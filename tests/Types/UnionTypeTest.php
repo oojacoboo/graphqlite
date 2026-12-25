@@ -6,6 +6,7 @@ use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\StringType;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 use TheCodingMachine\GraphQLite\NamingStrategy;
@@ -21,6 +22,17 @@ class UnionTypeTest extends AbstractQueryProvider
         $this->assertSame($this->getTestObjectType(), $type);
         $type = $unionType->resolveType(new TestObject2('foo'), null, $resolveInfo);
         $this->assertSame($this->getTestObjectType2(), $type);
+    }
+
+    /** A field that returns ClassA has an interface type, because ClassB extends it */
+    public function testClassWithAMappedChildClass(): void
+    {
+        $context = $this->createFactoryContext(namespaces: ['TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\Types']);
+        $classAType = $context->recursiveTypeMapper->mapClassToObjectType(ClassA::class);
+        $unionType = new UnionType([$classAType, $this->getTestObjectType()], $context->recursiveTypeMapper, new NamingStrategy());
+
+        $this->assertSame('ClassAInterface', $context->recursiveTypeMapper->mapClassToInterfaceOrType(ClassA::class)->name());
+        $this->assertSame($classAType, $unionType->resolveType(new ClassA('foo'), null, $this->createStub(ResolveInfo::class)));
     }
 
     public function testException(): void

@@ -5,33 +5,35 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use Attribute;
+use Closure;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use phpDocumentor\Reflection\DocBlock;
+use phpDocumentor\Reflection\DocBlock\Tags\Return_;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use Psr\SimpleCache\InvalidArgumentException;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MagicField;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\Security;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\InvalidParameterException;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\MisplacedAccessAttributeException;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Security;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
@@ -39,9 +41,7 @@ use TheCodingMachine\GraphQLite\Mappers\Parameters\ParameterMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MagicPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
@@ -53,35 +53,26 @@ use TheCodingMachine\GraphQLite\Middlewares\SourcePropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\PrefetchDataParameter;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
+use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
-use Throwable;
 
+use function array_column;
 use function array_diff_key;
-use function array_fill_keys;
-use function array_intersect_key;
+use function array_filter;
 use function array_key_exists;
-use function array_keys;
-use function array_merge;
 use function array_shift;
 use function array_slice;
 use function assert;
 use function count;
-use function get_debug_type;
-use function get_parent_class;
 use function in_array;
 use function is_string;
-use function key;
 use function reset;
-use function rtrim;
-use function sprintf;
 use function trim;
 
 use const PHP_EOL;
@@ -93,12 +84,16 @@ class FieldsBuilder
 {
     private TypeHandler $typeMapper;
 
-    /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
-    private array $checkedForAccessAttributes = [];
+    /** @var array<class-string<object>, true> The classes that have no misplaced access attribute, nor their parents */
+    private array $withoutAccessAttributes = [];
 
-    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
+    /**
+     * Built by {@see SchemaFactory}.
+     *
+     * @param list<FieldMiddlewareInterface> $fieldMiddlewares In this order; the first wraps the resolver innermost
+     * @param list<InputFieldMiddlewareInterface> $inputFieldMiddlewares In this order; the first wraps the resolver innermost
+     */
     public function __construct(
-        private readonly AnnotationReader $annotationReader,
         private readonly RecursiveTypeMapperInterface $recursiveTypeMapper,
         private readonly ArgumentResolver $argumentResolver,
         private readonly TypeResolver $typeResolver,
@@ -106,10 +101,10 @@ class FieldsBuilder
         private readonly NamingStrategyInterface $namingStrategy,
         private readonly RootTypeMapperInterface $rootTypeMapper,
         private readonly ParameterMiddlewareInterface $parameterMapper,
-        private readonly FieldMiddlewareInterface $fieldMiddleware,
-        private readonly InputFieldMiddlewareInterface $inputFieldMiddleware,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private readonly FieldAccessorPrefixes $fieldAccessorPrefixes = new FieldAccessorPrefixes(),
+        private readonly array $fieldMiddlewares,
+        private readonly array $inputFieldMiddlewares,
+        private readonly DescriptionResolver $descriptionResolver,
+        private readonly FieldAccessorPrefixes $fieldAccessorPrefixes,
     )
     {
         $this->typeMapper = new TypeHandler(
@@ -132,69 +127,14 @@ class FieldsBuilder
      */
     public function getOperations(object $controller, Operation $operation): array
     {
-        $annotationName = match ($operation) {
-            Operation::Query => Query::class,
-            Operation::Mutation => Mutation::class,
-            Operation::Subscription => Subscription::class,
-        };
-
-        return $this->getFieldsByAnnotations($controller, $annotationName, false);
+        return $this->getFieldsByAttribute($controller, $operation->attributeClass(), false);
     }
 
     /**
-     * @deprecated Use {@see getOperations()} with Operation::Query. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getQueries(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Query);
-    }
-
-    /**
-     * @deprecated Use {@see getOperations()} with Operation::Mutation. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getMutations(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Mutation);
-    }
-
-    /**
-     * @deprecated Use {@see getOperations()} with Operation::Subscription. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getSubscriptions(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Subscription);
-    }
-
-    /**
-     * Builds one query, mutation or subscription, or returns null if a field middleware hides it or a subclass may do so
+     * Builds one query, mutation or subscription, or returns null if a field middleware or a subclass removes it
      *
      * @internal
      *
-     * @param class-string<AbstractGraphQLElement> $operation
      * @param string $name A name returned by {@see getOperationNames()}, which a field middleware may still change.
      *
      * @throws ReflectionException
@@ -203,14 +143,14 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    public function getOperation(object $controller, string $operation, string $name): FieldDefinition|null
+    public function getOperation(object $controller, Operation $operation, string $name): FieldDefinition|null
     {
-        // A subclass may add or remove fields in getQueries() and its siblings.
+        // A subclass may add or remove fields in getOperations().
         if (static::class !== self::class) {
-            return null;
+            return $this->getOperations($controller, $operation)[$name] ?? null;
         }
 
-        return $this->getFieldsByAnnotations($controller, $operation, false, declaredName: $name)[$name] ?? null;
+        return $this->getFieldsByAttribute($controller, $operation->attributeClass(), false, declaredName: $name)[$name] ?? null;
     }
 
     /**
@@ -219,30 +159,32 @@ class FieldsBuilder
      * @internal
      *
      * @param ReflectionClass<object> $refClass
-     * @param class-string<AbstractGraphQLElement> $operation
      *
      * @return list<string> A name declared twice is listed twice.
      */
-    public function getOperationNames(ReflectionClass $refClass, string $operation): array
+    public function getOperationNames(ReflectionClass $refClass, Operation $operation): array
     {
         $names = [];
 
         foreach ($refClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            foreach ($this->annotationReader->getMethodAnnotations($refMethod, $operation) as $annotation) {
-                $names[] = $this->getDeclaredName($annotation, $refMethod);
+            foreach (AttributeReader::all($refMethod, $operation->attributeClass()) as $attribute) {
+                $names[] = $this->getDeclaredName($attribute, $refMethod);
             }
         }
 
         return $names;
     }
 
-    private function getDeclaredName(AbstractGraphQLElement $annotation, ReflectionMethod $refMethod): string
+    private function getDeclaredName(AbstractGraphQLElement $attribute, ReflectionMethod|ReflectionProperty $member): string
     {
-        $name = $annotation->getName();
+        $name = $attribute->getName();
+        if ($name !== null && $name !== '') {
+            return $name;
+        }
 
-        return $name === null || $name === ''
-            ? $this->namingStrategy->getFieldNameFromMethodName($refMethod->getName())
-            : $name;
+        return $member instanceof ReflectionProperty
+            ? $member->getName()
+            : $this->namingStrategy->getFieldNameFromMethodName($member->getName());
     }
 
     /**
@@ -256,29 +198,14 @@ class FieldsBuilder
      */
     public function getFields(object $controller, string|null $typeName = null): array
     {
-        $fieldAnnotations = $this->getFieldsByAnnotations($controller, Annotations\Field::class, true, $typeName);
-
-        $refClass = new ReflectionClass($controller);
-
-        $sourceFields = $this->annotationReader->getSourceFields($refClass);
-
-        if ($controller instanceof FromSourceFieldsInterface) {
-            $sourceFields = [...$sourceFields, ...$controller->getSourceFields()];
-        }
-
-        $fieldsFromSourceFields = $this->getQueryFieldsFromSourceFields($sourceFields, $refClass);
-
-        $fields = $fieldAnnotations;
-        foreach ($fieldsFromSourceFields as $field) {
-            $fields[$field->name] = $field;
-        }
-
-        return $fields;
+        return [
+            ...$this->getFieldsByAttribute($controller, Field::class, true, $typeName),
+            ...$this->getFieldsFromSourceFields($controller),
+        ];
     }
 
     /**
      * @param class-string<object> $className
-     * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
      *
      * @return array<string,InputField>
      *
@@ -288,88 +215,25 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    public function getInputFields(string $className, string $inputName, bool $isUpdate = false): array
+    public function getInputFields(string $className, string $inputName): array
     {
         $refClass = new ReflectionClass($className);
-        $this->noticeAccessAttributesOnClass($refClass);
-
-        /** @var ReflectionMethod[]|ReflectionProperty[] $reflectorByFields */
-        $reflectorByFields = [];
-
-        $inputFields = [];
         $defaultProperties = $this->getClassDefaultProperties($refClass);
 
-        $closestMatchingTypeClass = null;
-        $parent = get_parent_class($refClass->getName());
-        if ($parent !== false) {
-            $closestMatchingTypeClass = $this->recursiveTypeMapper->findClosestMatchingParent($parent);
-        }
+        $inputFields = $this->collectFields(
+            $refClass,
+            $this->findParentWithTypeOrInput($refClass),
+            fn (ReflectionMethod|ReflectionProperty $member): array => $this->getInputFieldsOfMember($refClass, $member, $defaultProperties, $inputName),
+        );
 
-        /** @var ReflectionProperty[]|ReflectionMethod[] $reflectors */
-        $reflectors = [...$refClass->getProperties(), ...$refClass->getMethods(ReflectionMethod::IS_PUBLIC)];
-        foreach ($reflectors as $reflector) {
-            if ($closestMatchingTypeClass !== null && $closestMatchingTypeClass === $reflector->getDeclaringClass()->getName()) {
-                // Optimisation: no need to fetch annotations from parent classes that are ALREADY GraphQL types.
-                // We will merge the fields anyway.
-                continue;
-            }
-
-            if ($reflector instanceof ReflectionMethod) {
-                $fields = $this->getInputFieldsByMethodAnnotations(
-                    $className,
-                    $refClass,
-                    $reflector,
-                    Field::class,
-                    false,
-                    $defaultProperties,
-                    $inputName,
-                    $isUpdate,
-                );
-            } else {
-                $fields = $this->getInputFieldsByPropertyAnnotations(
-                    $className,
-                    $refClass,
-                    $reflector,
-                    Field::class,
-                    $defaultProperties,
-                    $inputName,
-                    $isUpdate,
-                );
-            }
-
-            $duplicates = array_intersect_key($reflectorByFields, $fields);
-            if ($duplicates) {
-                $name = key($duplicates);
-                assert(is_string($name));
-                throw DuplicateMappingException::createForQuery(
-                    $refClass->getName(),
-                    $name,
-                    $reflectorByFields[$name],
-                    $reflector,
-                );
-            }
-
-            $reflectorByFields = array_merge(
-                $reflectorByFields,
-                array_fill_keys(array_keys($fields), $reflector),
-            );
-
-            $inputFields = array_merge($inputFields, $fields);
-        }
-
-        // Make sure @Field annotations applied to parent's private properties are taken into
-        // account as well.
+        // The walk does not see the private properties of a parent class
         $parent = $refClass->getParentClass();
-        if ($parent) {
-            $parentFields = $this->getInputFields($parent->getName(), $inputName, $isUpdate);
-            $inputFields = array_merge($inputFields, array_diff_key($parentFields, $inputFields));
-        }
 
-        return $inputFields;
+        return $parent === false ? $inputFields : $inputFields + $this->getInputFields($parent->getName(), $inputName);
     }
 
     /**
-     * Track Field annotation in a self targeted type
+     * Track #[Field] attribute in a self targeted type
      *
      * @param class-string<object> $className
      *
@@ -383,29 +247,14 @@ class FieldsBuilder
      */
     public function getSelfFields(string $className, string|null $typeName = null): array
     {
-        $fieldAnnotations = $this->getFieldsByAnnotations(
-            $className,
-            Annotations\Field::class,
-            false,
-            $typeName,
-        );
-
-        $refClass = new ReflectionClass($className);
-
-        $sourceFields = $this->annotationReader->getSourceFields($refClass);
-
-        $fieldsFromSourceFields = $this->getQueryFieldsFromSourceFields($sourceFields, $refClass);
-
-        $fields = $fieldAnnotations;
-        foreach ($fieldsFromSourceFields as $field) {
-            $fields[$field->name] = $field;
-        }
-
-        return $fields;
+        return [
+            ...$this->getFieldsByAttribute($className, Field::class, false, $typeName),
+            ...$this->getFieldsFromSourceFields($className),
+        ];
     }
 
     /**
-     * @param ReflectionMethod $refMethod A method annotated with a Factory annotation.
+     * @param ReflectionMethod $refMethod A method with a #[Factory] attribute.
      * @param int $skip Skip first N parameters if those are passed in externally
      *
      * @return array<string, ParameterInterface> Returns an array of parameters.
@@ -418,11 +267,11 @@ class FieldsBuilder
 
         $parameters = array_slice($refMethod->getParameters(), $skip);
 
-        return $this->mapParameters($parameters, $docBlockObj);
+        return $this->mapParameters($refMethod, $parameters, $docBlockObj);
     }
 
     /**
-     * @param ReflectionMethod $refMethod A method annotated with a Decorate annotation.
+     * @param ReflectionMethod $refMethod A method with a #[Decorate] attribute.
      *
      * @return array<string, ParameterInterface> Returns an array of parameters.
      *
@@ -436,8 +285,8 @@ class FieldsBuilder
 
     /**
      * @param object|class-string $controller The controller instance, or the name of the source class name
-     * @param class-string<AbstractGraphQLElement> $annotationName
-     * @param bool $injectSource Whether to inject the source object or not as the first argument. True for @Field (unless @Type has no class attribute), false for @Query, @Mutation, and @Subscription.
+     * @param class-string<AbstractGraphQLElement> $attributeClass
+     * @param bool $passesSource Whether the first parameter of the methods takes the source: true for the fields of a class that describes or extends another one
      * @param string|null $typeName Type name for which fields should be extracted for.
      * @param string|null $declaredName Builds only the methods that declare a field under this name.
      *
@@ -449,102 +298,102 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $injectSource, string|null $typeName = null, string|null $declaredName = null): array
+    private function getFieldsByAttribute(object|string $controller, string $attributeClass, bool $passesSource, string|null $typeName = null, string|null $declaredName = null): array
     {
         $refClass = new ReflectionClass($controller);
-        $this->noticeAccessAttributesOnClass($refClass);
+        $parent = $attributeClass === Field::class ? $refClass->getParentClass() : false;
 
-        /** @var array<string, FieldDefinition> $queryList */
-        $queryList = [];
+        return $this->collectFields(
+            $refClass,
+            $parent === false ? null : $this->recursiveTypeMapper->findClosestMatchingParent($parent->getName()),
+            fn (ReflectionMethod|ReflectionProperty $member): array => $this->getFieldsOfMember($controller, $member, $attributeClass, $passesSource, $typeName, $declaredName),
+        );
+    }
 
-        /** @var ReflectionMethod[]|ReflectionProperty[] $reflectorByFields */
-        $reflectorByFields = [];
+    /**
+     * The fields that the properties and then the public methods of a class declare
+     *
+     * @param ReflectionClass<object> $refClass
+     * @param string|null $mappedParent The parent class whose own fields are left out, because they are merged later
+     * @param Closure(ReflectionMethod|ReflectionProperty): array<string, T> $getFieldsOfMember
+     *
+     * @return array<string, T> By the declared name, which a middleware may have changed in the field
+     *
+     * @template T of QueryField|InputField
+     */
+    private function collectFields(ReflectionClass $refClass, string|null $mappedParent, Closure $getFieldsOfMember): array
+    {
+        $this->refuseAccessAttributesOnClass($refClass);
 
-        $oldDeclaringClass = null;
-        $context = null;
-
-        $closestMatchingTypeClass = null;
-        if ($annotationName === Field::class) {
-            $parent = get_parent_class($refClass->getName());
-            if ($parent !== false) {
-                $closestMatchingTypeClass = $this->recursiveTypeMapper->findClosestMatchingParent($parent);
-            }
-        }
-
-        /** @var ReflectionProperty[]|ReflectionMethod[] $reflectors */
-        $reflectors = [...$refClass->getProperties(), ...$refClass->getMethods(ReflectionMethod::IS_PUBLIC)];
-        foreach ($reflectors as $reflector) {
-            if ($closestMatchingTypeClass !== null && $closestMatchingTypeClass === $reflector->getDeclaringClass()->getName()) {
-                // Optimisation: no need to fetch annotations from parent classes that are ALREADY GraphQL types.
-                // We will merge the fields anyway.
+        $fields = [];
+        $members = [];
+        foreach ([...$refClass->getProperties(), ...$refClass->getMethods(ReflectionMethod::IS_PUBLIC)] as $member) {
+            if ($member->getDeclaringClass()->getName() === $mappedParent) {
                 continue;
             }
 
-            if ($reflector instanceof ReflectionMethod) {
-                $fields = $this->getFieldsByMethodAnnotations(
-                    $controller,
-                    $refClass,
-                    $reflector,
-                    $annotationName,
-                    $injectSource,
-                    $typeName,
-                    $declaredName,
-                );
-            } else {
-                $fields = $this->getFieldsByPropertyAnnotations(
-                    $controller,
-                    $refClass,
-                    $reflector,
-                    $annotationName,
-                    $typeName,
-                );
-            }
-
-            $duplicates = array_intersect_key($reflectorByFields, $fields);
-            if ($duplicates) {
-                $name = key($duplicates);
-                assert(is_string($name));
-                throw DuplicateMappingException::createForQuery(
-                    $refClass->getName(),
-                    $name,
-                    $reflectorByFields[$name],
-                    $reflector,
-                );
-            }
-
-            $reflectorByFields = array_merge(
-                $reflectorByFields,
-                array_fill_keys(array_keys($fields), $reflector),
-            );
-
-            $queryList = array_merge($queryList, $fields);
-        }
-
-        return $queryList;
-    }
-
-    /** @param ReflectionClass<object> $refClass */
-    private function noticeAccessAttributesOnClass(ReflectionClass $refClass): void
-    {
-        for ($class = $refClass; $class !== false; $class = $class->getParentClass()) {
-            if (isset($this->checkedForAccessAttributes[$class->getName()])) {
-                return;
-            }
-
-            $this->checkedForAccessAttributes[$class->getName()] = true;
-            foreach (AnnotationReader::namesOf($class, Security::class, Logged::class, Right::class) as $attribute) {
-                if (self::isAllowedOnClasses($attribute)) {
-                    continue;
+            foreach ($getFieldsOfMember($member) as $name => $field) {
+                if (isset($members[$name])) {
+                    throw DuplicateMappingException::createForQuery($refClass->getName(), $name, $members[$name], $member);
                 }
 
-                Deprecation::once(sprintf(
-                    '#[%s] on class %s has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each '
-                    . 'method or property it is meant for.',
-                    Deprecation::shortName($attribute),
-                    $class->getName(),
-                ));
+                $fields[$name] = $field;
+                $members[$name] = $member;
             }
         }
+
+        return $fields;
+    }
+
+    /**
+     * The closest parent that has an output type or is an #[Input] by default
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function findParentWithTypeOrInput(ReflectionClass $refClass): string|null
+    {
+        while (($refClass = $refClass->getParentClass()) !== false) {
+            $className = $refClass->getName();
+            if ($this->recursiveTypeMapper->findClosestMatchingParent($className) === $className) {
+                return $className;
+            }
+
+            foreach (AttributeReader::all($refClass, Input::class) as $input) {
+                if ($input->isDefault()) {
+                    return $className;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * PHP allows the attributes on a class, where nothing reads them and the fields would look protected
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function refuseAccessAttributesOnClass(ReflectionClass $refClass): void
+    {
+        if (isset($this->withoutAccessAttributes[$refClass->getName()])) {
+            return;
+        }
+
+        $parent = $refClass->getParentClass();
+        if ($parent !== false) {
+            $this->refuseAccessAttributesOnClass($parent);
+        }
+
+        foreach ([Security::class, Logged::class, Right::class] as $accessAttribute) {
+            foreach ($refClass->getAttributes($accessAttribute, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+                if (! self::isAllowedOnClasses($attribute->getName())) {
+                    throw MisplacedAccessAttributeException::onClass($attribute->getName(), $refClass->getName());
+                }
+            }
+        }
+
+        // Only now, or a class refused by one request would pass in the next one
+        $this->withoutAccessAttributes[$refClass->getName()] = true;
     }
 
     /**
@@ -554,121 +403,79 @@ class FieldsBuilder
      */
     private static function isAllowedOnClasses(string $attribute): bool
     {
-        try {
-            $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
+        $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
 
-            return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
-        } catch (Throwable) {
-            // PHP refuses to build this attribute, which 8.5 never did.
-            return true;
-        }
+        return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
     }
 
     /**
-     * Gets fields by class method annotations.
+     * The attributes of one class that a member carries for the type being built, going by their "for" argument
      *
-     * @param class-string<AbstractGraphQLElement> $annotationName
+     * @param class-string<T> $attributeClass
      *
-     * @return array<string, FieldDefinition>
+     * @return array<int, T>
+     *
+     * @template T of AbstractGraphQLElement
+     */
+    private function getAttributesForType(ReflectionMethod|ReflectionProperty $member, string $attributeClass, string|null $typeName): array
+    {
+        return array_filter(AttributeReader::all($member, $attributeClass), static function (AbstractGraphQLElement $attribute) use ($typeName): bool {
+            $for = $attribute instanceof Field ? $attribute->getFor() : null;
+
+            return ! $typeName || ! $for || in_array($typeName, $for);
+        });
+    }
+
+    /**
+     * @param object|class-string $controller The controller instance, or the name of the source class name
+     * @param class-string<AbstractGraphQLElement> $attributeClass
+     *
+     * @return array<string, QueryField> By the declared name
      *
      * @throws InvalidArgumentException
      * @throws CannotMapTypeExceptionInterface
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getFieldsByMethodAnnotations(
-        string|object $controller,
-        ReflectionClass $refClass,
-        ReflectionMethod $refMethod,
-        string $annotationName,
-        bool $injectSource,
-        string|null $typeName = null,
-        string|null $declaredName = null,
+    private function getFieldsOfMember(
+        object|string $controller,
+        ReflectionMethod|ReflectionProperty $member,
+        string $attributeClass,
+        bool $passesSource,
+        string|null $typeName,
+        string|null $declaredName,
     ): array
     {
         $fields = [];
-
-        $annotations = $this->annotationReader->getMethodAnnotations($refMethod, $annotationName);
-        foreach ($annotations as $queryAnnotation) {
-            $methodName = $refMethod->getName();
-
-            if ($queryAnnotation instanceof Field) {
-                $for = $queryAnnotation->getFor();
-                if ($typeName && $for && ! in_array($typeName, $for)) {
-                    continue;
-                }
-            }
-
-            $name = $this->getDeclaredName($queryAnnotation, $refMethod);
+        foreach ($this->getAttributesForType($member, $attributeClass, $typeName) as $attribute) {
+            $name = $this->getDeclaredName($attribute, $member);
             if ($declaredName !== null && $declaredName !== $name) {
                 continue;
             }
 
-            $docBlockObj = $this->docBlockFactory->create($refMethod);
-
-            $description = $this->descriptionResolver->resolve(
-                $queryAnnotation->getDescription(),
-                $docBlockObj->getSummary() . "\n" . $docBlockObj->getDescription()->render(),
-            );
-
-            $outputType = $queryAnnotation->getOutputType();
-            if ($outputType) {
-                try {
-                    $type = $this->typeResolver->mapNameToOutputType($outputType);
-                } catch (CannotMapTypeExceptionInterface $e) {
-                    $e->addReturnInfo($refMethod);
-                    throw $e;
+            $outputType = $attribute->getOutputType();
+            try {
+                $type = $outputType ? $this->typeResolver->mapNameToOutputType($outputType) : null;
+            } catch (CannotMapTypeExceptionInterface $e) {
+                if ($member instanceof ReflectionMethod) {
+                    $e->addReturnInfo($member);
                 }
-            } else {
-                $type = $this->typeMapper->mapReturnType($refMethod, $docBlockObj);
+
+                throw $e;
             }
 
-            $parameters = $refMethod->getParameters();
-            if ($injectSource === true) {
-                $firstParameter = array_shift($parameters);
-                // TODO: check that $first_parameter type is correct.
-            }
-
-            // TODO: remove once support for deprecated prefetchMethod on Field is removed.
-            $prefetchDataParameter = $this->getPrefetchParameter($name, $refClass, $refMethod, $queryAnnotation);
-
-            if ($prefetchDataParameter) {
-                array_shift($parameters);
-            }
-
-            $args = $this->mapParameters($parameters, $docBlockObj);
-
-            // TODO: remove once support for deprecated prefetchMethod on Field is removed.
-            if ($prefetchDataParameter) {
-                $args = ['__graphqlite_prefectData' => $prefetchDataParameter, ...$args];
-            }
-
-            $resolver = is_string($controller)
-                ? new SourceMethodResolver($refMethod)
-                /** @phpstan-ignore argument.type */
-                : new ServiceResolver([$controller, $methodName]);
-
-            $fieldDescriptor = new QueryFieldDescriptor(
-                name: $name,
-                type: $type,
-                resolver: $resolver,
-                originalResolver: $resolver,
-                parameters: $args,
-                injectSource: $injectSource,
-                description: $description !== null ? trim($description) : null,
-                deprecationReason: $this->getDeprecationReason($docBlockObj),
-                middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
-            );
-
-            $field = $this->buildField($fieldDescriptor);
-
+            $descriptor = $this->describeField($member, $attribute, $name, $type, is_string($controller) ? null : $controller, $passesSource);
+            $field = $this->buildField($descriptor, new AttributeBag([], $member));
             if ($field === null) {
                 continue;
             }
 
             if (isset($fields[$name])) {
-                throw DuplicateMappingException::createForQueryInOneMethod($name, $refMethod);
+                throw $member instanceof ReflectionMethod
+                    ? DuplicateMappingException::createForQueryInOneMethod($name, $member)
+                    : DuplicateMappingException::createForQueryInOneProperty($name, $member);
             }
+
             $fields[$name] = $field;
         }
 
@@ -676,97 +483,71 @@ class FieldsBuilder
     }
 
     /**
-     * Gets fields by class property annotations.
+     * The field that an attribute on a method or property, or a #[SourceField] that leads to it, publishes
      *
-     * @param class-string<AbstractGraphQLElement> $annotationName
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws InvalidArgumentException
-     * @throws CannotMapTypeException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
+     * @param (OutputType&Type)|null $type The type the attribute names; null for the type of the member
+     * @param object|null $service The object that has the member; null when the source of the field has it
      */
-    private function getFieldsByPropertyAnnotations(
-        string|object $controller,
-        ReflectionClass $refClass,
-        ReflectionProperty $refProperty,
-        string $annotationName,
-        string|null $typeName = null,
-    ): array
+    private function describeField(
+        ReflectionMethod|ReflectionProperty $member,
+        AbstractGraphQLElement|SourceField $attribute,
+        string $name,
+        (OutputType&Type)|null $type,
+        object|null $service = null,
+        bool $passesSource = false,
+    ): QueryFieldDescriptor
     {
-        $fields = [];
-        $annotations = $this->annotationReader->getPropertyAnnotations($refProperty, $annotationName);
-        foreach ($annotations as $queryAnnotation) {
-            if ($queryAnnotation instanceof Field) {
-                $for = $queryAnnotation->getFor();
-                if ($typeName && $for && ! in_array($typeName, $for)) {
-                    continue;
-                }
-            }
+        $docBlock = $this->docBlockFactory->create($member);
+        $docBlockDescription = self::getDocBlockDescription($docBlock);
 
-            $docBlock = $this->docBlockFactory->create($refProperty);
-
-            $name = $queryAnnotation->getName() ?: $refProperty->getName();
-
-            $docblockDescription = $docBlock->getSummary() . PHP_EOL . $docBlock->getDescription()->render();
-
+        if ($member instanceof ReflectionProperty) {
             /** @var Var_[] $varTags */
             $varTags = $docBlock->getTagsByName('var');
             $varTag = reset($varTags);
             if ($varTag) {
-                $docblockDescription .= PHP_EOL . $varTag->getDescription();
+                $docBlockDescription .= PHP_EOL . $varTag->getDescription();
             }
 
-            $description = $this->descriptionResolver->resolve(
-                $queryAnnotation->getDescription(),
-                $docblockDescription,
-            );
-
-            $outputType = $queryAnnotation->getOutputType();
-            if ($outputType) {
-                $type = $this->typeResolver->mapNameToOutputType($outputType);
-            } else {
-                $type = $this->typeMapper->mapPropertyType($refProperty, $docBlock, false);
-                assert($type instanceof OutputType);
-            }
-
-            $originalResolver = new SourcePropertyResolver($refProperty);
-            $resolver = is_string($controller)
+            $type ??= $this->typeMapper->mapPropertyType($member, $docBlock);
+            $parameters = [];
+            $originalResolver = new SourcePropertyResolver($member);
+            $resolver = $service === null
                 ? $originalResolver
-                : static fn () => PropertyAccessor::getValue($controller, $refProperty->getName());
-
-            $fieldDescriptor = new QueryFieldDescriptor(
-                name: $name,
-                type: $type,
-                resolver: $resolver,
-                originalResolver: $originalResolver,
-                injectSource: false,
-                description: $description !== null ? trim($description) : null,
-                deprecationReason: $this->getDeprecationReason($docBlock),
-                middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
-            );
-
-            $field = $this->buildField($fieldDescriptor);
-
-            if ($field === null) {
-                continue;
+                : static fn () => PropertyAccessor::getValue($service, $member->getName());
+        } else {
+            $type ??= $this->typeMapper->mapReturnType($member, $docBlock);
+            $refParameters = $member->getParameters();
+            if ($passesSource) {
+                // TODO: check that the type of the first parameter is correct.
+                array_shift($refParameters);
             }
 
-            if (isset($fields[$name])) {
-                throw DuplicateMappingException::createForQueryInOneProperty($name, $refProperty);
-            }
-            $fields[$name] = $field;
+            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $attribute instanceof SourceField ? $attribute : null);
+            $resolver = $originalResolver = $service === null
+                ? new SourceMethodResolver($member)
+                /** @phpstan-ignore argument.type */
+                : new ServiceResolver([$service, $member->getName()], $passesSource);
         }
 
-        return $fields;
+        $description = $this->descriptionResolver->resolve($attribute->getDescription(), $docBlockDescription);
+
+        return new QueryFieldDescriptor(
+            name: $name,
+            type: $type,
+            resolver: $resolver,
+            originalResolver: $originalResolver,
+            parameters: $parameters,
+            description: $description !== null ? trim($description) : null,
+            deprecationReason: $this->getDeprecationReason($docBlock),
+        );
     }
 
     /**
-     * @param SourceFieldInterface[] $sourceFields
-     * @param ReflectionClass<object> $refClass
+     * The fields of the #[SourceField] and #[MagicField] attributes of a type class
      *
-     * @return FieldDefinition[]
+     * @param object|class-string $controller An object may list further ones in getSourceFields()
+     *
+     * @return array<string, QueryField> By the published name; the last one of a name wins
      *
      * @throws CannotMapTypeExceptionInterface
      * @throws ReflectionException
@@ -775,122 +556,48 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getQueryFieldsFromSourceFields(
-        array $sourceFields,
-        ReflectionClass $refClass,
-    ): array
+    private function getFieldsFromSourceFields(object|string $controller): array
     {
+        $refClass = new ReflectionClass($controller);
+        $sourceFields = $this->getSourceFields($refClass);
+        if ($controller instanceof FromSourceFieldsInterface) {
+            $sourceFields = [...$sourceFields, ...$controller->getSourceFields()];
+        }
+
         if (empty($sourceFields)) {
             return [];
         }
 
-        $typeField = $this->annotationReader->getTypeAnnotation($refClass);
-        $extendTypeField = $this->annotationReader->getExtendTypeAnnotation($refClass);
+        $sourceRefClass = new ReflectionClass($this->getSourceClass($refClass));
 
-        if ($typeField !== null) {
-            $objectClass = $typeField->getClass();
-        } elseif ($extendTypeField !== null) {
-            $objectClass = $extendTypeField->getClass();
-            if ($objectClass === null) {
-                // We need to be able to fetch the mapped PHP class from the object type!
-                $typeName = $extendTypeField->getName();
-                assert($typeName !== null);
-                $targetedType = $this->recursiveTypeMapper->mapNameToType($typeName);
-                if (! $targetedType instanceof MutableObjectType) {
-                    throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendTypeField);
-                }
-                $objectClass = $targetedType->getMappedClassName();
-                if ($objectClass === null) {
-                    throw new CannotMapTypeException('@ExtendType(name="' . $extendTypeField->getName() . '") points to a GraphQL type that does not map a PHP class. Therefore, you cannot use the @SourceField annotation in conjunction with this @ExtendType.');
-                }
-            }
-        } else {
-            throw MissingAnnotationException::missingTypeExceptionToUseSourceField();
-        }
-
-        $objectRefClass = new ReflectionClass($objectClass);
-
-        $queryList = [];
+        $fields = [];
         foreach ($sourceFields as $sourceField) {
-            if (! $sourceField instanceof SourceField && ! $sourceField instanceof MagicField) {
-                Deprecation::once(sprintf(
-                    '%s implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.',
-                    get_debug_type($sourceField),
-                ));
+            $name = $sourceField->getName();
+            $sourceName = $sourceField->getSourceName() ?? $name;
+            $member = null;
+            if (! $sourceField->shouldFetchFromMagicProperty()) {
+                $member = $this->findSourceMember($sourceRefClass, $sourceName)
+                    ?? throw FieldNotFoundException::wrapWithCallerInfo(
+                        FieldNotFoundException::missingField($sourceRefClass->getName(), $sourceName, $this->fieldAccessorPrefixes),
+                        $refClass->getName(),
+                    );
             }
 
-            if (! $sourceField->shouldFetchFromMagicProperty()) {
-                try {
-                    $refMethod = $this->getMethodFromPropertyName(
-                        $objectRefClass,
-                        $sourceField->getSourceName() ?? $sourceField->getName(),
-                    );
-                } catch (FieldNotFoundException $e) {
-                    throw FieldNotFoundException::wrapWithCallerInfo($e, $refClass->getName());
-                }
+            $outputType = $sourceField->getOutputType();
+            $phpType = $sourceField->getPhpType();
+            $type = match (true) {
+                $outputType !== null => $this->resolveOutputType($outputType, $refClass, $sourceField),
+                $phpType !== null => $this->resolvePhpType($phpType, $refClass, $member ?? $this->getMagicGetMethodFromSourceClassOrProxy($refClass)),
+                default => null,
+            };
 
-                if (! $refMethod->isPublic()) {
-                    Deprecation::once(sprintf(
-                        '#[SourceField(name: "%s")] uses %s::%s(), which is not public. GraphQLite 9 skips it. Make the method public, or '
-                        . 'name another one with sourceName.',
-                        $sourceField->getName(),
-                        $objectRefClass->getName(),
-                        $refMethod->getName(),
-                    ));
-                }
-
-                $docBlockObj = $this->docBlockFactory->create($refMethod);
-                $docBlockDescription = rtrim($docBlockObj->getSummary() . "\n" . $docBlockObj->getDescription()->render());
-
-                $deprecated = $docBlockObj->getTagsByName('deprecated');
-                $deprecationReason = null;
-                if (count($deprecated) >= 1) {
-                    $deprecationReason = trim((string) $deprecated[0]);
-                }
-
-                $description = $this->descriptionResolver->resolve(
-                    $sourceField->getDescription(),
-                    $docBlockDescription,
-                );
-                $args = $this->mapParameters($refMethod->getParameters(), $docBlockObj, $sourceField);
-
-                $outputType = $sourceField->getOutputType();
-                $phpTypeStr = $sourceField->getPhpType();
-                if ($outputType !== null) {
-                    $type = $this->resolveOutputType($outputType, $refClass, $sourceField);
-                } elseif ($phpTypeStr !== null) {
-                    $type = $this->resolvePhpType($phpTypeStr, $refClass, $refMethod);
-                } else {
-                    $type = $this->typeMapper->mapReturnType($refMethod, $docBlockObj);
-                }
-
-                $resolver = new SourceMethodResolver($refMethod);
-
-                $fieldDescriptor = new QueryFieldDescriptor(
-                    name: $sourceField->getName(),
-                    type: $type,
-                    resolver: $resolver,
-                    originalResolver: $resolver,
-                    parameters: $args,
-                    description: $description,
-                    deprecationReason: $deprecationReason ?? null,
-                );
+            if ($member !== null) {
+                $descriptor = $this->describeField($member, $sourceField, $name, $type);
             } else {
-                $outputType = $sourceField->getOutputType();
-                if ($outputType !== null) {
-                    $type = $this->resolveOutputType($outputType, $refClass, $sourceField);
-                } else {
-                    $phpTypeStr = $sourceField->getPhpType();
-                    assert($phpTypeStr !== null);
-                    $magicGefRefMethod = $this->getMagicGetMethodFromSourceClassOrProxy($refClass);
-
-                    $type = $this->resolvePhpType($phpTypeStr, $refClass, $magicGefRefMethod);
-                }
-
-                $resolver = new MagicPropertyResolver($refClass->getName(), $sourceField->getSourceName() ?? $sourceField->getName());
-
-                $fieldDescriptor = new QueryFieldDescriptor(
-                    name: $sourceField->getName(),
+                assert($type !== null);
+                $resolver = new MagicPropertyResolver($refClass->getName(), $sourceName);
+                $descriptor = new QueryFieldDescriptor(
+                    name: $name,
                     type: $type,
                     resolver: $resolver,
                     originalResolver: $resolver,
@@ -898,25 +605,74 @@ class FieldsBuilder
                 );
             }
 
-            $fieldDescriptor = $fieldDescriptor
-                ->withInjectSource(false)
-                ->withMiddlewareAnnotations($sourceField->getMiddlewareAnnotations());
-
-            $field = $this->buildField($fieldDescriptor);
-
+            $field = $this->buildField($descriptor, $sourceField->getAttributes());
             if ($field === null) {
                 continue;
             }
 
-            $queryList[] = $field;
+            $fields[$field->name] = $field;
         }
 
-        return $queryList;
+        return $fields;
+    }
+
+    /**
+     * The #[SourceField] and #[MagicField] attributes of a type class, then those of its parents
+     *
+     * @param ReflectionClass<object> $refClass
+     *
+     * @return list<SourceField>
+     */
+    private function getSourceFields(ReflectionClass $refClass): array
+    {
+        $sourceFields = AttributeReader::all($refClass, SourceField::class);
+        $parent = $refClass->getParentClass();
+
+        return $parent === false ? $sourceFields : [...$sourceFields, ...$this->getSourceFields($parent)];
+    }
+
+    /**
+     * The class whose members the #[SourceField] attributes of a type class name
+     *
+     * @param ReflectionClass<object> $refClass
+     *
+     * @return class-string<object>
+     *
+     * @throws CannotMapTypeExceptionInterface
+     * @throws MissingAttributeException
+     */
+    private function getSourceClass(ReflectionClass $refClass): string
+    {
+        $type = AttributeReader::first($refClass, TypeAttribute::class);
+        if ($type !== null) {
+            return $type->getClass() ?? $refClass->getName();
+        }
+
+        $extendType = AttributeReader::first($refClass, ExtendType::class);
+        if ($extendType === null) {
+            throw MissingAttributeException::missingTypeExceptionToUseSourceField();
+        }
+
+        $sourceClass = $extendType->getClass();
+        if ($sourceClass !== null) {
+            return $sourceClass;
+        }
+
+        // We need to be able to fetch the mapped PHP class from the object type!
+        $typeName = $extendType->getName();
+        assert($typeName !== null);
+        $extendedType = $this->recursiveTypeMapper->mapNameToType($typeName);
+        if (! $extendedType instanceof MutableObjectType && ! $extendedType instanceof MutableInterfaceType) {
+            throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendType);
+        }
+
+        return $extendedType->getMappedClassName()
+            ?? throw new CannotMapTypeException('#[ExtendType(name: "' . $typeName . '")] points to a GraphQL type that does not map a PHP class. Therefore, you cannot use the #[SourceField] attribute in conjunction with this #[ExtendType].');
     }
 
     /**
      * @throws ReflectionException
-     * @throws MissingAnnotationException
+     * @throws MissingAttributeException
      * @throws MissingMagicGetException
      */
     private function getMagicGetMethodFromSourceClassOrProxy(
@@ -928,12 +684,12 @@ class FieldsBuilder
             return $proxyRefClass->getMethod($magicGet);
         }
 
-        $typeField = $this->annotationReader->getTypeAnnotation($proxyRefClass);
+        $typeField = AttributeReader::first($proxyRefClass, TypeAttribute::class);
         if ($typeField === null) {
-            throw MissingAnnotationException::missingTypeException($proxyRefClass->getName());
+            throw MissingAttributeException::missingTypeException($proxyRefClass->getName());
         }
 
-        $sourceClassName = $typeField->getClass();
+        $sourceClassName = $typeField->getClass() ?? $proxyRefClass->getName();
         $sourceRefClass = new ReflectionClass($sourceClassName);
         if (! $sourceRefClass->hasMethod($magicGet)) {
             throw MissingMagicGetException::cannotFindMagicGet($sourceClassName);
@@ -950,7 +706,7 @@ class FieldsBuilder
     private function resolveOutputType(
         string $outputType,
         ReflectionClass $refClass,
-        SourceFieldInterface $sourceField,
+        SourceField $sourceField,
     ): OutputType&Type
     {
         try {
@@ -969,64 +725,67 @@ class FieldsBuilder
     private function resolvePhpType(
         string $phpTypeStr,
         ReflectionClass $refClass,
-        ReflectionMethod $refMethod,
+        ReflectionMethod|ReflectionProperty $member,
     ): OutputType&Type
     {
-        $typeResolver = new \phpDocumentor\Reflection\TypeResolver();
-
         $context = $this->docBlockFactory->createContext($refClass);
-        $phpdocType = $typeResolver->resolve($phpTypeStr, $context);
+        $phpdocType = (new \phpDocumentor\Reflection\TypeResolver())->resolve($phpTypeStr, $context);
 
-        $fakeDocBlock = new DocBlock('', null, [new DocBlock\Tags\Return_($phpdocType)], $context);
-        return $this->typeMapper->mapReturnType($refMethod, $fakeDocBlock);
+        return $member instanceof ReflectionMethod
+            ? $this->typeMapper->mapReturnType($member, new DocBlock('', null, [new Return_($phpdocType)], $context))
+            : $this->typeMapper->mapPropertyType($member, new DocBlock('', null, [new Var_('', $phpdocType)], $context));
 
         // TODO: add a catch to CannotMapTypeExceptionInterface and a "addMagicFieldInfo" method to know where the issues are coming from.
     }
 
     /**
-     * @param ReflectionClass<T> $reflectionClass
+     * The public method of the name, or the public getter for it, or the public property
      *
-     * @throws ReflectionException
-     * @throws FieldNotFoundException
-     *
-     * @template T of object
+     * @param ReflectionClass<object> $refClass
      */
-    private function getMethodFromPropertyName(
-        ReflectionClass $reflectionClass,
-        string $propertyName,
-    ): ReflectionMethod
+    private function findSourceMember(ReflectionClass $refClass, string $name): ReflectionMethod|ReflectionProperty|null
     {
-        if ($reflectionClass->hasMethod($propertyName)) {
-            $methodName = $propertyName;
-        } else {
-            $methodName = PropertyAccessor::findGetter($reflectionClass->getName(), $propertyName, $this->fieldAccessorPrefixes);
-            if (! $methodName) {
-                throw FieldNotFoundException::missingField($reflectionClass->getName(), $propertyName);
-            }
+        if ($refClass->hasMethod($name) && $refClass->getMethod($name)->isPublic()) {
+            return $refClass->getMethod($name);
         }
 
-        return $reflectionClass->getMethod($methodName);
+        $getter = PropertyAccessor::findGetter($refClass->getName(), $name, $this->fieldAccessorPrefixes);
+        if ($getter !== null) {
+            return $refClass->getMethod($getter);
+        }
+
+        $property = $refClass->hasProperty($name) ? $refClass->getProperty($name) : null;
+
+        // A static property cannot be read from the source object
+        return $property?->isPublic() && ! $property->isStatic() ? $property : null;
     }
 
     /**
-     * @param ReflectionParameter[] $refParameters
+     * @param ReflectionParameter[] $refParameters Those of the method, without the ones that a caller of it fills itself
      *
      * @return array<string, ParameterInterface>
      *
      * @throws InvalidParameterException
      */
     private function mapParameters(
+        ReflectionMethod $refMethod,
         array $refParameters,
         DocBlock $docBlock,
-        SourceFieldInterface|null $sourceField = null,
+        SourceField|null $sourceField = null,
     ): array
     {
+        $attributesOfSourceField = $sourceField?->getParameterAttributes() ?? [];
+        foreach (array_diff_key($attributesOfSourceField, array_column($refParameters, null, 'name')) as $name => $attributes) {
+            if ($attributes !== []) {
+                throw InvalidParameterException::parameterNotFoundFromSourceField((string) $name, $attributes[0]::class, $refMethod);
+            }
+        }
+
         if (empty($refParameters)) {
             return [];
         }
-        $args = [];
 
-        $additionalParameterAnnotations = $sourceField?->getParameterAnnotations() ?? [];
+        $this->refuseParameterAttributesOnMethod($refMethod);
 
         /** @var DocBlock\Tags\Param[] $paramTags */
         $paramTags = $docBlock->getTagsByName('param');
@@ -1042,49 +801,38 @@ class FieldsBuilder
             $docBlockTypes[$variableName] = $paramTag->getType();
         }
 
-        $parameterAnnotationsPerParameter = $this->annotationReader->getParameterAnnotationsPerParameter($refParameters);
-
+        $args = [];
         foreach ($refParameters as $parameter) {
-            $parameterAnnotations = $parameterAnnotationsPerParameter[$parameter->getName()]
-                ?? new ParameterAnnotations([]);
-
-            if (! empty($additionalParameterAnnotations[$parameter->getName()])) {
-                $parameterAnnotations->merge($additionalParameterAnnotations[$parameter->getName()]);
-                unset($additionalParameterAnnotations[$parameter->getName()]);
-            }
-
-            $parameterObj = $this->parameterMapper->mapParameter(
+            $name = $parameter->getName();
+            $args[$name] = $this->parameterMapper->mapParameter(
                 $parameter,
                 $docBlock,
-                $docBlockTypes[$parameter->getName()] ?? null,
-                $parameterAnnotations,
+                $docBlockTypes[$name] ?? null,
+                new AttributeBag($attributesOfSourceField[$name] ?? [], $parameter),
                 $this->typeMapper,
             );
-
-            $args[$parameter->getName()] = $parameterObj;
-        }
-
-        // Sanity check, are the parameters declared in $additionalParameterAnnotations available
-        // in $refParameters?
-        if (! empty($additionalParameterAnnotations)) {
-            $refParameter = reset($refParameters);
-            foreach ($additionalParameterAnnotations as $parameterName => $parameterAnnotations) {
-                $annotation = $parameterAnnotations->firstGiven();
-                if ($annotation === null) {
-                    continue;
-                }
-
-                $refMethod = $refParameter->getDeclaringFunction();
-                assert($refMethod instanceof ReflectionMethod);
-                throw InvalidParameterException::parameterNotFoundFromSourceField(
-                    $refParameter->getName(),
-                    $annotation::class,
-                    $refMethod,
-                );
-            }
         }
 
         return $args;
+    }
+
+    /**
+     * PHP refuses such an attribute only when it is built, which nothing does, and the argument it hides or fills would be published
+     *
+     * @throws InvalidParameterException
+     */
+    private function refuseParameterAttributesOnMethod(ReflectionMethod $refMethod): void
+    {
+        foreach ($refMethod->getAttributes() as $attribute) {
+            if (AttributeReader::isOnlyForParameters($attribute->getName())) {
+                throw InvalidParameterException::attributeOnMethod($attribute->getName(), $refMethod);
+            }
+        }
+    }
+
+    private static function getDocBlockDescription(DocBlock $docBlock): string
+    {
+        return $docBlock->getSummary() . "\n" . $docBlock->getDescription()->render();
     }
 
     /**
@@ -1101,322 +849,168 @@ class FieldsBuilder
     }
 
     /**
-     * Extracts prefetch method info from annotation.
-     *
-     * TODO: remove once support for deprecated prefetchMethod on Field is removed.
-     *
-     * @throws InvalidArgumentException
-     */
-    private function getPrefetchParameter(
-        string $fieldName,
-        ReflectionClass $refClass,
-        ReflectionMethod|ReflectionProperty $reflector,
-        object $annotation,
-    ): PrefetchDataParameter|null
-    {
-        if ($annotation instanceof Field) {
-            $prefetchMethodName = $annotation->getPrefetchMethod();
-            if ($prefetchMethodName !== null) {
-                try {
-                    $prefetchRefMethod = $refClass->getMethod($prefetchMethodName);
-                } catch (ReflectionException $e) {
-                    throw InvalidPrefetchMethodRuntimeException::methodNotFound(
-                        $reflector,
-                        $refClass,
-                        $prefetchMethodName,
-                        $e,
-                    );
-                }
-
-                $prefetchParameters = $prefetchRefMethod->getParameters();
-                array_shift($prefetchParameters);
-
-                $prefetchDocBlockObj = $this->docBlockFactory->create($prefetchRefMethod);
-                $prefetchArgs = $this->mapParameters($prefetchParameters, $prefetchDocBlockObj);
-
-                return new PrefetchDataParameter(
-                    fieldName: $fieldName,
-                    resolver: static function (array $sources, ...$args) use ($prefetchMethodName) {
-                        $source = $sources[0];
-
-                        return $source->{$prefetchMethodName}($sources, ...$args);
-                    },
-                    parameters: $prefetchArgs,
-                );
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Gets input fields by class method annotations.
-     *
-     * @param class-string<AbstractGraphQLElement> $annotationName
+     * @param ReflectionClass<object> $refClass
      * @param array<string, mixed> $defaultProperties
      *
-     * @return array<string, InputField>
+     * @return array<string, InputField> By the declared name; the last one of a name wins
      *
      * @throws CannotMapTypeExceptionInterface
      * @throws InvalidArgumentException
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getInputFieldsByMethodAnnotations(
-        string|object $controller,
+    private function getInputFieldsOfMember(
         ReflectionClass $refClass,
-        ReflectionMethod $refMethod,
-        string $annotationName,
-        bool $injectSource,
+        ReflectionMethod|ReflectionProperty $member,
         array $defaultProperties,
-        string|null $typeName = null,
-        bool $isUpdate = false,
+        string $inputName,
     ): array
     {
         $fields = [];
-
-        $annotations = $this->annotationReader->getMethodAnnotations($refMethod, $annotationName);
-        foreach ($annotations as $fieldAnnotations) {
-            if (! ($fieldAnnotations instanceof Field)) {
-                continue;
-            }
-
-            $for = $fieldAnnotations->getFor();
-            if ($typeName && $for && ! in_array($typeName, $for)) {
-                continue;
-            }
-
-            $docBlockObj = $this->docBlockFactory->create($refMethod);
-            $methodName = $refMethod->getName();
-            if (! $this->fieldAccessorPrefixes->hasSetterPrefix($methodName)) {
-                continue;
-            }
-
-            $name = $fieldAnnotations->getName() ?: $this->namingStrategy->getInputFieldNameFromMethodName($methodName);
-            $description = $this->descriptionResolver->resolve(
-                $fieldAnnotations->getDescription(),
-                $docBlockObj->getSummary() . "\n" . $docBlockObj->getDescription()->render(),
-            );
-
-            $parameters = $refMethod->getParameters();
-            if ($injectSource === true) {
-                // TODO: check that $first_parameter type is correct.
-                $firstParameter = array_shift($parameters);
-            }
-
-            /** @var array<string, InputTypeParameterInterface> $args */
-            $args = $this->mapParameters($parameters, $docBlockObj);
-
-            $inputType = $fieldAnnotations->getInputType();
-            if ($inputType) {
-                try {
-                    $type = $this->typeResolver->mapNameToInputType($inputType);
-                } catch (CannotMapTypeExceptionInterface $e) {
-                    $e->addReturnInfo($refMethod);
-                    throw $e;
-                }
+        foreach ($this->getAttributesForType($member, Field::class, $inputName) as $attribute) {
+            if ($member instanceof ReflectionProperty) {
+                $descriptor = $this->describeInputProperty($refClass, $member, $attribute, $defaultProperties);
+            } elseif ($this->fieldAccessorPrefixes->hasSetterPrefix($member->getName())) {
+                $descriptor = $this->describeSetter($member, $attribute);
             } else {
-                $type = $args[$name]->getType();
-                // A setter is not called when its field is omitted, so its PHP default never becomes the GraphQL
-                // default; a field whose setter has one can only be optional by being nullable.
-                if ($type instanceof NonNull && ($isUpdate || $this->isOptionalBySetterDefault($parameters, $name))) {
-                    $type = $type->getWrappedType();
-                }
+                continue;
             }
 
-            assert($type instanceof InputType);
-
-            $parameter = $args[$name];
-            $descriptionItems = $parameter instanceof InputTypeParameter && $parameter->acceptsUndefined() && ! $type instanceof NonNull
-                ? $this->descriptionResolver->describeUndefined($parameter->refusesNull())
-                : [];
-
-            $resolver = new SourceMethodResolver($refMethod);
-
-            $inputFieldDescriptor = new InputFieldDescriptor(
-                name: $name,
-                type: $type,
-                resolver: $resolver,
-                originalResolver: $resolver,
-                parameters: $args,
-                injectSource: $injectSource,
-                description: $description !== null ? trim($description) : null,
-                descriptionItems: $descriptionItems,
-                middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
-                isUpdate: $isUpdate,
-                hasDefaultValue: $isUpdate,
-                defaultValue: $parameter->getDefaultValue(),
-            );
-
-            $field = $this->buildInputField($inputFieldDescriptor);
-
+            $field = $this->buildInputField($descriptor, new AttributeBag([], $member));
             if ($field === null) {
                 continue;
             }
 
-            $fields[$name] = $field;
+            $fields[$descriptor->getName()] = $field;
         }
 
         return $fields;
+    }
+
+    private function describeSetter(ReflectionMethod $refMethod, Field $attribute): InputFieldDescriptor
+    {
+        $docBlock = $this->docBlockFactory->create($refMethod);
+        $name = $attribute->getName() ?: $this->namingStrategy->getInputFieldNameFromMethodName($refMethod->getName());
+        $description = $this->descriptionResolver->resolve($attribute->getDescription(), self::getDocBlockDescription($docBlock));
+
+        $refParameters = $refMethod->getParameters();
+        /** @var array<string, InputTypeParameterInterface> $parameters */
+        $parameters = $this->mapParameters($refMethod, $refParameters, $docBlock);
+
+        $inputType = $attribute->getInputType();
+        if ($inputType) {
+            try {
+                $type = $this->typeResolver->mapNameToInputType($inputType);
+            } catch (CannotMapTypeExceptionInterface $e) {
+                $e->addReturnInfo($refMethod);
+                throw $e;
+            }
+        } else {
+            $type = $parameters[$name]->getType();
+            // A setter is not called when its field is omitted, so its PHP default never becomes the GraphQL
+            // default; a field whose setter has one can only be optional by being nullable.
+            if ($type instanceof NonNull && $this->isOptionalBySetterDefault($refParameters, $name)) {
+                $type = $type->getWrappedType();
+            }
+        }
+
+        assert($type instanceof InputType);
+
+        $parameter = $parameters[$name];
+        $descriptionItems = $parameter instanceof InputTypeParameter && $parameter->acceptsUndefined() && ! $type instanceof NonNull
+            ? $this->descriptionResolver->describeUndefined($parameter->refusesNull())
+            : [];
+
+        $resolver = new SourceMethodResolver($refMethod);
+
+        return new InputFieldDescriptor(
+            name: $name,
+            type: $type,
+            resolver: $resolver,
+            originalResolver: $resolver,
+            parameters: $parameters,
+            description: $description !== null ? trim($description) : null,
+            descriptionItems: $descriptionItems,
+        );
     }
 
     /**
-     * Gets input fields by class property annotations.
-     *
-     * @param class-string<AbstractGraphQLElement> $annotationName
+     * @param ReflectionClass<object> $refClass
      * @param array<string, mixed> $defaultProperties
-     *
-     * @return array<string, InputField>
-     *
-     * @throws InvalidArgumentException
-     * @throws CannotMapTypeException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getInputFieldsByPropertyAnnotations(
-        string|object $controller,
+    private function describeInputProperty(
         ReflectionClass $refClass,
         ReflectionProperty $refProperty,
-        string $annotationName,
+        Field $attribute,
         array $defaultProperties,
-        string|null $typeName = null,
-        bool $isUpdate = false,
-    ): array
+    ): InputFieldDescriptor
     {
-        $fields = [];
+        $name = $attribute->getName() ?: $refProperty->getName();
+        $constructorParameter = $this->findConstructorParameter($refClass, $name);
+        $hasDefaultValue = $this->hasDefaultValue($refProperty, $defaultProperties);
+        $inputProperty = $this->typeMapper->mapInputProperty(
+            $refProperty,
+            $this->docBlockFactory->create($refProperty),
+            $name,
+            $attribute->getInputType(),
+            $defaultProperties[$refProperty->getName()] ?? null,
+            $hasDefaultValue,
+            $this->hydrationAcceptsNull($refClass, $refProperty, $constructorParameter),
+        );
 
-        $annotations = $this->annotationReader->getPropertyAnnotations($refProperty, $annotationName);
-        $docBlock = $this->docBlockFactory->create($refProperty);
-        foreach ($annotations as $annotation) {
-            if (! ($annotation instanceof Field)) {
-                continue;
-            }
+        $description = $this->descriptionResolver->resolve($attribute->getDescription(), $inputProperty->getDescription());
 
-            $for = $annotation->getFor();
-            if ($typeName && $for && ! in_array($typeName, $for)) {
-                continue;
-            }
+        $type = $inputProperty->getType();
+        $descriptionItems = $inputProperty->acceptsUndefined() && ! $type instanceof NonNull
+            ? $this->descriptionResolver->describeUndefined($inputProperty->refusesNull())
+            : [];
 
-            $name = $annotation->getName() ?: $refProperty->getName();
-            $inputType = $annotation->getInputType();
-            $constructerParameters = $this->getClassConstructParameterNames($refClass);
-            $forConstructorHydration = in_array($name, $constructerParameters);
-            $constructorParameter = $forConstructorHydration ? $this->findConstructorParameter($refClass, $name) : null;
-            $hasDefaultValue = $this->hasDefaultValue($refProperty, $defaultProperties);
-            $inputProperty = $this->typeMapper->mapInputProperty(
-                $refProperty,
-                $docBlock,
-                $name,
-                $inputType,
-                $defaultProperties[$refProperty->getName()] ?? null,
-                $isUpdate ? true : null,
-                $hasDefaultValue,
-                $this->hydrationAcceptsNull($refClass, $refProperty, $constructorParameter),
-            );
+        $resolver = $constructorParameter !== null
+            ? new SourceConstructorParameterResolver($refProperty->getDeclaringClass()->getName(), $refProperty->getName())
+            : new SourceInputPropertyResolver($refProperty);
 
-            $description = $this->descriptionResolver->resolve(
-                $annotation->getDescription(),
-                $inputProperty->getDescription(),
-            );
+        return new InputFieldDescriptor(
+            name: $name,
+            type: $type,
+            resolver: $resolver,
+            originalResolver: $resolver,
+            parameters: [$name => $inputProperty],
+            description: $description !== null ? trim($description) : null,
+            descriptionItems: $descriptionItems,
+            hasDefaultValue: $inputProperty->hasDefaultValue(),
+            defaultValue: $inputProperty->getDefaultValue(),
+            // Otherwise an omitted field leaves the property uninitialized, or the constructor without its argument
+            undefinedWhenOmitted: $inputProperty->isDefaultValueUndefined()
+                && ! ($constructorParameter?->isDefaultValueAvailable() ?? $hasDefaultValue),
+        );
+    }
 
-            $type = $inputProperty->getType();
-            if (! $inputType && $isUpdate && $type instanceof NonNull) {
-                $type = $type->getWrappedType();
-            }
-            assert($type instanceof InputType);
-
-            $descriptionItems = $inputProperty->acceptsUndefined() && ! $type instanceof NonNull
-                ? $this->descriptionResolver->describeUndefined($inputProperty->refusesNull())
-                : [];
-
-            $resolver = $forConstructorHydration
-                ? new SourceConstructorParameterResolver(
-                    $refProperty->getDeclaringClass()->getName(),
-                    $refProperty->getName(),
-                )
-                : new SourceInputPropertyResolver($refProperty);
-
-            // setters and properties
-            $inputFieldDescriptor = new InputFieldDescriptor(
-                name: $inputProperty->getName(),
-                type: $type,
-                resolver: $resolver,
-                originalResolver: $resolver,
-                parameters: [$inputProperty->getName() => $inputProperty],
-                injectSource: false,
-                forConstructorHydration: $forConstructorHydration,
-                description: $description !== null ? trim($description) : null,
-                descriptionItems: $descriptionItems,
-                middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
-                isUpdate: $isUpdate,
-                hasDefaultValue: $inputProperty->hasDefaultValue(),
-                defaultValue: $inputProperty->getDefaultValue(),
-                // Otherwise an omitted field leaves the property uninitialized, or the constructor without its argument
-                undefinedWhenOmitted: $inputProperty->isDefaultValueUndefined()
-                    && ! ($constructorParameter?->isDefaultValueAvailable() ?? $hasDefaultValue),
-            );
-
-            $field = $this->buildInputField($inputFieldDescriptor);
-
+    /** The published field, or null when a middleware leaves it out */
+    private function buildField(QueryFieldDescriptor $field, AttributeBag $attributes): QueryField|null
+    {
+        $field = $field->withAttributes($attributes);
+        foreach ($this->fieldMiddlewares as $middleware) {
+            $field = $middleware->processField($field);
             if ($field === null) {
-                continue;
+                return null;
             }
-
-            $fields[$name] = $field;
         }
 
-        return $fields;
+        return new QueryField($field);
     }
 
-    /** The field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
-    private function buildField(QueryFieldDescriptor $descriptor): FieldDefinition|null
+    /** The published input field, or null when a middleware leaves it out */
+    private function buildInputField(InputFieldDescriptor $field, AttributeBag $attributes): InputField|null
     {
-        $handler = new class implements FieldHandlerInterface {
-            /** @var list<FieldDefinition> */
-            public array $built = [];
-
-            public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
-            {
-                return $this->built[] = QueryField::fromFieldDescriptor($fieldDescriptor);
+        $field = $field->withAttributes($attributes);
+        foreach ($this->inputFieldMiddlewares as $middleware) {
+            $field = $middleware->processInputField($field);
+            if ($field === null) {
+                return null;
             }
-        };
-
-        $field = $this->fieldMiddleware->process($descriptor, $handler);
-        if ($field !== null && ! in_array($field, $handler->built, true)) {
-            self::noticeReplacedField($descriptor->getName());
         }
 
-        return $field;
-    }
-
-    /** The input field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
-    private function buildInputField(InputFieldDescriptor $descriptor): InputField|null
-    {
-        $handler = new class implements InputFieldHandlerInterface {
-            /** @var list<InputField> */
-            public array $built = [];
-
-            public function handle(InputFieldDescriptor $inputFieldDescriptor): InputField
-            {
-                return $this->built[] = InputField::fromFieldDescriptor($inputFieldDescriptor);
-            }
-        };
-
-        $field = $this->inputFieldMiddleware->process($descriptor, $handler);
-        if ($field !== null && ! in_array($field, $handler->built, true)) {
-            self::noticeReplacedField($descriptor->getName());
-        }
-
-        return $field;
-    }
-
-    private static function noticeReplacedField(string $fieldName): void
-    {
-        Deprecation::once(sprintf(
-            'A middleware or directive replaced field "%s" with one it built itself, which GraphQLite 9 does not allow. '
-            . 'Change the descriptor instead, with withType(), withResolver() and the other with*() methods.',
-            $fieldName,
-        ));
+        return new InputField($field);
     }
 
     /**
@@ -1428,23 +1022,7 @@ class FieldsBuilder
     {
         foreach ($parameters as $parameter) {
             if ($parameter->getName() === $name) {
-                if (! $parameter->isDefaultValueAvailable() || AnnotationReader::named($parameter, UseInputType::class) !== null) {
-                    return false;
-                }
-
-                foreach (AnnotationReader::namesOf($parameter, UseInputType::class) as $attribute) {
-                    Deprecation::once(sprintf(
-                        '#[%s] on parameter $%s of %s::%s() extends #[UseInputType] and names a type that is not null, but the field '
-                        . 'is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so '
-                        . 'the field becomes required. Name the type without "!" to keep it optional.',
-                        Deprecation::shortName($attribute),
-                        $name,
-                        $parameter->getDeclaringClass()?->getName(),
-                        $parameter->getDeclaringFunction()->getName(),
-                    ));
-                }
-
-                return true;
+                return $parameter->isDefaultValueAvailable() && AttributeReader::first($parameter, UseInputType::class) === null;
             }
         }
 
@@ -1500,23 +1078,6 @@ class FieldsBuilder
 
         return isset($defaultProperties[$name])
             || ($refProperty->hasType() && array_key_exists($name, $defaultProperties));
-    }
-
-    /** @return string[] */
-    private function getClassConstructParameterNames(ReflectionClass $refClass): array
-    {
-        $constructor = $refClass->getConstructor();
-
-        if (! $constructor) {
-            return [];
-        }
-
-        $names = [];
-        foreach ($constructor->getParameters() as $parameter) {
-            $names[] = $parameter->getName();
-        }
-
-        return $names;
     }
 
     /** @return array<string, mixed> */

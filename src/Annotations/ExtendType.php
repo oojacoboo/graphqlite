@@ -5,76 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
 use function class_exists;
-use function interface_exists;
-use function ltrim;
 
-/**
- * The ExtendType attribute must be put in a GraphQL type class docblock and is used to add additional fields to the underlying PHP class.
- */
-#[Attribute(Attribute::TARGET_CLASS)]
-class ExtendType
-{
-    /** @var class-string<object>|null */
-    private string|null $class;
-    private string|null $name;
-    private string|null $description;
-
-    /** @param mixed[] $attributes */
-    public function __construct(
-        array $attributes = [],
-        string|null $class = null,
-        string|null $name = null,
-        string|null $description = null,
-    ) {
-        $className = $attributes['class'] ?? $class;
-        $className = $className === null ? null : ltrim($className, '\\');
-        if ($className !== null && ! class_exists($className) && ! interface_exists($className)) {
-            throw ClassNotFoundException::couldNotFindClass($className);
-        }
-        $this->name = $name ?? $attributes['name'] ?? null;
-        $this->class = $className;
-        $this->description = $description ?? $attributes['description'] ?? null;
-        if (! $this->class && ! $this->name) {
-            throw new BadMethodCallException('In attribute #[ExtendType], missing one of the compulsory parameter "class" or "name".');
-        }
-
-        Deprecation::arrayArgument('ExtendType', $attributes, ['class', 'name', 'description']);
-    }
-
-    /**
-     * Returns the name of the GraphQL query/mutation/field.
-     * If not specified, the name of the method should be used instead.
-     *
-     * @return class-string<object>|null
-     */
-    public function getClass(): string|null
-    {
-        return $this->class;
-    }
-
-    public function getName(): string|null
-    {
-        return $this->name;
-    }
-
-    /**
-     * Returns the explicit description contributed by this type extension, or null if none was provided.
-     *
-     * A GraphQL type carries exactly one description. If both the base #[Type] and this #[ExtendType]
-     * (or multiple #[ExtendType] attributes targeting the same class) provide a description, the
-     * schema builder throws DuplicateDescriptionOnTypeException. Descriptions may therefore live on
-     * #[Type] OR on at most one #[ExtendType], never on both.
-     */
-    public function getDescription(): string|null
-    {
-        return $this->description;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\ExtendType::class) && ! class_exists(ExtendType::class, false)) {
+    class_alias(Attributes\ExtendType::class, ExtendType::class);
 }
 
-class_alias(ExtendType::class, 'TheCodingMachine\GraphQLite\Attributes\ExtendType');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\ExtendType. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_CLASS)]
+    class ExtendType extends Attributes\ExtendType
+    {
+    }
+}

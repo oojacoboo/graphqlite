@@ -6,24 +6,23 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\AttributeSubcla
 
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiDecorate;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiFactory;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
 class BookFactory
 {
-    #[ApiFactory]
+    #[ApiFactory(name: 'NewBookInput')]
     public function createBook(string $title): Book
     {
-        return new Book();
-    }
+        $book = new Book();
+        $book->title = $title;
 
-    #[ApiDecorate(inputTypeName: 'BookInput')]
-    public function decorateBook(Book $book, string $title): Book
-    {
         return $book;
     }
 
-    #[Broken]
-    public function helper(): void
+    #[ApiDecorate(inputTypeName: 'NewBookInput')]
+    public function decorateBook(Book $book, int $volume): Book
     {
+        $book->title .= ' ' . $volume;
+
+        return $book;
     }
 }

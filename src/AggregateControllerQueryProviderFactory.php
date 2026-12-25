@@ -25,7 +25,7 @@ class AggregateControllerQueryProviderFactory implements QueryProviderFactoryInt
     {
         return new AggregateControllerQueryProvider(
             $this->controllers,
-            $context->getFieldsBuilder(),
+            $context->fieldsBuilder,
             $this->controllersContainer,
         );
     }

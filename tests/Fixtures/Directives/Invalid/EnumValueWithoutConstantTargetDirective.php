@@ -8,7 +8,7 @@ use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 
-/** Declares ENUM_VALUE but its attribute can't target class constants, so it could never sit on a case. */
+/** An EnumValueDirective whose attribute targets only classes; PHP refuses it on an enum case. */
 #[Attribute(Attribute::TARGET_CLASS)]
 final class EnumValueWithoutConstantTargetDirective implements EnumValueDirective
 {

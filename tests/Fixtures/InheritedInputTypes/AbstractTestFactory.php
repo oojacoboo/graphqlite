@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes;
 
-use TheCodingMachine\GraphQLite\Annotations\Factory;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 
 abstract class AbstractTestFactory

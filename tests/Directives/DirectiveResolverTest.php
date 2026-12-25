@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Directives;
 
+use Attribute;
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\StringType;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveResolver;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
@@ -51,6 +51,30 @@ final class DirectiveResolverTest extends TestCase
         $this->assertFalse($internal->isRepeatable);
     }
 
+    public function testBareAttributeIsNotRepeatable(): void
+    {
+        $directive = new #[Attribute] class implements FieldDirective {
+            public static function definition(): DirectiveDefinition
+            {
+                return new DirectiveDefinition(name: 'bare');
+            }
+        };
+
+        $this->assertFalse(DirectiveResolver::resolve($directive::class, $directive::definition())->webonyxDirective?->isRepeatable);
+    }
+
+    public function testRepeatableIsReadFromANamedFlagsArgument(): void
+    {
+        $directive = new #[Attribute(flags: Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)] class implements FieldDirective {
+            public static function definition(): DirectiveDefinition
+            {
+                return new DirectiveDefinition(name: 'named');
+            }
+        };
+
+        $this->assertTrue(DirectiveResolver::resolve($directive::class, $directive::definition())->webonyxDirective?->isRepeatable);
+    }
+
     public function testLocationsFollowFromTheInterfacesInAFixedOrder(): void
     {
         $directive = new class implements EnumValueDirective, ObjectTypeDirective, FieldDirective {
@@ -63,19 +87,6 @@ final class DirectiveResolverTest extends TestCase
         $this->assertSame(
             ['FIELD_DEFINITION', 'OBJECT', 'ENUM_VALUE'],
             DirectiveResolver::resolve($directive::class, $directive::definition())->webonyxDirective?->locations,
-        );
-    }
-
-    public function testListedLocationsArePublishedInTheirOwnOrder(): void
-    {
-        $definition = new DirectiveDefinition(
-            name: 'note',
-            locations: [DirectiveLocation::OBJECT, DirectiveLocation::FIELD_DEFINITION],
-        );
-
-        $this->assertSame(
-            ['OBJECT', 'FIELD_DEFINITION'],
-            DirectiveResolver::resolve(NoteFieldDirective::class, $definition)->webonyxDirective?->locations,
         );
     }
 

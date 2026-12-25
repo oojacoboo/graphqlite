@@ -15,7 +15,7 @@ namespace TheCodingMachine\GraphQLite\Security;
  * them and reuse the same decision.
  *
  * The user, the subject and the named values are exposed as methods rather than as properties
- * because an interface cannot declare properties before PHP 8.4, and GraphQLite supports 8.2.
+ * because an interface cannot declare properties before PHP 8.4, and GraphQLite supports 8.3.
  * {@see SecurityRuleContext} keeps its public readonly `$user`, `$source` and `$arguments`
  * properties alongside these accessors, so a rule written against the concrete class is unaffected.
  */

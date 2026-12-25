@@ -4,43 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Context;
 
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\PrefetchBuffer;
-use WeakMap;
-
 /**
- * A context class that should be passed to the Webonyx executor.
+ * A GraphQL context for operations that have nothing to put in one; any other object does as well
  */
-class Context implements ContextInterface, ResetableContextInterface
+class Context
 {
-    private WeakMap $prefetchBuffers;
-
+    /** Kept so that a subclass can call its parent constructor. */
     public function __construct()
     {
-        $this->prefetchBuffers = new WeakMap();
-    }
-
-    /**
-     * Returns the prefetch buffer associated to the field $field.
-     * (the buffer is created on the fly if it does not exist yet).
-     *
-     * @deprecated Any object can be the context. Removed in GraphQLite 9.
-     */
-    public function getPrefetchBuffer(ParameterInterface $field): PrefetchBuffer
-    {
-        if ($this->prefetchBuffers->offsetExists($field)) {
-            $prefetchBuffer = $this->prefetchBuffers->offsetGet($field);
-        } else {
-            $prefetchBuffer = new PrefetchBuffer();
-            $this->prefetchBuffers->offsetSet($field, $prefetchBuffer);
-        }
-
-        return $prefetchBuffer;
-    }
-
-    /** @deprecated Any object can be the context. Removed in GraphQLite 9. */
-    public function reset(): void
-    {
-        $this->prefetchBuffers = new WeakMap();
     }
 }

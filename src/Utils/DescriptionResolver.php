@@ -34,8 +34,8 @@ use function trim;
  */
 final class DescriptionResolver
 {
-    public const UNDEFINED_ACCEPTS_NULL = 'May be omitted; null is accepted.';
-    public const UNDEFINED_REFUSES_NULL = 'May be omitted; null is not accepted.';
+    public const string UNDEFINED_ACCEPTS_NULL = 'May be omitted; null is accepted.';
+    public const string UNDEFINED_REFUSES_NULL = 'May be omitted; null is not accepted.';
 
     public function __construct(
         private readonly bool $useDocblockFallback,

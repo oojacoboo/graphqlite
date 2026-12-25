@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Models;
 
-use TheCodingMachine\GraphQLite\Annotations\EnumValue;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\LegacyDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\SuffixDirective;
 
-/** Exposed by backing value, in opt-in mode: Overnight has no #[EnumValue], so it's hidden. */
+/** Exposed by backing value: Overnight has no #[EnumValue], so it's hidden. */
 #[Type(useEnumValues: true)]
 enum ShippingSpeed: string
 {

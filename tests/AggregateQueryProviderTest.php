@@ -1,293 +1,129 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use ArrayIterator;
+use Error;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
+use TheCodingMachine\GraphQLite\LazyQueryProviderInterface;
 use TheCodingMachine\GraphQLite\Operation;
-use TheCodingMachine\GraphQLite\QueryField;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
+
+use function array_map;
 
 class AggregateQueryProviderTest extends TestCase
 {
-    use CollectsDeprecations;
-
-    private function getMockQueryProvider(): QueryProviderInterface
+    /** @return iterable<string, array{Operation}> */
+    public static function operations(): iterable
     {
-        return new class implements QueryProviderInterface {
-            public function getQueries(): array
-            {
-                $queryFieldRef = new ReflectionClass(QueryField::class);
-                return [ $queryFieldRef->newInstanceWithoutConstructor() ];
-            }
-
-            public function getMutations(): array
-            {
-                $queryFieldRef = new ReflectionClass(QueryField::class);
-                return [ $queryFieldRef->newInstanceWithoutConstructor() ];
-            }
-
-            public function getSubscriptions(): array
-            {
-                $queryFieldRef = new ReflectionClass(QueryField::class);
-                return [ $queryFieldRef->newInstanceWithoutConstructor() ];
-            }
-        };
+        foreach (Operation::cases() as $operation) {
+            yield $operation->value => [$operation];
+        }
     }
 
-    public function testGetQueries(): void
+    #[DataProvider('operations')]
+    public function testGetFields(Operation $operation): void
     {
-        $aggregateQueryProvider = new AggregateQueryProvider([$this->getMockQueryProvider(), $this->getMockQueryProvider()]);
-        $this->assertCount(2, $aggregateQueryProvider->getQueries());
+        $first = $this->field('first');
+        $second = $this->field('second');
+        $providers = ['a' => $this->providerOf($operation, [$first]), 'b' => $this->providerOf($operation, [$second])];
 
-        $aggregateQueryProvider = new AggregateQueryProvider([]);
-        $this->assertCount(0, $aggregateQueryProvider->getQueries());
+        // The providers may be an array or any other iterable, with string keys too, and nested
+        foreach ([$providers, new ArrayIterator($providers), [new AggregateQueryProvider($providers)]] as $queryProviders) {
+            $aggregate = new AggregateQueryProvider($queryProviders);
+
+            $this->assertSame(['first' => $first, 'second' => $second], $aggregate->getFields($operation));
+            $this->assertSame($first, $aggregate->findField($operation, 'first'));
+            $this->assertNull($aggregate->findField($operation, 'nope'));
+        }
+
+        $aggregate = new AggregateQueryProvider([]);
+        $this->assertSame([], $aggregate->getFields($operation));
+        $this->assertNull($aggregate->findField($operation, 'first'));
     }
 
-    public function testGetMutations(): void
+    #[DataProvider('operations')]
+    public function testLastProviderWinsWithAndWithoutKeys(Operation $operation): void
     {
-        $aggregateQueryProvider = new AggregateQueryProvider([$this->getMockQueryProvider(), $this->getMockQueryProvider()]);
-        $this->assertCount(2, $aggregateQueryProvider->getMutations());
+        [$first, $second, $third] = [$this->field('total'), $this->field('total'), $this->field('total')];
 
-        $aggregateQueryProvider = new AggregateQueryProvider([]);
-        $this->assertCount(0, $aggregateQueryProvider->getMutations());
-    }
-
-    public function testGetSubscriptions(): void
-    {
-        $aggregateQueryProvider = new AggregateQueryProvider([$this->getMockQueryProvider(), $this->getMockQueryProvider()]);
-        $this->assertCount(2, $aggregateQueryProvider->getSubscriptions());
-
-        $aggregateQueryProvider = new AggregateQueryProvider([]);
-        $this->assertCount(0, $aggregateQueryProvider->getSubscriptions());
-    }
-
-    public function testProviderWithoutGetFieldsIsDeprecated(): void
-    {
-        $this->assertSame(
+        foreach (
             [
-                QueryProviderInterface::class . '@anonymous has getQueries(), getMutations() or getSubscriptions() without a '
-                . 'public getFields(Operation $operation) in the same class. GraphQLite 9 only calls getFields(). Add it there and '
-                . 'let the three methods call it.',
-            ],
-            $this->collectDeprecations(fn () => new AggregateQueryProvider([$this->getMockQueryProvider()])),
-        );
+                'indexed' => [['total' => $first], ['total' => $second], ['total' => $third]],
+                'without keys' => [[$first], [$second], [$third]],
+                'mixed' => [['total' => $first], [$second], ['total' => $third]],
+                'under another key' => [['total' => $first], ['total' => $second], ['other' => $third]],
+            ] as $message => $lists
+        ) {
+            $aggregate = new AggregateQueryProvider(array_map(fn (array $fields) => $this->providerOf($operation, $fields), $lists));
+
+            $this->assertSame(['total' => $third], $aggregate->getFields($operation), $message);
+            $this->assertSame($third, $aggregate->findField($operation, 'total'), $message);
+        }
     }
 
-    public function testProviderWithAPrivateGetFieldsIsDeprecated(): void
+    public function testListIsReadOnceForEachOperation(): void
     {
-        $provider = new class implements QueryProviderInterface {
-            public function getQueries(): array
-            {
-                return $this->getFields();
-            }
+        $provider = $this->createMock(QueryProviderInterface::class);
+        $provider->expects($this->exactly(2))->method('getFields')->willReturnCallback(fn () => [$this->field('total')]);
+        $aggregate = new AggregateQueryProvider([$provider]);
 
-            public function getMutations(): array
-            {
-                return $this->getFields();
-            }
-
-            public function getSubscriptions(): array
-            {
-                return $this->getFields();
-            }
-
-            private function getFields(): array
-            {
-                return [];
-            }
-        };
-
-        $notices = $this->collectDeprecations(static fn () => new AggregateQueryProvider([$provider]));
-        $this->assertCount(1, $notices);
-        $this->assertStringContainsString('without a public getFields(Operation $operation) in the same class', $notices[0]);
+        $total = $aggregate->findField(Operation::Query, 'total');
+        $this->assertNull($aggregate->findField(Operation::Query, 'nope'));
+        $this->assertSame(['total' => $total], $aggregate->getFields(Operation::Query));
+        $this->assertNotSame($total, $aggregate->findField(Operation::Mutation, 'total'));
     }
 
-    public function testGetterOverriddenBelowGetFieldsIsDeprecated(): void
+    public function testLazyProviderIsAskedForTheFieldOnly(): void
     {
-        $provider = new class ([]) extends AggregateQueryProvider {
-            public function getMutations(): array
-            {
-                return [];
-            }
-        };
+        $lazyField = $this->field('lazy');
+        $lazyProvider = $this->createMock(LazyQueryProviderInterface::class);
+        $lazyProvider->expects($this->never())->method('getFields');
+        $lazyProvider->method('findField')->willReturnCallback(static fn (Operation $operation, string $name) => $name === 'lazy' ? $lazyField : null);
+        $first = $this->field('first');
 
-        $notices = $this->collectDeprecations(static fn () => new AggregateQueryProvider([$provider]));
-        $this->assertCount(1, $notices);
-        $this->assertStringStartsWith(AggregateQueryProvider::class . '@anonymous has getQueries(), getMutations() or getSubscriptions() without', $notices[0]);
+        $aggregate = new AggregateQueryProvider([
+            $this->providerOf(Operation::Query, [$first, $this->field('lazy')]),
+            new AggregateQueryProvider([$lazyProvider]),
+        ]);
+
+        $this->assertSame($lazyField, $aggregate->findField(Operation::Query, 'lazy'));
+        $this->assertSame($first, $aggregate->findField(Operation::Query, 'first'));
     }
 
-    public function testSubclassIsDeprecated(): void
+    #[TestWith([['total' => ['type' => 'Int']]])]
+    #[TestWith([['total' => 'time']])]
+    public function testFieldThatIsNotAnObjectFails(array $fields): void
     {
-        $this->assertSame(
-            [AggregateQueryProvider::class . '@anonymous extends AggregateQueryProvider, which is final in GraphQLite 9. Implement QueryProviderInterface and wrap one.'],
-            $this->collectDeprecations(static fn () => new class ([]) extends AggregateQueryProvider {
-            }),
-        );
-        $this->assertSame([], $this->collectDeprecations(static fn () => new AggregateQueryProvider([])));
+        $this->expectException(Error::class);
+        (new AggregateQueryProvider([$this->providerOf(Operation::Query, $fields)]))->getFields(Operation::Query);
     }
 
-    public function testProviderForBothVersions(): void
+    private function field(string $name): FieldDefinition
     {
-        $this->assertSame([], $this->collectDeprecations(function (): void {
-            $field = (new ReflectionClass(QueryField::class))->newInstanceWithoutConstructor();
-            $provider = new class ($field) implements QueryProviderInterface {
-                public function __construct(private readonly QueryField $field)
-                {
-                }
-
-                public function getFields(Operation $operation): array
-                {
-                    return match ($operation) {
-                        Operation::Query => [$this->field],
-                        Operation::Mutation, Operation::Subscription => [],
-                    };
-                }
-
-                public function getQueries(): array
-                {
-                    return $this->getFields(Operation::Query);
-                }
-
-                public function getMutations(): array
-                {
-                    return $this->getFields(Operation::Mutation);
-                }
-
-                public function getSubscriptions(): array
-                {
-                    return $this->getFields(Operation::Subscription);
-                }
-            };
-
-            // The library's own providers are asked the same way
-            $aggregate = new AggregateQueryProvider([new AggregateQueryProvider([$provider])]);
-
-            $this->assertSame([$field], $aggregate->getQueries());
-            $this->assertSame([$field], $aggregate->getFields(Operation::Query));
-            $this->assertSame([], $aggregate->getFields(Operation::Mutation));
-            $this->assertSame([], $aggregate->getFields(Operation::Subscription));
-        }));
+        return new FieldDefinition(['name' => $name, 'type' => Type::int()]);
     }
 
     /** @param array<mixed> $fields */
-    private function providerOf(array $fields): QueryProviderInterface
+    private function providerOf(Operation $operation, array $fields): QueryProviderInterface
     {
-        return new class ($fields) implements QueryProviderInterface {
+        return new class ($operation, $fields) implements QueryProviderInterface {
             /** @param array<mixed> $fields */
-            public function __construct(private readonly array $fields)
+            public function __construct(private readonly Operation $operation, private readonly array $fields)
             {
             }
 
             public function getFields(Operation $operation): array
             {
-                return $this->fields;
-            }
-
-            public function getQueries(): array
-            {
-                return $this->fields;
-            }
-
-            public function getMutations(): array
-            {
-                return $this->fields;
-            }
-
-            public function getSubscriptions(): array
-            {
-                return $this->fields;
+                return $operation === $this->operation ? $this->fields : [];
             }
         };
-    }
-
-    #[TestWith([['total' => ['type' => 'Int']]])]
-    #[TestWith([[['name' => 'total', 'type' => 'Int']]])]
-    public function testFieldThatIsNotAnObjectIsReported(array $fields): void
-    {
-        $field = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
-        $aggregate = new AggregateQueryProvider([
-            $this->providerOf([$field]),
-            new AggregateQueryProvider([$this->providerOf($fields)]),
-        ]);
-
-        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $getter) {
-            $this->assertSame(
-                [
-                    QueryProviderInterface::class . '@anonymous returns a field that is not a FieldDefinition object. '
-                    . 'GraphQLite 9 refuses it. Wrap it: new FieldDefinition([...]).',
-                ],
-                $this->collectDeprecations(fn () => $this->assertCount(2, $aggregate->$getter())),
-            );
-        }
-    }
-
-    /** A request for one field does not merge the lists */
-    public function testFieldsOfARequestForOneFieldAreReportedToo(): void
-    {
-        $total = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
-        $count = new FieldDefinition(['name' => 'count', 'type' => Type::int()]);
-
-        foreach (['findQuery', 'findMutation', 'findSubscription'] as $finder) {
-            $arrays = new AggregateQueryProvider([$this->providerOf(['total' => $total, 'other' => ['type' => 'Int']])]);
-            $this->assertSame(
-                [
-                    QueryProviderInterface::class . '@anonymous returns a field that is not a FieldDefinition object. '
-                    . 'GraphQLite 9 refuses it. Wrap it: new FieldDefinition([...]).',
-                ],
-                $this->collectDeprecations(fn () => $this->assertSame($total, $arrays->$finder('total'))),
-            );
-
-            $objects = new AggregateQueryProvider([$this->providerOf(['total' => $total, 'count' => $count])]);
-            $this->assertSame([], $this->collectDeprecations(fn () => $this->assertSame($count, $objects->$finder('count'))));
-        }
-    }
-
-    public function testFieldThatAnotherProviderAnswersInVersion9IsReported(): void
-    {
-        $fields = [];
-        foreach (['first', 'second', 'third'] as $description) {
-            $fields[] = new FieldDefinition(['name' => 'total', 'type' => Type::int(), 'description' => $description]);
-        }
-        // The key "total" keeps its place in front of the second field, so the second one is used now
-        $aggregate = new AggregateQueryProvider([
-            $this->providerOf(['total' => $fields[0]]),
-            $this->providerOf([$fields[1]]),
-            $this->providerOf(['total' => $fields[2]]),
-        ]);
-
-        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $getter) {
-            $this->assertSame(
-                [
-                    'Field "total" comes from more than one query provider. GraphQLite 9 always uses the last one and ignores '
-                    . 'array keys, which gives another field than now. Index the lists by field name, or remove the duplicate.',
-                ],
-                $this->collectDeprecations(fn () => $this->assertSame(['total' => $fields[2], 0 => $fields[1]], $aggregate->$getter())),
-            );
-        }
-    }
-
-    public function testDuplicateFieldThatStaysTheSameRaisesNothing(): void
-    {
-        $first = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
-        $second = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
-        $third = new FieldDefinition(['name' => 'total', 'type' => Type::int()]);
-
-        $this->assertSame([], $this->collectDeprecations(function () use ($first, $second, $third): void {
-            // Indexed by field name, as the notice asks for
-            $indexed = new AggregateQueryProvider([
-                $this->providerOf(['total' => $first]),
-                $this->providerOf(['total' => $second]),
-                $this->providerOf(['total' => $third]),
-            ]);
-            $this->assertSame(['total' => $third], $indexed->getQueries());
-
-            $withoutKeys = new AggregateQueryProvider([$this->providerOf([$first]), $this->providerOf([$second])]);
-            $this->assertSame([$first, $second], $withoutKeys->getQueries());
-        }));
     }
 }

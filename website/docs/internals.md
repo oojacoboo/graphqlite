@@ -21,10 +21,10 @@ graph TD;
   classDef custom fill:#cfc,stroke:#7a7,stroke-width:2px,stroke-dasharray: 5, 5;
   subgraph RootTypeMapperInterface
     NullableTypeMapperAdapter-->CompoundTypeMapper
-    IteratorTypeMapper-->YourCustomRootTypeMapper
-    CompoundTypeMapper-->IteratorTypeMapper
+    CompoundTypeMapper-->YourCustomRootTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
-    EnumTypeMapper-->BaseTypeMapper
+    EnumTypeMapper-->PorpaginasTypeMapper
+    PorpaginasTypeMapper-->BaseTypeMapper
     BaseTypeMapper-->FinalRootTypeMapper
   end
   subgraph RecursiveTypeMapperInterface
@@ -32,8 +32,7 @@ graph TD;
   end
   subgraph TypeMapperInterface
     RecursiveTypeMapper-->YourCustomTypeMapper
-    YourCustomTypeMapper-->PorpaginasTypeMapper
-    PorpaginasTypeMapper-->GlobTypeMapper
+    YourCustomTypeMapper-->ClassFinderTypeMapper
   end
   class YourCustomRootTypeMapper,YourCustomTypeMapper custom;
 ```
@@ -51,17 +50,18 @@ They are responsible for:
 - mapping list types (mapping a PHP array to a GraphQL list)
 - mapping union types
 - mapping enums
+- mapping Porpaginas results
 
-Root type mappers have access to the *context* of a type: they can access the PHP DocBlock and read annotations.
-If you want to write a custom type mapper that needs access to annotations, it needs to be a "root type mapper".
+Root type mappers have access to the *context* of a type: they can access the PHP DocBlock and read attributes.
+If you want to write a custom type mapper that needs access to attributes, it needs to be a "root type mapper".
 
-GraphQLite provides 5 classes implementing `RootTypeMapperInterface`:
+GraphQLite provides these classes implementing `RootTypeMapperInterface`:
 
-- `NullableTypeMapperAdapter`: a type mapper in charge of making GraphQL types non-nullable if the PHP type is non-nullable
-- `IteratorTypeMapper`: a type mapper in charge of iterable types (for instance: `MyIterator|User[]`)
-- `CompoundTypeMapper`: a type mapper in charge of union types
+- `NullableTypeMapperAdapter`: makes GraphQL types non-nullable if the PHP type is non-nullable. Also maps `void` and the return type of a `Closure`, and reads `Undefined` as null in inputs
+- `CompoundTypeMapper`: maps types with several members, which are union types or an iterable class with its items (for instance: `MyIterator|User[]`)
 - `EnumTypeMapper`: maps PHP native enums to GraphQL enum types
-- `BaseTypeMapper`: maps scalar types and lists. Passes the control to the "recursive type mappers" if an object is encountered.
+- `PorpaginasTypeMapper`: maps a class implementing the Porpaginas `Result` interface to a [paginated type](pagination.mdx), unless the class has a type of its own
+- `BaseTypeMapper`: maps scalar types and lists, including generic iterable classes such as `ArrayObject<int, User>`. Passes the control to the "recursive type mappers" if an object is encountered.
 - `FinalRootTypeMapper`: the last type mapper of the chain, used to throw error if no other type mapper managed to handle the type.
 
 Type mappers are organized in a chain; each type-mapper is responsible for calling the next type mapper.
@@ -71,10 +71,10 @@ graph TD;
   classDef custom fill:#cfc,stroke:#7a7,stroke-width:2px,stroke-dasharray: 5, 5;
   subgraph RootTypeMapperInterface
     NullableTypeMapperAdapter-->CompoundTypeMapper
-    CompoundTypeMapper-->IteratorTypeMapper
-    IteratorTypeMapper-->YourCustomRootTypeMapper
+    CompoundTypeMapper-->YourCustomRootTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
-    EnumTypeMapper-->BaseTypeMapper
+    EnumTypeMapper-->PorpaginasTypeMapper
+    PorpaginasTypeMapper-->BaseTypeMapper
     BaseTypeMapper-->FinalRootTypeMapper
   end
   class YourCustomRootTypeMapper custom;
@@ -84,13 +84,30 @@ graph TD;
 
 (Classes implementing the [`TypeMapperInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeMapperInterface.php))
 
-Class type mappers are mapping PHP classes to GraphQL object types.
+Class type mappers are mapping PHP classes to GraphQL types. They have four methods:
 
-GraphQLite provide 3 default implementations:
+- `getSupportedClasses()`: the PHP classes that have an output type here. For output types, GraphQLite only looks up these
+  classes, and gives any other class the type of its closest listed parent.
+- `mapClassToType()`: the output type of a class
+- `mapClassToInputType()`: the input type of a class
+- `mapNameToType()`: the type with a given GraphQL name, output or input
+
+The three `map*()` methods return `null` when the class or the name is not theirs, and the next type mapper is asked. The
+first type found wins.
+
+A type mapper that also adds fields to the types of other mappers, or decorates input types, implements
+[`TypeExtenderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeExtenderInterface.php)
+as well. All such type mappers are called for each type, and return without doing anything when nothing applies.
+
+Class type mappers do not know the item type of a class, such as `User` in `Connection|User[]` or in `Connection<User>`. Write a
+root type mapper when you need it. It gets the class as `$type` and the item type as `$subType`, except for `Connection<User>` with
+an iterable `Connection`: that arrives as the generic type itself.
+
+GraphQLite provides 3 default implementations:
 
 - `CompositeTypeMapper`: a type mapper that delegates mapping to other type mappers using the Composite Design Pattern.
-- `GlobTypeMapper`: scans classes in a directory for the `#[Type]` or `#[ExtendType]` attribute and maps those to GraphQL types
-- `PorpaginasTypeMapper`: maps and class implementing the Porpaginas `Result` interface to a [special paginated type](pagination.mdx).
+- `ClassFinderTypeMapper`: scans the classes of your namespaces for the `#[Type]`, `#[ExtendType]`, `#[Input]`, `#[Factory]` and `#[Decorate]` attributes and maps those to GraphQL types
+- `StaticTypeMapper`: maps classes to the [types you give it](custom-types.mdx#registering-a-custom-output-type-advanced).
 
 ### Registering a type mapper using the SchemaFactory
 
@@ -108,6 +125,10 @@ This is the role of the "recursive type mapper".
 Imagine that class "B" extends class "A" and class "A" maps to GraphQL type "AType".
 
 Since "B" *is a* "A", the "recursive type mapper" role is to make sure that "B" will also map to GraphQL type "AType".
+
+- `mapClassToType()` returns the type of a class or of its nearest mapped parent, and the interface type for a PHP interface
+- `mapClassToInterfaceOrType()` returns what a field publishes: the generated interface when a mapped class extends the class
+- `mapClassToObjectType()` returns the object type that a value resolves to
 
 The `RecursiveTypeMapper` also enforces a per-name identity invariant on the type registry: a given GraphQL type name must
 resolve to a single type instance. In long-lived or coroutine runtimes (Swoole, RoadRunner, FrankenPHP) a concurrent
@@ -140,17 +161,19 @@ You can register your own parameter middlewares using the `SchemaFactory::addPar
 
 ## Root fields
 
-Queries, mutations and subscriptions come from classes implementing the [`QueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/QueryProviderInterface.php),
-which return complete lists of fields.
+Queries, mutations and subscriptions come from classes implementing the [`QueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/QueryProviderInterface.php).
+Its `getFields(Operation $operation)` method returns the complete list of fields of one operation type, as `FieldDefinition`
+objects. A field is known by its own name; the keys of the list are ignored.
 
 A provider that can build one field without the others also implements the [`LazyQueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/LazyQueryProviderInterface.php).
-The provider that scans your namespaces for controllers does: it caches which controller declares each field, so a request
-only fetches the controllers, and only maps the types, of the fields it uses. The interface is unstable (see
+Its `findField(Operation $operation, string $name)` method returns the field, or null when `getFields()` has no field of that
+name. The provider that scans your namespaces for controllers implements it: it caches which controller declares each field, so
+a request only fetches the controllers, and only maps the types, of the fields it uses. The interface is unstable (see
 [Semantic versioning](semver.md)).
 
-When two providers have a field of the same name, the last one wins. Lazy providers are therefore asked from the last one,
-and as soon as one does not find the field, the complete list is built. A lazy provider added after your controllers makes
-each request that uses a field of a controller build the complete list.
+When two providers have a field of the same name, the last one wins. A request therefore looks for a field from the last
+provider to the first, and stops at the first one that has it. A provider that is not lazy builds its complete list once, the
+first time it is asked.
 
 ### Checking the whole schema
 

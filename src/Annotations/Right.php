@@ -5,40 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
-use function is_string;
+use function class_exists;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Right implements MiddlewareAnnotationInterface
-{
-    private string $name;
-
-    /**
-     * @param array<string, mixed>|string $name
-     *
-     * @throws BadMethodCallException
-     */
-    public function __construct(array|string $name = [])
-    {
-        $data = $name;
-        if (is_string($data)) {
-            $data = ['name' => $data];
-        } else {
-            Deprecation::arrayArgument('Right', $data, ['name'], ['value' => 'name']);
-        }
-        if (! isset($data['value']) && ! isset($data['name'])) {
-            throw new BadMethodCallException('The #[Right] attribute must be passed a right name. For instance: "#[Right(\'my_right\')]"');
-        }
-        $this->name = $data['value'] ?? $data['name'];
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Right::class) && ! class_exists(Right::class, false)) {
+    class_alias(Attributes\Right::class, Right::class);
 }
 
-class_alias(Right::class, 'TheCodingMachine\GraphQLite\Attributes\Right');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Right. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
+    class Right extends Attributes\Right
+    {
+    }
+}

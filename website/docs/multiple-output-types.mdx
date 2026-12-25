@@ -103,5 +103,4 @@ class LimitedProductType
 }
 ```
 
-Don't use `#[ExtendType(name: "LimitedProduct")]` for this before GraphQLite 9: it adds the fields to "Product" as well, and
-raises a deprecation notice.
+`#[ExtendType(name: "LimitedProduct")]` on another class adds fields to "LimitedProduct" too, and to no other type.

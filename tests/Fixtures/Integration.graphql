@@ -56,7 +56,7 @@ input ArticleSortInput {
 }
 
 type Blog {
-  author: User
+  author: User!
   id: ID!
   posts: [PostInterface!]!
   subBlogs: [Blog!]!
@@ -112,7 +112,6 @@ type Contact implements ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!
@@ -171,7 +170,6 @@ interface ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!
@@ -588,25 +586,25 @@ input UpdateArticleInput {
 }
 
 input UpdatePostInput {
-  ""
+  "- May be omitted; null is not accepted."
   title: String
 
-  ""
+  "- May be omitted; null is not accepted."
   publishedAt: DateTime
 
-  ""
+  "- May be omitted; null is accepted."
   comment: String
 
-  ""
+  "- May be omitted; null is accepted."
   summary: String
 
-  ""
+  "- May be omitted; null is accepted."
   author: ContactInput
 
-  ""
+  "- May be omitted; null is not accepted."
   views: Int
 
-  ""
+  "- May be omitted; null is accepted."
   inaccessible: String
 }
 
@@ -667,7 +665,6 @@ type User implements ContactInterface {
   name: String!
   nickName: String!
   onlyLogged: String!
-  phone: String!
   posts: [PostInterface!]
   private: Boolean!
   relations: [ContactInterface!]!

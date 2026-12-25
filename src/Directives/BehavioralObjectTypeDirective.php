@@ -4,20 +4,15 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Directives;
 
-use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeHandlerInterface;
-use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
+use ReflectionClass;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 /**
- * An {@see ObjectTypeDirective} that also runs behavior, usually tweaking the built
- * {@see MutableObjectType}. Dispatched through the object-type pipe in
- * {@see \TheCodingMachine\GraphQLite\TypeGenerator}.
+ * An {@see ObjectTypeDirective} that also runs behavior: it gets the built type and returns the one to
+ * use. The {@see applyToObjectType} hooks run in declaration order.
  */
 interface BehavioralObjectTypeDirective extends ObjectTypeDirective
 {
-    /**
-     * GraphQLite 9 has no $next: `applyToObjectType(MutableObjectType $type, ReflectionClass $class):
-     * MutableObjectType`.
-     */
-    public function applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType;
+    /** @param ReflectionClass<object> $class The class with the `#[Type]` */
+    public function applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType;
 }

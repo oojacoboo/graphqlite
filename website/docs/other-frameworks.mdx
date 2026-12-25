@@ -73,10 +73,10 @@ $factory->addTypeMapper($typeMapper);
 // Add a custom type mapper using a factory to create it.
 // Type mapper factories are useful if you need to inject the "recursive type mapper" into your type mapper constructor.
 $factory->addTypeMapperFactory($typeMapperFactory);
-// Add a root type mapper.
-$factory->addRootTypeMapper($rootTypeMapper);
-// Add a parameter mapper.
-$factory->addParameterMapper($parameterMapper);
+// Add a root type mapper, using a factory to create it.
+$factory->addRootTypeMapperFactory($rootTypeMapperFactory);
+// Add a parameter middleware.
+$factory->addParameterMiddleware($parameterMiddleware);
 // Add a query provider. These are used to find queries and mutations in the application.
 $factory->addQueryProvider($queryProvider);
 // Add a query provider using a factory to create it.
@@ -140,8 +140,9 @@ For some GraphQLite features to work (namely: the prefetch feature), GraphQLite 
 your own, such as one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you
 have nothing to put in it.
 
-Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context, so an
-operation that reuses the object of an earlier one may get the data of that one.
+Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context. Operations of
+one batch that share an object also share their calls of the prefetch methods. In a long-running worker, a request that reuses
+the object of an earlier one may get the data of that request.
 
 For instance:
 
@@ -149,6 +150,12 @@ For instance:
 use TheCodingMachine\GraphQLite\Context\Context;
 
 $result = GraphQL::executeQuery($schema, $query, null, new Context(), $variableValues);
+```
+
+In a Webonyx `ServerConfig`, set a closure. It is called for each operation:
+
+```php
+$config->setContext(static fn () => new Context());
 ```
 
 ### Disabling autoloading
@@ -260,7 +267,7 @@ The choice of the libraries is really up to you. You can adapt it based on your 
     }
   },
   "require": {
-    "thecodingmachine/graphqlite": "^4",
+    "thecodingmachine/graphqlite": "^9",
     "laminas/laminas-diactoros": "^2",
     "laminas/laminas-stratigility": "^3",
     "laminas/laminas-httphandlerrunner": "^2",
@@ -356,7 +363,7 @@ It assumes that the container has an entry whose name is the controller's fully 
 ```php title="src/Controllers/MyController.php"
 namespace App\Controllers;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class MyController
 {

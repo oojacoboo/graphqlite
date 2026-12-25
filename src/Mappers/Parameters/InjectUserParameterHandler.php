@@ -7,14 +7,14 @@ namespace TheCodingMachine\GraphQLite\Mappers\Parameters;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 use TheCodingMachine\GraphQLite\Parameters\InjectUserParameter;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 
 /**
- * Maps the current user to a parameter targetted by the \@InjectUser annotation.
+ * Maps the current user to a parameter targetted by the #[InjectUser] attribute.
  */
 class InjectUserParameterHandler implements ParameterMiddlewareInterface
 {
@@ -22,12 +22,12 @@ class InjectUserParameterHandler implements ParameterMiddlewareInterface
     {
     }
 
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $next): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
-        $injectUser = $parameterAnnotations->getAnnotationByType(InjectUser::class);
+        $injectUser = $attributes->get(InjectUser::class);
 
         if ($injectUser === null) {
-            return $next->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+            return $next->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
         }
 
         // Now we need to know if authentication is optional. If type isn't nullable we'll assume the user

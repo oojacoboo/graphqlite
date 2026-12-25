@@ -5,20 +5,23 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
 
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Cost::class) && ! class_exists(Cost::class, false)) {
-    class_alias(Annotations\Cost::class, Cost::class);
-}
-
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-    class Cost extends Annotations\Cost
-    {
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+class Cost
+{
+    /**
+     * @param int $complexity Complexity for that field
+     * @param string[] $multipliers Names of fields by value of which complexity will be multiplied
+     * @param ?int $defaultMultiplier Default multiplier value if all multipliers are missing/null
+     */
+    public function __construct(
+        public readonly int $complexity = 1,
+        public readonly array $multipliers = [],
+        public readonly int|null $defaultMultiplier = null,
+    ) {
     }
 }
+
+class_alias(Cost::class, 'TheCodingMachine\GraphQLite\Annotations\Cost');

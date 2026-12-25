@@ -5,20 +5,38 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
 
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Field::class) && ! class_exists(Field::class, false)) {
-    class_alias(Annotations\Field::class, Field::class);
-}
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
+class Field extends AbstractGraphQLElement
+{
+    /** @var string[]|null */
+    private readonly array|null $for;
 
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-    class Field extends Annotations\Field
+    /** @param string|string[]|null $for The names of the output and input types that get this field; null for all of them */
+    public function __construct(
+        string|null $name = null,
+        string|null $outputType = null,
+        string|array|null $for = null,
+        string|null $description = null,
+        private readonly string|null $inputType = null,
+    ) {
+        parent::__construct($name, $outputType, $description);
+
+        $this->for = $for ? (array) $for : null;
+    }
+
+    /** @return string[]|null */
+    public function getFor(): array|null
     {
+        return $this->for;
+    }
+
+    public function getInputType(): string|null
+    {
+        return $this->inputType;
     }
 }
+
+class_alias(Field::class, 'TheCodingMachine\GraphQLite\Annotations\Field');

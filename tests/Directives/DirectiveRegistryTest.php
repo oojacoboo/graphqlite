@@ -12,29 +12,28 @@ use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
+use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
+use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\InternalFieldDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\EmptyBuiltInDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\EmptyLocationsDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\ExecutableLocationDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\FieldAndUnwiredLocationDirective;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\NoFamilyDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\ReservedNameDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\UnknownBuiltInDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\UnwiredLocationDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\WebonyxReservedNameDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\MisusedOneOfOnEnum;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\MisusedOneOfOnType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\NoteFieldDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\RevisionInputObjectDirective;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\SpecLocationsDeprecatedOverride;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\TaggedDirective;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Models\Widget;
 
 use function array_map;
 
@@ -54,7 +53,6 @@ final class DirectiveRegistryTest extends TestCase
         $registry = $this->registry();
 
         $this->assertSame([], $registry->webonyxDirectives());
-        $this->assertFalse($registry->hasAny());
     }
 
     public function testResolvesBuiltInArguments(): void
@@ -74,28 +72,47 @@ final class DirectiveRegistryTest extends TestCase
         $this->assertNotNull($registry->definitionFor(OneOf::class));
     }
 
-    public function testObjectTypeDirectivesRejectsMisplacedDirective(): void
+    public function testDirectivesOnBuildsTheDirectivesOfTheFamily(): void
     {
-        $this->expectException(InvalidDirectiveException::class);
-        $this->expectExceptionMessageMatches('/cannot be used on OBJECT/');
+        $directives = $this->registry()->directivesOn(new ReflectionClass(Widget::class), ObjectTypeDirective::class);
 
-        $this->registry()->objectTypeDirectives(new ReflectionClass(MisusedOneOfOnType::class));
+        $this->assertEquals([new TaggedDirective('primary')], $directives);
     }
 
-    public function testEnumTypeDirectivesRejectsMisplacedDirective(): void
+    /** @return iterable<string, array{ReflectionClass<object>|ReflectionEnumUnitCase, class-string<TypeSystemDirective>, string}> */
+    public static function misplacedDirectiveProvider(): iterable
     {
-        $this->expectException(InvalidDirectiveException::class);
-        $this->expectExceptionMessageMatches('/cannot be used on ENUM;/');
-
-        $this->registry()->enumTypeDirectives(new ReflectionEnum(MisusedOneOfOnEnum::class));
+        yield 'object type' => [new ReflectionClass(MisusedOneOfOnType::class), ObjectTypeDirective::class, 'OBJECT'];
+        yield 'enum' => [new ReflectionEnum(MisusedOneOfOnEnum::class), EnumTypeDirective::class, 'ENUM'];
+        yield 'enum case' => [new ReflectionEnumUnitCase(MisusedOneOfOnEnum::class, 'Misused'), EnumValueDirective::class, 'ENUM_VALUE'];
     }
 
-    public function testEnumValueDirectivesRejectsMisplacedDirective(): void
-    {
+    /**
+     * @param ReflectionClass<object>|ReflectionEnumUnitCase $element
+     * @param class-string<TypeSystemDirective> $family
+     */
+    #[DataProvider('misplacedDirectiveProvider')]
+    public function testDirectivesOnRefusesADirectiveOfAnotherFamily(
+        ReflectionClass|ReflectionEnumUnitCase $element,
+        string $family,
+        string $location,
+    ): void {
         $this->expectException(InvalidDirectiveException::class);
-        $this->expectExceptionMessageMatches('/cannot be used on ENUM_VALUE;/');
+        $this->expectExceptionMessage('Directive "' . OneOf::class . '" cannot be used on ' . $location . '; it is declared for INPUT_OBJECT.');
 
-        $this->registry()->enumValueDirectives(new ReflectionEnumUnitCase(MisusedOneOfOnEnum::class, 'Misused'));
+        $this->registry()->directivesOn($element, $family);
+    }
+
+    public function testMisplacedDirectiveIsRefusedBeforeAnyIsBuilt(): void
+    {
+        // Building the first one would fail, because it needs an argument.
+        $element = new #[TaggedDirective] #[OneOf] class {
+        };
+
+        $this->expectException(InvalidDirectiveException::class);
+        $this->expectExceptionMessage('OneOf" cannot be used on OBJECT');
+
+        $this->registry()->directivesOn(new ReflectionClass($element), ObjectTypeDirective::class);
     }
 
     public function testDiscoversAndRegistersValidDirectives(): void
@@ -106,8 +123,6 @@ final class DirectiveRegistryTest extends TestCase
             RevisionInputObjectDirective::class,
         ]);
         $registry->discover();
-
-        $this->assertTrue($registry->hasAny());
 
         $webonyx = $registry->webonyxDirectives();
         $this->assertCount(3, $webonyx);
@@ -150,47 +165,16 @@ final class DirectiveRegistryTest extends TestCase
         $registry->discover();
     }
 
-    /** @return iterable<string, array{class-string<TypeSystemDirective>}> */
-    public static function unsupportedLocationDirectiveProvider(): iterable
-    {
-        yield 'executable location' => [ExecutableLocationDirective::class];
-        yield 'unwired type-system location' => [UnwiredLocationDirective::class];
-        yield 'family interface plus an unwired location' => [FieldAndUnwiredLocationDirective::class];
-        yield 'no location' => [EmptyLocationsDirective::class];
-    }
-
-    /** @param class-string<TypeSystemDirective> $directiveClass */
-    #[DataProvider('unsupportedLocationDirectiveProvider')]
-    public function testRejectsCustomDirectiveDeclaringLocationsGraphQLiteCannotApply(string $directiveClass): void
-    {
-        $registry = self::buildRegistry([$directiveClass]);
-
-        $this->expectException(InvalidDirectiveException::class);
-        $this->expectExceptionMessageMatches('/cannot apply|declares no locations/');
-
-        $registry->discover();
-    }
-
-    public function testBuiltInOverrideListingUnappliedLocationsStillRegisters(): void
-    {
-        $registry = self::buildRegistry([SpecLocationsDeprecatedOverride::class]);
-        $registry->discover();
-
-        $this->assertNotNull($registry->definitionFor(SpecLocationsDeprecatedOverride::class));
-        $this->assertNull($registry->definitionFor(Deprecated::class));
-        $this->assertSame([], $registry->webonyxDirectives());
-    }
-
     /** @return iterable<string, array{class-string<TypeSystemDirective>, string}> */
-    public static function invalidBuiltInDirectiveProvider(): iterable
+    public static function invalidDirectiveProvider(): iterable
     {
-        yield 'name webonyx does not define' => [UnknownBuiltInDirective::class, '/defines no "@widgetTag" directive/'];
-        yield 'reserved webonyx name with no location' => [EmptyBuiltInDirective::class, '/declares no locations/'];
+        yield 'no family interface' => [NoFamilyDirective::class, '/implements none of the interfaces/'];
+        yield 'built-in name webonyx does not define' => [UnknownBuiltInDirective::class, '/defines no "@widgetTag" directive/'];
     }
 
     /** @param class-string<TypeSystemDirective> $directiveClass */
-    #[DataProvider('invalidBuiltInDirectiveProvider')]
-    public function testRejectsBuiltInDirectiveWebonyxDoesNotCover(string $directiveClass, string $message): void
+    #[DataProvider('invalidDirectiveProvider')]
+    public function testValidatesEachDirectiveItRegisters(string $directiveClass, string $message): void
     {
         $registry = self::buildRegistry([$directiveClass]);
 
@@ -205,7 +189,6 @@ final class DirectiveRegistryTest extends TestCase
         $registry = self::buildRegistry([]);
         $registry->discover();
 
-        $this->assertFalse($registry->hasAny());
         $this->assertSame([], $registry->webonyxDirectives());
     }
 
@@ -238,6 +221,6 @@ final class DirectiveRegistryTest extends TestCase
             new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter())),
         );
 
-        return new DirectiveRegistry(new AnnotationReader(), $finder);
+        return new DirectiveRegistry($finder);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\Directive;
+use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Type\SchemaConfig;
@@ -40,71 +41,21 @@ class Schema extends \GraphQL\Type\Schema
             $config = SchemaConfig::create();
         }
 
-        $lazyQueryProvider = $queryProvider instanceof LazyQueryProviderInterface ? $queryProvider : null;
+        $rootTypes = [];
+        foreach (Operation::cases() as $operation) {
+            $rootTypes[$operation->value] = new RootObjectType([
+                'name' => $operation->value,
+                'fields' => static function () use ($queryProvider, $operation): array {
+                    $fields = $queryProvider->getFields($operation);
 
-        $query = new RootObjectType([
-            'name' => 'Query',
-            'fields' => static function () use ($queryProvider) {
-                $queries = $queryProvider->getQueries();
-                if (empty($queries)) {
-                    return [
-                        'dummyQuery' => [
-                            'type' => Type::string(),
-                            'description' => 'A placeholder query used by thecodingmachine/graphqlite when there are no declared queries.',
-                            'resolve' => static function () {
-                                return 'This is a placeholder query. Please create a query using the "Query" attribute.';
-                            },
-                        ],
-                    ];
-                }
+                    return $fields === [] ? [self::createPlaceholder($operation)] : $fields;
+                },
+            ], static fn (string $name) => $queryProvider instanceof LazyQueryProviderInterface ? $queryProvider->findField($operation, $name) : null);
+        }
 
-                return $queries;
-            },
-        ], static fn (string $name) => $lazyQueryProvider?->findQuery($name));
-
-        $mutation = new RootObjectType([
-            'name' => 'Mutation',
-            'fields' => static function () use ($queryProvider) {
-                $mutations = $queryProvider->getMutations();
-                if (empty($mutations)) {
-                    return [
-                        'dummyMutation' => [
-                            'type' => Type::string(),
-                            'description' => 'A placeholder query used by thecodingmachine/graphqlite when there are no declared mutations.',
-                            'resolve' => static function () {
-                                return 'This is a placeholder mutation. Please create a mutation using the "Mutation" attribute.';
-                            },
-                        ],
-                    ];
-                }
-
-                return $mutations;
-            },
-        ], static fn (string $name) => $lazyQueryProvider?->findMutation($name));
-
-        $subscription = new RootObjectType([
-            'name' => 'Subscription',
-            'fields' => static function () use ($queryProvider) {
-                $subscriptions = $queryProvider->getSubscriptions();
-                if (empty($subscriptions)) {
-                    return [
-                        'dummySubscription' => [
-                            'type' => Type::string(),
-                            'description' => 'A placeholder query used by thecodingmachine/graphqlite when there are no declared subscriptions.',
-                            'resolve' => static function () {
-                                return 'This is a placeholder subscription. Please create a subscription using the "Subscription" attribute.';
-                            },
-                        ],
-                    ];
-                }
-
-                return $subscriptions;
-            },
-        ], static fn (string $name) => $lazyQueryProvider?->findSubscription($name));
-
-        $config->setQuery($query);
-        $config->setMutation($mutation);
-        $config->setSubscription($subscription);
+        $config->setQuery($rootTypes[Operation::Query->value]);
+        $config->setMutation($rootTypes[Operation::Mutation->value]);
+        $config->setSubscription($rootTypes[Operation::Subscription->value]);
 
         $config->setTypes(static function () use ($recursiveTypeMapper) {
             return $recursiveTypeMapper->getOutputTypes();
@@ -117,17 +68,10 @@ class Schema extends \GraphQL\Type\Schema
         }
 
         $isEverythingBuilt = false;
-        $config->setTypeLoader(static function (string $name) use ($query, $mutation, $subscription, $recursiveTypeMapper, $rootTypeMapper, &$isEverythingBuilt) {
+        $config->setTypeLoader(static function (string $name) use ($rootTypes, $recursiveTypeMapper, $rootTypeMapper, &$isEverythingBuilt) {
             // We need to find a type FROM a GraphQL type name
-            if ($name === 'Query') {
-                return $query;
-            }
-            if ($name === 'Mutation') {
-                return $mutation;
-            }
-
-            if ($name === 'Subscription') {
-                return $subscription;
+            if (isset($rootTypes[$name])) {
+                return $rootTypes[$name];
             }
 
             try {
@@ -141,7 +85,7 @@ class Schema extends \GraphQL\Type\Schema
             // Unions and generated interfaces and objects have no name to look up until something that uses them is built.
             $isEverythingBuilt = true;
             try {
-                foreach ([$query, $mutation, $subscription] as $rootType) {
+                foreach ($rootTypes as $rootType) {
                     $rootType->getFields();
                 }
                 $recursiveTypeMapper->getOutputTypes();
@@ -168,6 +112,23 @@ class Schema extends \GraphQL\Type\Schema
         $typeResolver->registerSchema($this);
 
         parent::__construct($config);
+    }
+
+    /** GraphQL refuses an object type without fields */
+    private static function createPlaceholder(Operation $operation): FieldDefinition
+    {
+        [$name, $plural] = match ($operation) {
+            Operation::Query => ['query', 'queries'],
+            Operation::Mutation => ['mutation', 'mutations'],
+            Operation::Subscription => ['subscription', 'subscriptions'],
+        };
+
+        return new FieldDefinition([
+            'name' => 'dummy' . $operation->value,
+            'type' => Type::string(),
+            'description' => 'A placeholder query used by thecodingmachine/graphqlite when there are no declared ' . $plural . '.',
+            'resolve' => static fn (): string => 'This is a placeholder ' . $name . '. Please create a ' . $name . ' using the "' . $operation->value . '" attribute.',
+        ]);
     }
 
     public function getImplementations(InterfaceType $abstractType): InterfaceImplementations

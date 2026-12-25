@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\CustomScalar\Controllers;
 
 use DateTimeImmutable;
 use DateTimeInterface;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\CustomScalar\Models\Color;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\CustomScalar\Models\Palette;
 

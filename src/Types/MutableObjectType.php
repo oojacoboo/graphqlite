@@ -9,7 +9,7 @@ use GraphQL\Type\Definition\ObjectType;
 use Throwable;
 
 /**
- * An object type built from the Type annotation
+ * An object type built from the #[Type] attribute
  *
  * @phpstan-import-type ObjectConfig from ObjectType
  */

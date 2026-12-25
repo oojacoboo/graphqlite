@@ -51,9 +51,6 @@ interface ParameterMiddlewareInterface
 }
 ```
 
-The fourth argument of the interface itself is still typed `ParameterAnnotations`, a deprecated subclass of `AttributeBag`. Your class may
-use the wider type.
-
 Then, resolution actually happen by executing the resolver (this is the second pass).
 
 ## Attributes parsing

@@ -5,20 +5,49 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
 
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Input::class) && ! class_exists(Input::class, false)) {
-    class_alias(Annotations\Input::class, Input::class);
-}
+/**
+ * Put on a class to use it as a GraphQL input type.
+ */
+#[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
+class Input
+{
+    private readonly bool $default;
 
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-    class Input extends Annotations\Input
+    /** @param bool|null $default Null for true unless the input has a name */
+    public function __construct(
+        private readonly string|null $name = null,
+        bool|null $default = null,
+        private readonly string|null $description = null,
+    ) {
+        $this->default = $default ?? $name === null;
+    }
+
+    /**
+     * Returns the GraphQL input name for this type.
+     */
+    public function getName(): string|null
     {
+        return $this->name;
+    }
+
+    /**
+     * Returns true if this type should map the targeted class by default.
+     */
+    public function isDefault(): bool
+    {
+        return $this->default;
+    }
+
+    /**
+     * Returns description about this input type.
+     */
+    public function getDescription(): string|null
+    {
+        return $this->description;
     }
 }
+
+class_alias(Input::class, 'TheCodingMachine\GraphQLite\Annotations\Input');

@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 /** Repeatable field directive with one required scalar arg; resolver specimen. */
@@ -21,7 +20,6 @@ final class NoteFieldDirective implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'note',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
             description: 'Attaches a freeform note to a field.',
         );
     }

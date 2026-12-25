@@ -3,8 +3,8 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 
 #[Type]

@@ -5,39 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
-use function ltrim;
+use function class_exists;
 
-/**
- * Use this attribute to tell GraphQLite to inject the current logged user as an input parameter.
- * If the parameter is not nullable, the user MUST be logged to access the resource.
- */
-#[Attribute(Attribute::TARGET_PARAMETER)]
-class InjectUser implements ParameterAnnotationInterface
-{
-    private string|null $for = null;
-
-    /** @param array<string, mixed> $values */
-    public function __construct(array $values = [])
-    {
-        if (! isset($values['for'])) {
-            return;
-        }
-
-        $this->for = ltrim($values['for'], '$');
-        Deprecation::forArgument('InjectUser', $this->for);
-    }
-
-    public function getTarget(): string
-    {
-        if ($this->for === null) {
-            throw new BadMethodCallException('The #[InjectUser] attribute must be passed a target. For instance: "#[InjectUser(for: "$user")]"');
-        }
-        return $this->for;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\InjectUser::class) && ! class_exists(InjectUser::class, false)) {
+    class_alias(Attributes\InjectUser::class, InjectUser::class);
 }
 
-class_alias(InjectUser::class, 'TheCodingMachine\GraphQLite\Attributes\InjectUser');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\InjectUser. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PARAMETER)]
+    class InjectUser extends Attributes\InjectUser
+    {
+    }
+}

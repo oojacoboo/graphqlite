@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function gettype;
 
@@ -14,18 +13,8 @@ use function gettype;
  */
 class TypeMismatchRuntimeException extends GraphQLRuntimeException
 {
-    /** GraphQLite 9 requires `$expectedType`. */
-    public static function unexpectedNullValue(Type|null $expectedType = null): self
+    public static function unexpectedNullValue(Type $expectedType): self
     {
-        if ($expectedType === null) {
-            Deprecation::once(
-                'TypeMismatchRuntimeException::unexpectedNullValue() without a type is deprecated and refused in GraphQLite 9. '
-                . 'Pass the expected type.',
-            );
-
-            return new self('Unexpected null value for non nullable field.');
-        }
-
         return new self('Unexpected null value for non nullable field. Expected: "' . $expectedType->toString() . '"');
     }
 

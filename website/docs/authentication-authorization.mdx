@@ -27,9 +27,9 @@ GraphQLite exposes two attributes (`#[Logged]` and `#[Right]`) that you can use 
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 class UserController
 {
@@ -54,6 +54,13 @@ has the `CAN_VIEW_USER_LIST` right.
 * `#[Query]` attributes
 * `#[Mutation]` attributes
 * `#[Field]` attributes
+
+`#[Right]` can be repeated: the user then needs every one of the rights.
+
+<div class="alert alert--warning">
+  Put <code>#[Logged]</code>, <code>#[Right]</code> and <code>#[Security]</code> on each method or property they are meant for.
+  On a class they would protect nothing, so GraphQLite refuses them there with an error.
+</div>
 
 <div class="alert alert--info">
   By default, if a user tries to access an unauthorized query/mutation/subscription/field, an error is
@@ -94,8 +101,8 @@ Use the `#[InjectUser]` attribute to get an instance of the current user logged 
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 
 class ProductController
 {
@@ -126,35 +133,9 @@ parameter's type is not nullable, an authorization exception is thrown, similar 
 
 ## Hiding fields / queries / mutations / subscriptions
 
-By default, a user analysing the GraphQL schema can see all queries/mutations/subscriptions/types available.
-Some will be available to him and some won't.
+The schema is the same for every user: a user analysing it can see all the queries/mutations/subscriptions/types, including those
+that refuse them.
 
-If you want to add an extra level of security (or if you want your schema to be kept secret to unauthorized users),
-you can use the `#[HideIfUnauthorized]` attribute. Beware of [its limitations](attributes-reference.md#hideifunauthorized).
-The attribute is deprecated and refused in GraphQLite 9.
-
-```php
-class UserController
-{
-    /**
-     * If a user is not logged or if the user has not the right "CAN_VIEW_USER_LIST",
-     * the schema will NOT contain the "users" query at all (so trying to call the
-     * "users" query will result in a GraphQL "query not found" error.
-     *
-     * @return User[]
-     */
-    #[Query]
-    #[Logged]
-    #[Right("CAN_VIEW_USER_LIST")]
-    #[HideIfUnauthorized]
-    public function users(int $limit, int $offset): array
-    {
-        // ...
-    }
-}
-```
-
-While this is the most secured mode, it can have drawbacks when working with development tools
-(you need to be logged as admin to fetch the complete schema).
-
-<div class="alert alert--info">The "HideIfUnauthorized" mode was the default mode in GraphQLite 3 and is optional from GraphQLite 4+.</div>
+To leave a field out of the schema, write a [field middleware](field-middlewares.md#descriptions-and-hidden-fields) that returns
+`null` for it. A field that was built is kept for the lifetime of the Schema instance, so hide a field for a reason that is the same
+for every request, such as the environment, and protect the others with `#[Logged]`, `#[Right]` or `#[Security]`.

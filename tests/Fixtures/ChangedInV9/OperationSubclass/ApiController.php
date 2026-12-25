@@ -6,15 +6,9 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubcla
 
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiMutation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiQuery;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
 class ApiController
 {
-    #[Broken]
-    public function helper(): void
-    {
-    }
-
     #[ApiQuery]
     public function secret(): string
     {

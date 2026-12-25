@@ -20,7 +20,7 @@ For instance:
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class MyController
 {
@@ -65,7 +65,6 @@ although their PHP type refuses `null`:
 - A setter carrying `#[Field]` on an `#[Input]` class, when its parameter has a default. The setter isn't called when
   its field is omitted, so its default never becomes the GraphQL default. A type named with `#[UseInputType]` is
   published as written.
-- The fields of an `#[Input(update: true)]` type, which is deprecated.
 
 Wherever the GraphQL type is nullable and the PHP parameter or property isn't, an explicit `null` is refused with a
 GraphQL error naming the argument or field.
@@ -81,8 +80,8 @@ When returning a PHP class in a query, you must annotate this class using `#[Typ
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product
@@ -210,6 +209,15 @@ public function companyOrContact(int $id): Company|Contact
 }
 ```
 
+All members must be classes that map to an object type. A class that another mapped class extends is published as an interface,
+which GraphQL does not allow in a union.
+
+An iterable class is a member like any other: `Feed|Item` is a union of both when `Feed` has a `#[Type]`. Next to one array, as in
+`Feed|Item[]`, the array only says what the class contains. The field then has the type of `Feed`, or is a list of `Item` when
+`Feed` has no type.
+
+Parameters cannot have a union type.
+
 ## Enum types
 
 PHP 8.1 introduced native support for Enums.  GraphQLite now also supports native enums as of version 5.1.
@@ -273,8 +281,8 @@ You can mark a field as deprecated in your GraphQL Schema by just annotating it 
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product
@@ -318,6 +326,9 @@ To give API consumers a different reason than the PHP one, or to deprecate a fie
 
 You can defer execution of fields by returning a `Closure`. To specify the field type, add a `@return` PHPDoc annotation
 with a return type, like so: `@return Closure(): YourTypeHere`. The closure must not have any parameters.
+
+The field is as nullable as the return type of the closure: `Closure(): User` publishes `User!`, and `Closure(): ?User` publishes
+`User`. A field that may also return null instead of a closure is nullable too: `(Closure(): User)|null`.
 
 :::caution
 

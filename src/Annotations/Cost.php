@@ -5,23 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class Cost implements MiddlewareAnnotationInterface
-{
-    /**
-     * @param int $complexity Complexity for that field
-     * @param string[] $multipliers Names of fields by value of which complexity will be multiplied
-     * @param ?int $defaultMultiplier Default multiplier value if all multipliers are missing/null
-     */
-    public function __construct(
-        public readonly int $complexity = 1,
-        public readonly array $multipliers = [],
-        public readonly int|null $defaultMultiplier = null,
-    ) {
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Cost::class) && ! class_exists(Cost::class, false)) {
+    class_alias(Attributes\Cost::class, Cost::class);
 }
 
-class_alias(Cost::class, 'TheCodingMachine\GraphQLite\Attributes\Cost');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Cost. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+    class Cost extends Attributes\Cost
+    {
+    }
+}

@@ -4,27 +4,19 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations\Exceptions;
 
-use InvalidArgumentException;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
-use function sprintf;
+use function class_exists;
 
-class ClassNotFoundException extends InvalidArgumentException
-{
-    public static function couldNotFindClass(string $className): self
-    {
-        return new self(sprintf("Could not autoload class '%s'", $className));
-    }
-
-    public static function wrapException(self $e, string $className): self
-    {
-        return new self($e->getMessage() . " defined in #[Type] attribute of class '" . $className . "'");
-    }
-
-    public static function wrapExceptionForExtendTag(self $e, string $className): self
-    {
-        return new self($e->getMessage() . " defined in #[ExtendType] attribute of class '" . $className . "'");
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Exceptions\ClassNotFoundException::class) && ! class_exists(ClassNotFoundException::class, false)) {
+    class_alias(Attributes\Exceptions\ClassNotFoundException::class, ClassNotFoundException::class);
 }
 
-class_alias(ClassNotFoundException::class, 'TheCodingMachine\GraphQLite\Attributes\Exceptions\ClassNotFoundException');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Exceptions\ClassNotFoundException. Removed in GraphQLite 10. */
+    class ClassNotFoundException extends Attributes\Exceptions\ClassNotFoundException
+    {
+    }
+}

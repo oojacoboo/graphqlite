@@ -2,7 +2,7 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Attributes\Field;
 
 class GetterSetterType
 {

@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses;
+
+use Attribute;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+
+/** Declares that it may be put on a class, so its author reads it there. */
+#[Attribute(Attribute::TARGET_CLASS | Attribute::TARGET_METHOD)]
+final class RequiresLogin extends Logged
+{
+}

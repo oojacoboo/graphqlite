@@ -8,7 +8,7 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionParameter;
 use SplQueue;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 use function assert;
@@ -31,15 +31,15 @@ final class Next implements ParameterHandlerInterface
         $this->queue           = clone $queue;
     }
 
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes): ParameterInterface
     {
         if ($this->queue->isEmpty()) {
-            return $this->fallbackHandler->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+            return $this->fallbackHandler->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
         }
 
         $middleware = $this->queue->dequeue();
         assert($middleware instanceof ParameterMiddlewareInterface);
 
-        return $middleware->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations, $this);
+        return $middleware->mapParameter($parameter, $docBlock, $paramTagType, $attributes, $this);
     }
 }

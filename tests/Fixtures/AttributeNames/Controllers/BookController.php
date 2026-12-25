@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Controllers;
 
-use TheCodingMachine\GraphQLite\Attributes\InjectUser;
-use TheCodingMachine\GraphQLite\Attributes\Mutation;
-use TheCodingMachine\GraphQLite\Attributes\Query;
-use TheCodingMachine\GraphQLite\Attributes\Subscription;
-use TheCodingMachine\GraphQLite\Attributes\UseInputType;
+use TheCodingMachine\GraphQLite\Annotations\InjectUser;
+use TheCodingMachine\GraphQLite\Annotations\Mutation;
+use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Annotations\Subscription;
+use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Models\Book;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Models\BookFilter;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Models\BookReference;

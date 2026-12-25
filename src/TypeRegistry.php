@@ -9,27 +9,22 @@ use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Types\MutableInputInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 use TheCodingMachine\GraphQLite\Types\UnionType;
 
-/**
- * A cache used to store already FULLY COMPUTED types.
- */
+/** The types of the schema by name, each registered once. */
 class TypeRegistry
 {
-    /** @var array<string,NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))> */
+    /** @var array<string,NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))> */
     private array $types = [];
 
     /**
-     * Registers a type.
-     * IMPORTANT: the type MUST be fully computed (so ExtendType annotations must have ALREADY been applied to the tag)
-     * ONLY THE RecursiveTypeMapper IS ALLOWED TO CALL THIS METHOD.
+     * Registers a type, before it is extended, so that its extensions can refer to it.
      *
-     * @param NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
+     * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
      */
     public function registerType(NamedType $type): void
     {
@@ -44,9 +39,9 @@ class TypeRegistry
      * - Registers the type passed in parameter.
      * - If the type is already present, does not fail. Instead, return the old type already available.
      *
-     * @param NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
+     * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
      *
-     * @return NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))
+     * @return NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))
      */
     public function getOrRegisterType(NamedType $type): NamedType
     {
@@ -97,11 +92,7 @@ class TypeRegistry
     public function getMutableInterface(string $typeName): MutableInterface
     {
         $type = $this->getType($typeName);
-        if (
-            ! $type instanceof MutableInterface
-            && ! $type instanceof MutableInputInterface
-            || (! $type instanceof MutableInterfaceType && ! $type instanceof MutableObjectType)
-        ) {
+        if (! $type instanceof MutableInterfaceType && ! $type instanceof MutableObjectType) {
             throw new GraphQLRuntimeException('Expected GraphQL type "' . $typeName . '" to be either a MutableObjectType or a MutableInterfaceType. Got a ' . $type::class);
         }
 

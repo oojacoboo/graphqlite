@@ -4,45 +4,64 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
-use ReflectionClass;
+use function assert;
 
 /**
- * The cached results of a GlobTypeMapper
+ * The #[ExtendType] classes that ClassFinderTypeMapper found
+ *
+ * @internal
  */
 class GlobExtendTypeMapperCache
 {
-    /** @var array<string,array<string,string>> Maps a domain class to one or many type extenders (with the @ExtendType annotation) The array of type extenders has a key and value equals to FQCN */
+    /** @var array<string,array<string,string>> Maps a domain class to one or many type extenders (with the #[ExtendType] attribute) The array of type extenders has a key and value equals to FQCN */
     private array $mapClassToExtendTypeArray = [];
-    /** @var array<string,array<string,string>> Maps a GraphQL type name to one or many type extenders (with the @ExtendType annotation) The array of type extenders has a key and value equals to FQCN */
+    /** @var array<string,array<string,string>> Maps a GraphQL type name to one or many type extenders (with the #[ExtendType] attribute) The array of type extenders has a key and value equals to FQCN */
     private array $mapNameToExtendType = [];
 
-    /**
-     * Merges annotations of a given class in the global cache.
-     *
-     * @deprecated In GraphQLite 9 fromAttributes() replaces it.
-     *
-     * @param ReflectionClass<object>|class-string $sourceClass
-     */
-    public function registerAnnotations(ReflectionClass|string $sourceClass, GlobExtendAnnotationsCache $globExtendAnnotationsCache): void
+    /** @param array<string, GlobExtendAttributesCache|null> $entries Null for a class without #[ExtendType] */
+    public static function fromAttributes(array $entries): self
     {
-        $className = $sourceClass instanceof ReflectionClass ? $sourceClass->getName() : $sourceClass;
+        $cache = new self();
 
-        $typeClassName = $globExtendAnnotationsCache->getExtendTypeClassName();
-        if ($typeClassName !== null) {
-            $this->mapClassToExtendTypeArray[$typeClassName][$className] = $className;
+        foreach ($entries as $entry) {
+            if ($entry === null) {
+                continue;
+            }
+
+            $className = $entry->sourceClass;
+            if ($entry->extendTypeClassName !== null) {
+                // The class counts when the attribute has a name as well
+                $cache->mapClassToExtendTypeArray[$entry->extendTypeClassName][$className] = $className;
+
+                continue;
+            }
+
+            assert($entry->extendTypeName !== null);
+            $cache->mapNameToExtendType[$entry->extendTypeName][$className] = $className;
         }
 
-        $typeName = $globExtendAnnotationsCache->getExtendTypeName();
-        $this->mapNameToExtendType[$typeName][$className] = $className;
+        return $cache;
     }
 
-    /** @return array<string,string>|null An array of classes with the @ExtendType annotation (key and value = FQCN) */
+    /** @return array<string,array<string,string>> The classes with the #[ExtendType] attribute by the class they extend */
+    public function getExtensionsByClass(): array
+    {
+        return $this->mapClassToExtendTypeArray;
+    }
+
+    /** @return array<string,array<string,string>> The classes with the #[ExtendType] attribute by the type name they extend */
+    public function getExtensionsByName(): array
+    {
+        return $this->mapNameToExtendType;
+    }
+
+    /** @return array<string,string>|null An array of classes with the #[ExtendType] attribute (key and value = FQCN) */
     public function getExtendTypesByObjectClass(string $className): array|null
     {
         return $this->mapClassToExtendTypeArray[$className] ?? null;
     }
 
-    /** @return array<string,string>|null An array of classes with the @ExtendType annotation (key and value = FQCN) */
+    /** @return array<string,string>|null An array of classes with the #[ExtendType] attribute (key and value = FQCN) */
     public function getExtendTypesByGraphQLTypeName(string $graphqlTypeName): array|null
     {
         return $this->mapNameToExtendType[$graphqlTypeName] ?? null;

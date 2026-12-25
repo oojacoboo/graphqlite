@@ -14,8 +14,8 @@ an explicit argument on the PHP attribute, or a PHP docblock summary used as a f
 Every schema-defining attribute accepts a `description` argument:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type(description: 'A library book available for checkout.')]
 class Book
@@ -119,8 +119,8 @@ cases both to attach per-case metadata (description, deprecation reason) and to 
 cases appear in the schema:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\EnumValue;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 enum Genre: string
@@ -155,15 +155,9 @@ is an enum value.
 
 ### Schema exposure
 
-`#[EnumValue]` also controls which cases appear in the schema, following the same opt-in model
-as `#[Field]` on classes:
-
-- **Opt-in mode**: as soon as **any** case of a `#[Type]`-mapped enum carries `#[EnumValue]`,
-  only the annotated cases are exposed; every case without the attribute is hidden. In the
-  `Genre` example above, `NonFiction` has no `#[EnumValue]`, so it does not appear in the schema.
-- **Legacy mode**: a mapped enum with **zero** `#[EnumValue]` attributes keeps every case
-  exposed, and GraphQLite emits a deprecation notice recommending you annotate the cases you
-  want exposed. GraphQLite 9 refuses such an enum. (Partial annotation triggers no notice; it is the supported way to hide a case.)
+`#[EnumValue]` also controls which cases appear in the schema, as `#[Field]` does for the members of a
+class: only the cases with the attribute are exposed. In the `Genre` example above, `NonFiction` has no
+`#[EnumValue]`, so it does not appear in the schema. An enum without the attribute on any case is refused.
 
 Add `#[EnumValue]` to every case you want in the public schema; omit it only from cases you want
 hidden, such as internal values that should never reach API consumers.
@@ -182,6 +176,6 @@ given type is declared in exactly one place. Valid configurations:
 
 If a `description` is declared on both the `#[Type]` and any `#[ExtendType]`, or on more than one
 `#[ExtendType]` targeting the same class, building the type fails with a
-`TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException` (see
+`TheCodingMachine\GraphQLite\Attributes\Exceptions\DuplicateDescriptionOnTypeException` (see
 [Checking the whole schema](internals.md#checking-the-whole-schema)). The exception message names
 every offending source so the conflict can be resolved without guesswork.

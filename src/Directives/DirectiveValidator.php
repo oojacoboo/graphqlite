@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Directives;
 
 use Attribute;
+use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use ReflectionClass;
-use ReflectionClassConstant;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
-use TheCodingMachine\GraphQLite\Directives\Validation\AttributeTargetValidator;
-use TheCodingMachine\GraphQLite\Directives\Validation\InterfaceLocationValidator;
 
-use function in_array;
-use function is_a;
+use function array_column;
+use function array_diff;
+use function array_keys;
+use function array_values;
 
 /**
- * Validates a directive at discovery time ({@see self::validate()}, delegating location and target
- * checks) and its placement at apply time ({@see self::assertDirectivesUsableAt()}).
+ * Validates a directive class when it is registered
  *
  * @internal
  */
@@ -25,35 +25,28 @@ final class DirectiveValidator
     /** @param class-string<TypeSystemDirective> $directiveClass */
     public static function validate(string $directiveClass, DirectiveDefinition $definition): void
     {
-        $reflection = new ReflectionClass($directiveClass);
-
-        if ($reflection->getAttributes(Attribute::class) === []) {
+        if (AttributeReader::first(new ReflectionClass($directiveClass), Attribute::class) === null) {
             throw InvalidDirectiveException::notAttribute($directiveClass);
         }
 
-        InterfaceLocationValidator::validate($directiveClass, $definition, $reflection);
-        AttributeTargetValidator::validate($directiveClass, $definition, DirectiveReflection::attributeFlags($reflection));
-    }
+        $locations = array_column(DirectiveLocation::of($directiveClass), 'value');
+        if ($locations === []) {
+            throw InvalidDirectiveException::noFamily($directiveClass);
+        }
 
-    /**
-     * @param ReflectionClass<T>|ReflectionClassConstant $reflector
-     *
-     * @template T of object
-     */
-    public static function assertDirectivesUsableAt(ReflectionClass|ReflectionClassConstant $reflector, DirectiveLocation $location): void
-    {
-        foreach ($reflector->getAttributes() as $attribute) {
-            $directiveClass = $attribute->getName();
-            if (! is_a($directiveClass, TypeSystemDirective::class, true)) {
-                continue;
-            }
+        if (! $definition->builtIn) {
+            return;
+        }
 
-            $locations = DirectiveResolver::locations($directiveClass, $directiveClass::definition());
-            if (in_array($location, $locations, true)) {
-                continue;
-            }
+        $webonyxDirectives = WebonyxDirective::builtInDirectives();
+        $webonyxDirective = $webonyxDirectives[$definition->name] ?? null;
+        if ($webonyxDirective === null) {
+            throw InvalidDirectiveException::unknownBuiltIn($directiveClass, $definition->name, array_keys($webonyxDirectives));
+        }
 
-            throw InvalidDirectiveException::notUsableAtLocation($directiveClass, $location, $locations);
+        $undefinedLocations = array_values(array_diff($locations, $webonyxDirective->locations));
+        if ($undefinedLocations !== []) {
+            throw InvalidDirectiveException::locationsOutsideBuiltIn($directiveClass, $definition->name, $undefinedLocations, $webonyxDirective->locations);
         }
     }
 }

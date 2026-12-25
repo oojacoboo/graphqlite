@@ -5,20 +5,16 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
 
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\InjectUser::class) && ! class_exists(InjectUser::class, false)) {
-    class_alias(Annotations\InjectUser::class, InjectUser::class);
+/**
+ * Use this attribute to tell GraphQLite to inject the current logged user as an input parameter.
+ * If the parameter is not nullable, the user MUST be logged to access the resource.
+ */
+#[Attribute(Attribute::TARGET_PARAMETER)]
+class InjectUser
+{
 }
 
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_PARAMETER)]
-    class InjectUser extends Annotations\InjectUser
-    {
-    }
-}
+class_alias(InjectUser::class, 'TheCodingMachine\GraphQLite\Annotations\InjectUser');

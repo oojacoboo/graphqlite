@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class ShapeController
 {
@@ -12,5 +12,16 @@ class ShapeController
     public function shape(): ShapeImpl
     {
         return new ShapeImpl();
+    }
+
+    #[Query]
+    public function drawing(): Shape
+    {
+        return new class implements Shape {
+            public function name(): string
+            {
+                return 'drawing';
+            }
+        };
     }
 }

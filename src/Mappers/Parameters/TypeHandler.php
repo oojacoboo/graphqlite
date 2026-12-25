@@ -34,18 +34,16 @@ use ReflectionParameter;
 use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\NullableTypeMapperAdapter;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
-use TheCodingMachine\GraphQLite\Mappers\Root\UndefinedTypeMapper;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
-use TheCodingMachine\GraphQLite\Parameters\InputTypeProperty;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
@@ -70,16 +68,13 @@ class TypeHandler implements ParameterHandlerInterface
 {
     private PhpDocumentorTypeResolver $phpDocumentorTypeResolver;
 
-    /**
-     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
-     * them is optional.
-     */
+    /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
     public function __construct(
         private readonly ArgumentResolver $argumentResolver,
         private readonly RootTypeMapperInterface $rootTypeMapper,
         private readonly TypeResolver $typeResolver,
         private readonly DocBlockFactory $docBlockFactory,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
+        private readonly DescriptionResolver $descriptionResolver,
     )
     {
         $this->phpDocumentorTypeResolver = new PhpDocumentorTypeResolver();
@@ -90,20 +85,13 @@ class TypeHandler implements ParameterHandlerInterface
         DocBlock $docBlockObj,
     ): GraphQLType&OutputType
     {
-        $returnType = $refMethod->getReturnType();
-        if ($returnType !== null) {
-            $phpdocType = $this->reflectionTypeToPhpDocType($returnType, $refMethod->getDeclaringClass());
-        } else {
-            $phpdocType = new Mixed_();
-        }
-
         $docBlockReturnType = $this->getDocBlocReturnType($docBlockObj, $refMethod);
 
         try {
             $type = $this->mapType(
-                $phpdocType,
+                $this->getNativeType($refMethod),
                 $docBlockReturnType,
-                $returnType && $returnType->allowsNull(),
+                $refMethod->getReturnType()?->allowsNull() ?? false,
                 false,
                 $refMethod,
                 $docBlockObj,
@@ -176,10 +164,10 @@ class TypeHandler implements ParameterHandlerInterface
         ReflectionParameter $parameter,
         DocBlock $docBlock,
         Type|null $paramTagType,
-        ParameterAnnotations $parameterAnnotations,
+        AttributeBag $attributes,
     ): ParameterInterface
     {
-        $hideParameter = $parameterAnnotations->getAnnotationByType(HideParameter::class);
+        $hideParameter = $attributes->get(HideParameter::class);
         if ($hideParameter) {
             if ($parameter->isDefaultValueAvailable() === false) {
                 throw CannotHideParameterRuntimeException::needDefaultValue($parameter);
@@ -188,20 +176,9 @@ class TypeHandler implements ParameterHandlerInterface
             return new DefaultValueParameter($parameter->getDefaultValue());
         }
 
-        $parameterType = $parameter->getType();
-        $allowsNull = $parameterType === null || $parameterType->allowsNull();
+        $phpdocType = $this->getNativeType($parameter);
 
-        if ($parameterType === null) {
-            $phpdocType = new Mixed_();
-            $allowsNull = false;
-            //throw MissingTypeHintException::missingTypeHint($parameter);
-        } else {
-            $declaringClass = $parameter->getDeclaringClass();
-            assert($declaringClass !== null);
-            $phpdocType = $this->reflectionTypeToPhpDocType($parameterType, $declaringClass);
-        }
-
-        $useInputType = $parameterAnnotations->getAnnotationByType(UseInputType::class);
+        $useInputType = $attributes->get(UseInputType::class);
         if ($useInputType !== null) {
             try {
                 $type = $this->typeResolver->mapNameToInputType($useInputType->getInputType());
@@ -218,7 +195,8 @@ class TypeHandler implements ParameterHandlerInterface
                 $type = $this->mapType(
                     $phpdocType,
                     $paramTagType,
-                    $allowsNull,
+                    // Without a native type, the docblock alone decides
+                    $parameter->getType()?->allowsNull() ?? false,
                     true,
                     $declaringFunction,
                     $docBlock,
@@ -267,7 +245,6 @@ class TypeHandler implements ParameterHandlerInterface
             descriptionItems: $descriptionItems,
             hasDefaultValue: $hasDefaultValue,
             defaultValue: $defaultValue,
-            defaultValueImplicit: $defaultValue === Undefined::VALUE,
             argumentResolver: $this->argumentResolver,
             refusesNull: $refusesNull,
             acceptsUndefined: $containsUndefined,
@@ -279,10 +256,10 @@ class TypeHandler implements ParameterHandlerInterface
     {
         $nativeType = $phpdocType instanceof Nullable ? $phpdocType->getActualType() : $phpdocType;
         if ($nativeType instanceof Mixed_ && $docBlockType !== null) {
-            return UndefinedTypeMapper::containsUndefined($docBlockType);
+            return NullableTypeMapperAdapter::containsUndefined($docBlockType);
         }
 
-        return UndefinedTypeMapper::containsUndefined($phpdocType);
+        return NullableTypeMapperAdapter::containsUndefined($phpdocType);
     }
 
     private function getParameterDescriptionFromDocBlock(DocBlock $docBlock, ReflectionParameter $parameter): string|null
@@ -300,45 +277,23 @@ class TypeHandler implements ParameterHandlerInterface
     }
 
     /**
-     * Map class property to a GraphQL type.
-     *
-     * GraphQLite 9 only takes the property and its docblock, for an output type; {@see mapInputProperty()} is for an
-     * input type.
-     *
-     * @return (InputType&GraphQLType)|(OutputType&GraphQLType)
+     * Maps a property to the type of an output field; {@see mapInputProperty()} is for an input field
      *
      * @throws CannotMapTypeException
      */
-    public function mapPropertyType(
-        ReflectionProperty $refProperty,
-        DocBlock $docBlock,
-        bool $toInput,
-        string|null $argumentName = null,
-        bool|null $isNullable = null,
-    ): GraphQLType
+    public function mapPropertyType(ReflectionProperty $refProperty, DocBlock $docBlock): OutputType&GraphQLType
     {
-        $propertyType = $refProperty->getType();
-        if ($propertyType !== null) {
-            $phpdocType = $this->reflectionTypeToPhpDocType($propertyType, $refProperty->getDeclaringClass());
-        } else {
-            $phpdocType = new Mixed_();
-        }
-
-        $docBlockPropertyType = $this->getDocBlockPropertyType($docBlock, $refProperty);
-
-        if ($isNullable === null) {
-            $isNullable = $propertyType && $propertyType->allowsNull();
-        }
-
-        return $this->mapType(
-            $phpdocType,
-            $docBlockPropertyType,
-            $isNullable,
-            $toInput,
+        $type = $this->mapType(
+            $this->getNativeType($refProperty),
+            $this->getDocBlockPropertyType($docBlock, $refProperty),
+            $refProperty->getType()?->allowsNull() ?? false,
+            false,
             $refProperty,
             $docBlock,
-            $argumentName,
         );
+        assert($type instanceof OutputType);
+
+        return $type;
     }
 
     /**
@@ -346,8 +301,6 @@ class TypeHandler implements ParameterHandlerInterface
      *
      * $acceptsNull says whether the constructor parameter or setter that receives the value accepts null.
      * It defaults to the property's own type.
-     *
-     * @param bool|null $isNullable Removed in GraphQLite 9; pass the arguments after it by name
      *
      * @throws CannotMapTypeException
      */
@@ -357,47 +310,38 @@ class TypeHandler implements ParameterHandlerInterface
         string|null $argumentName = null,
         string|null $inputTypeName = null,
         mixed $defaultValue = null,
-        bool|null $isNullable = null,
         bool $hasDefaultValue = false,
         bool|null $acceptsNull = null,
-    ): InputTypeProperty
+    ): InputTypeParameter
     {
         $docBlockDescription = $docBlock->getSummary() . PHP_EOL . $docBlock->getDescription()->render();
 
         /** @var Var_[] $varTags */
         $varTags = $docBlock->getTagsByName('var');
         $varTag = reset($varTags);
+        $propertyType = $refProperty->getType();
+        $isNullable = $propertyType?->allowsNull() ?? false;
         if ($varTag) {
             $docBlockDescription .= PHP_EOL . $varTag->getDescription();
 
-            if ($isNullable === null) {
-                $varType = $varTag->getType();
-                if ($varType !== null) {
-                    $isNullable = in_array('null', explode('|', (string) $varType), true);
-                }
+            $varType = $varTag->getType();
+            if ($varType !== null) {
+                $isNullable = in_array('null', explode('|', (string) $varType), true);
             }
         }
 
-        if ($isNullable === null) {
-            $isNullable = $refProperty->getType()?->allowsNull() ?? false;
-        }
-
-        $propertyType = $refProperty->getType();
-        if ($propertyType !== null) {
-            $phpdocType = $this->reflectionTypeToPhpDocType($propertyType, $refProperty->getDeclaringClass());
-        } else {
-            $phpdocType = new Mixed_();
-        }
+        $phpdocType = $this->getNativeType($refProperty);
+        $docBlockType = $this->getDocBlockPropertyType($docBlock, $refProperty);
 
         if ($inputTypeName) {
             $inputType = $this->typeResolver->mapNameToInputType($inputTypeName);
         } else {
-            $inputType = $this->mapPropertyType($refProperty, $docBlock, true, $argumentName, $isNullable);
+            $inputType = $this->mapType($phpdocType, $docBlockType, $isNullable, true, $refProperty, $docBlock, $argumentName);
             assert($inputType instanceof InputType);
         }
 
         // Undefined before null: GraphQL would fill a printed `null` default in for an omitted `T|null|Undefined` field.
-        $containsUndefined = self::containsUndefined($phpdocType, $this->getDocBlockPropertyType($docBlock, $refProperty));
+        $containsUndefined = self::containsUndefined($phpdocType, $docBlockType);
 
         if (! $hasDefaultValue && $containsUndefined) {
             $hasDefaultValue = true;
@@ -409,18 +353,14 @@ class TypeHandler implements ParameterHandlerInterface
             $defaultValue = null;
         }
 
-        $fieldName = $argumentName ?? $refProperty->getName();
-
         $resolvedDescription = $this->descriptionResolver->resolve(null, $docBlockDescription);
 
-        return new InputTypeProperty(
-            propertyName: $refProperty->getName(),
-            fieldName: $fieldName,
+        return new InputTypeParameter(
+            name: $argumentName ?? $refProperty->getName(),
             type: $inputType,
             description: $resolvedDescription !== null ? trim($resolvedDescription) : '',
             hasDefaultValue: $hasDefaultValue,
             defaultValue: $defaultValue,
-            defaultValueImplicit: $defaultValue === Undefined::VALUE,
             argumentResolver: $this->argumentResolver,
             refusesNull: ! ($acceptsNull ?? $propertyType?->allowsNull() ?? true),
             acceptsUndefined: $containsUndefined,
@@ -442,15 +382,14 @@ class TypeHandler implements ParameterHandlerInterface
         string|null $argumentName = null,
     ): GraphQLType
     {
-        $graphQlType = null;
         if ($isNullable && ! $type instanceof Nullable) {
             $type = new Nullable($type);
         }
         $innerType = $type instanceof Nullable ? $type->getActualType() : $type;
 
-        if ($innerType instanceof Compound && UndefinedTypeMapper::containsUndefined($innerType)) {
+        if ($innerType instanceof Compound && NullableTypeMapperAdapter::containsUndefined($innerType)) {
             $innerType = NullableTypeMapperAdapter::getNonNullableType(
-                UndefinedTypeMapper::replaceUndefinedWith($innerType),
+                NullableTypeMapperAdapter::replaceUndefinedWith($innerType),
             ) ?? $innerType;
         }
 
@@ -471,23 +410,18 @@ class TypeHandler implements ParameterHandlerInterface
             if ($docBlockType === null) {
                 throw CannotMapTypeException::createForMissingPhpDoc($innerType, $reflector, $argumentName);
             }
-            if ($mapToInputType === true) {
-                assert($argumentName !== null);
-                $graphQlType = $this->rootTypeMapper->toGraphQLInputType($docBlockType, null, $argumentName, $reflector, $docBlockObj);
-            } else {
-                $graphQlType = $this->rootTypeMapper->toGraphQLOutputType($docBlockType, null, $reflector, $docBlockObj);
-            }
+            $type = $docBlockType;
         } else {
-            $completeType = $this->appendTypes($type, $docBlockType);
-            if ($mapToInputType === true) {
-                assert($argumentName !== null);
-                $graphQlType = $this->rootTypeMapper->toGraphQLInputType($completeType, null, $argumentName, $reflector, $docBlockObj);
-            } else {
-                $graphQlType = $this->rootTypeMapper->toGraphQLOutputType($completeType, null, $reflector, $docBlockObj);
-            }
+            $type = $this->appendTypes($type, $docBlockType);
         }
 
-        return $graphQlType;
+        if ($mapToInputType) {
+            assert($argumentName !== null);
+
+            return $this->rootTypeMapper->toGraphQLInputType($type, null, $argumentName, $reflector, $docBlockObj);
+        }
+
+        return $this->rootTypeMapper->toGraphQLOutputType($type, null, $reflector, $docBlockObj);
     }
 
     /**
@@ -531,35 +465,34 @@ class TypeHandler implements ParameterHandlerInterface
         return new Compound($types);
     }
 
+    /** The native type as a docblock type, or mixed when there is none */
+    private function getNativeType(ReflectionMethod|ReflectionProperty|ReflectionParameter $reflector): Type
+    {
+        $type = $reflector instanceof ReflectionMethod ? $reflector->getReturnType() : $reflector->getType();
+        if ($type === null) {
+            return new Mixed_();
+        }
+
+        $declaringClass = $reflector->getDeclaringClass();
+        assert($declaringClass !== null);
+
+        return $this->reflectionTypeToPhpDocType($type, $declaringClass);
+    }
+
     /** @param ReflectionClass<object> $reflectionClass */
     private function reflectionTypeToPhpDocType(ReflectionType $type, ReflectionClass $reflectionClass): Type
     {
-        assert($type instanceof ReflectionNamedType || $type instanceof ReflectionUnionType);
-        if ($type instanceof ReflectionNamedType) {
-            $phpdocType = $this->phpDocumentorTypeResolver->resolve($type->getName());
-            $phpdocType = $this->resolveSelf($phpdocType, $reflectionClass);
-
-            if ($type->allowsNull()) {
-                $phpdocType = new Nullable($phpdocType);
-            }
-
-            return $phpdocType;
-        }
-        return new Compound(
-            array_map(
-                function ($namedType) use ($reflectionClass): Type {
-                    assert($namedType instanceof ReflectionNamedType);
-                    $phpdocType = $this->phpDocumentorTypeResolver->resolve($namedType->getName());
-                    $phpdocType = $this->resolveSelf($phpdocType, $reflectionClass);
-
-                    if ($namedType->allowsNull()) {
-                        $phpdocType = new Nullable($phpdocType);
-                    }
-                    return $phpdocType;
-                },
+        if ($type instanceof ReflectionUnionType) {
+            return new Compound(array_map(
+                fn (ReflectionType $member): Type => $this->reflectionTypeToPhpDocType($member, $reflectionClass),
                 $type->getTypes(),
-            ),
-        );
+            ));
+        }
+
+        assert($type instanceof ReflectionNamedType);
+        $phpdocType = $this->resolveSelf($this->phpDocumentorTypeResolver->resolve($type->getName()), $reflectionClass);
+
+        return $type->allowsNull() ? new Nullable($phpdocType) : $phpdocType;
     }
 
     /**

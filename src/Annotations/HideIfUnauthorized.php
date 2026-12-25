@@ -5,24 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * Fields/Queries/Mutations annotated with this attribute will be hidden from the schema if the user is not logged
- * or has no right associated.
- */
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class HideIfUnauthorized implements MiddlewareAnnotationInterface
-{
-    public function __construct()
-    {
-        Deprecation::once(
-            '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or '
-            . '#[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
-        );
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\HideIfUnauthorized::class) && ! class_exists(HideIfUnauthorized::class, false)) {
+    class_alias(Attributes\HideIfUnauthorized::class, HideIfUnauthorized::class);
 }
 
-class_alias(HideIfUnauthorized::class, 'TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+    class HideIfUnauthorized extends Attributes\HideIfUnauthorized
+    {
+    }
+}

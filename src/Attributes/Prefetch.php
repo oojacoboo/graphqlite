@@ -5,20 +5,24 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
 
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Prefetch::class) && ! class_exists(Prefetch::class, false)) {
-    class_alias(Annotations\Prefetch::class, Prefetch::class);
-}
-
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_PARAMETER)]
-    class Prefetch extends Annotations\Prefetch
+#[Attribute(Attribute::TARGET_PARAMETER)]
+class Prefetch
+{
+    /**
+     * @param string|(callable&array{class-string, string})|object $callable The prefetch method: a bare method name on
+     *                                                                      the declaring class, an array callable, an
+     *                                                                      invokable object, or, from PHP 8.5,
+     *                                                                      first-class callable syntax. A non-static
+     *                                                                      method named by the array form is resolved
+     *                                                                      through the container; first-class callable
+     *                                                                      syntax cannot express that form.
+     */
+    public function __construct(public readonly string|array|object $callable)
     {
     }
 }
+
+class_alias(Prefetch::class, 'TheCodingMachine\GraphQLite\Annotations\Prefetch');

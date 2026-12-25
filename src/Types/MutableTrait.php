@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Types;
 
-use Exception;
-use GraphQL\Error\InvariantViolation;
 use GraphQL\Type\Definition\FieldDefinition;
 use RuntimeException;
 use Throwable;
 
-use function array_keys;
-use function array_merge;
-use function array_unique;
 use function assert;
 
 trait MutableTrait
@@ -24,12 +19,6 @@ trait MutableTrait
     /** @var array<int,callable> */
     private array $fieldsCallables = [];
 
-    /**
-     * The fields added through addFields(), kept apart from the config fields webonyx holds in its own `$fields`
-     *
-     * @var array<string,FieldDefinition>|null
-     */
-    private array|null $addedFields = null;
     /** @var class-string|null */
     private string|null $className  = null;
 
@@ -50,55 +39,6 @@ trait MutableTrait
             throw new RuntimeException('Tried to add fields to a frozen MutableObjectType.');
         }
         $this->fieldsCallables[] = $fields;
-    }
-
-    /**
-     * @param string $name
-     *
-     * @throws Exception
-     *
-     * @phpcsSuppress SlevomatCodingStandard.TypeHints.ParameterTypeHint
-     */
-    public function getField(string $name): FieldDefinition
-    {
-        $this->initializeAddedFields();
-
-        return $this->addedFields[$name] ?? parent::getField($name);
-    }
-
-    public function findField(string $name): FieldDefinition|null
-    {
-        $this->initializeAddedFields();
-
-        return $this->addedFields[$name] ?? parent::findField($name);
-    }
-
-    public function hasField(string $name): bool
-    {
-        $this->initializeAddedFields();
-
-        return isset($this->addedFields[$name]) || parent::hasField($name);
-    }
-
-    /**
-     * @return array<string,FieldDefinition>
-     *
-     * @throws InvariantViolation
-     */
-    public function getFields(): array
-    {
-        $this->initializeAddedFields();
-        assert($this->addedFields !== null);
-        return array_merge(parent::getFields(), $this->addedFields);
-    }
-
-    /** @return array<int,string> */
-    public function getFieldNames(): array
-    {
-        $this->initializeAddedFields();
-        assert($this->addedFields !== null);
-
-        return array_unique([...parent::getFieldNames(), ...array_keys($this->addedFields)]);
     }
 
     /**
@@ -123,7 +63,8 @@ trait MutableTrait
         $this->className ??= $className;
     }
 
-    private function initializeAddedFields(): void
+    /** Joins the added fields to those of the config, whose place they take when they have the same name */
+    protected function initializeFields(): void
     {
         if ($this->status === MutableInterface::STATUS_PENDING) {
             throw new RuntimeException(
@@ -131,25 +72,28 @@ trait MutableTrait
             );
         }
 
-        if (isset($this->addedFields)) {
+        if (isset($this->fields)) {
             return;
         }
 
-        $this->addedFields = [];
         try {
+            parent::initializeFields();
+
+            $added = [];
             foreach ($this->fieldsCallables as $fieldsCallable) {
-                /** @var FieldDefinition[] $newFields */
-                $newFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
-                $this->addedFields +=  $newFields;
+                $added += FieldDefinition::defineFieldMap($this, $fieldsCallable());
+            }
+            foreach ($added as $name => $field) {
+                $this->fields[$name] = $field;
             }
         } catch (Throwable $e) {
             // The next caller would take an incomplete list for the whole one, and miss the field that guards another
-            $this->addedFields = null;
+            unset($this->fields);
 
             throw $e;
         }
 
-        if (empty($this->addedFields) && empty(parent::getFieldNames())) {
+        if ($this->fields === []) {
             throw NoFieldsException::create($this->name);
         }
     }

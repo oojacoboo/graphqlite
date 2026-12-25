@@ -4,19 +4,30 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Attributes\Exceptions;
 
-use TheCodingMachine\GraphQLite\Annotations;
+use BadMethodCallException;
+use ReflectionClass;
+use ReflectionMethod;
 
 use function class_alias;
-use function class_exists;
+use function sprintf;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Exceptions\InvalidParameterException::class) && ! class_exists(InvalidParameterException::class, false)) {
-    class_alias(Annotations\Exceptions\InvalidParameterException::class, InvalidParameterException::class);
-}
-
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    class InvalidParameterException extends Annotations\Exceptions\InvalidParameterException
+class InvalidParameterException extends BadMethodCallException
+{
+    /** @param class-string $attribute */
+    public static function attributeOnMethod(string $attribute, ReflectionMethod $method): self
     {
+        return new self(sprintf(
+            '#[%s] is on %s::%s(). Put it on the parameter it is for.',
+            (new ReflectionClass($attribute))->getShortName(),
+            $method->getDeclaringClass()->getName(),
+            $method->getName(),
+        ));
+    }
+
+    public static function parameterNotFoundFromSourceField(string $parameter, string $attributeClass, ReflectionMethod $reflectionMethod): self
+    {
+        return new self(sprintf('Could not find parameter "%s" declared in attribute "%s". This attribute is itself declared in a SourceField attribute targeting resolver "%s::%s()".', $parameter, $attributeClass, $reflectionMethod->getDeclaringClass()->getName(), $reflectionMethod->getName()));
     }
 }
+
+class_alias(InvalidParameterException::class, 'TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException');

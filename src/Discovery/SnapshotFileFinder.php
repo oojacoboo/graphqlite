@@ -58,7 +58,7 @@ use const SORT_STRING;
  */
 final class SnapshotFileFinder implements FileFinderInterface
 {
-    private const AUTOLOAD_MAPS = [
+    private const array AUTOLOAD_MAPS = [
         'autoload_classmap.php',
         'autoload_files.php',
         'autoload_namespaces.php',
@@ -70,7 +70,7 @@ final class SnapshotFileFinder implements FileFinderInterface
      * How long ago, in seconds, an autoload map must have been written for its time to be trusted. Some filesystems
      * only keep even seconds, and a mounted one may have a clock that runs behind.
      */
-    private const MAP_TIME_MARGIN = 2;
+    private const int MAP_TIME_MARGIN = 2;
 
     private readonly string $cacheKey;
 

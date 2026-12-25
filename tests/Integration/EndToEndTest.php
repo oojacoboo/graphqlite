@@ -13,23 +13,19 @@ use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Container\ContainerInterface;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Exceptions\WebonyxErrorHandler;
-use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\ValidationException;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\Validator;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Color;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Position;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Size;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
-use TheCodingMachine\GraphQLite\InputTypeGenerator;
-use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\Tests\Loggers\ExceptionLogger;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
@@ -52,8 +48,7 @@ class EndToEndTest extends IntegrationTestCase
 {
     public function testEndToEnd(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $schema->assertValid();
 
@@ -132,8 +127,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testBatchPrefetching(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $schema->assertValid();
 
@@ -143,7 +137,7 @@ class EndToEndTest extends IntegrationTestCase
         $config = ServerConfig::create(
             [
                 'schema' => $schema,
-                'context' => new Context(),
+                'context' => static fn (): Context => new Context(),
                 'queryBatching' => true,
                 'errorFormatter' => [WebonyxErrorHandler::class, 'errorFormatter'],
                 'errorsHandler' => [WebonyxErrorHandler::class, 'errorHandler'],
@@ -153,9 +147,7 @@ class EndToEndTest extends IntegrationTestCase
         $result = (new Helper())->executeBatch(
             $config,
             [
-                /** Set specific prefetch result to buffer */
                 OperationParams::create(['query' => $queryContact]),
-                /** Use prefetch data from previous operation instead of getting specific prefetch */
                 OperationParams::create(['query' => $queryCompanyWithContact]),
             ]
         );
@@ -196,8 +188,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testPrefetchingSameFieldWithDifferentArguments(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -234,8 +225,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testDeprecatedField(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $schema->assertValid();
 
@@ -327,8 +317,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testPrefetchException(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $schema->assertValid();
 
@@ -359,8 +348,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputTypeDate(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         mutation {
           saveBirthDate(birthDate: "1942-12-24T00:00:00+00:00")  {
@@ -385,8 +373,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputTypeDateAsParam(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         mutation($birthDate: DateTime!) {
           saveBirthDate(birthDate: $birthDate) {
@@ -414,8 +401,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputType(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         mutation {
           saveContact(
@@ -456,8 +442,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndPorpaginas(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -569,8 +554,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndPorpaginasOnScalarType(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -599,8 +583,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEnd2Iterators(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -656,8 +639,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndStaticFactories(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -687,8 +669,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testNonNullableTypesWithOptionnalFactoryArguments(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -708,8 +689,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testNullableTypesWithOptionnalFactoryArguments(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -727,8 +707,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndResolveInfo(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -746,8 +725,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndRightIssues(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -826,13 +804,12 @@ class EndToEndTest extends IntegrationTestCase
             $queryString,
         );
 
-        $this->assertSame('Cannot query field "hidden" on type "ContactInterface".', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
+        $this->assertSame('You do not have sufficient rights to access this field', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
     }
 
     public function testAutowireService(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -858,8 +835,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testParameterAnnotationsInSourceField(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -885,8 +861,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndEnums(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -904,8 +879,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndEnums2(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -923,8 +897,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndEnums3(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query echo($productType: ProductTypes!) {
@@ -947,8 +920,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndMutationNativeEnums(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $gql = '
         mutation($size:Size!) {
@@ -970,8 +942,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputVars(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
             mutation ($contact: ContactInput!) {
@@ -1003,8 +974,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndNativeEnums(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $gql = '
             query {
@@ -1076,8 +1046,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndDateTime(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1095,8 +1064,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndErrorHandlingOfInconstentTypesInArrays(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1118,8 +1086,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndNonDefaultOutputType(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1147,8 +1114,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityAnnotation(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1181,8 +1147,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityRule(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1208,12 +1173,11 @@ class EndToEndTest extends IntegrationTestCase
      * exactly like any other, through a real schema and a real query.
      *
      * The rule reads its arguments with getArguments(), the accessor that exists because an
-     * interface cannot declare the readonly properties on PHP 8.2.
+     * interface cannot declare the readonly properties before PHP 8.4.
      */
     public function testEndToEndSecurityRuleTypeHintingTheContract(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1243,8 +1207,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleAsInvokableObject(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1272,8 +1235,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleParameterizedByItsConstructor(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1302,8 +1264,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleEnforcesItsConstructorBoundaryExactly(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1334,8 +1295,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleSuppliesItsOwnRefusalMessage(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1364,8 +1324,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleReadingTheSource(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1386,8 +1345,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityRuleDeniesWithoutUser(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1403,8 +1361,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleRejectsNonBooleanReturn(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1423,8 +1380,7 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityExpressionRejectsNonBooleanResult(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1439,8 +1395,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityFailWithAnnotation(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // Test with failWith attribute
         $queryString = '
@@ -1490,8 +1445,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityWithUser(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // Test with failWith attribute
         $queryString = '
@@ -1510,35 +1464,27 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityWithUserConnected(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_EDIT' && $subject->bar === 42;
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_EDIT' && $subject->bar === 42;
+                }
             },
-
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         // Test with failWith attribute
         $queryString = '
@@ -1575,34 +1521,27 @@ class EndToEndTest extends IntegrationTestCase
      */
     public function testEndToEndSecurityRuleWithUserConnected(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_EDIT' && $subject->bar === 42;
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_EDIT' && $subject->bar === 42;
+                }
             },
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         $result = GraphQL::executeQuery($schema, '
         query {
@@ -1641,8 +1580,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityWithThis(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1673,8 +1611,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSecurityInField(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1712,18 +1649,15 @@ class EndToEndTest extends IntegrationTestCase
     /**
      * Regression test for #[Security] on an #[ExtendType] field method.
      *
-     * SecurityFieldMiddleware captures $parameters at process() time, but
-     * QueryField::fromFieldDescriptor prepends an implicit SourceParameter
-     * AFTER the middleware runs when isInjectSource() is true. At runtime the
-     * resolver receives N+1 args for N captured parameter names, which used
-     * to blow array_combine() up with "Argument #1 ($keys) and argument #2
-     * ($values) must have the same number of elements".
+     * The method takes the extended object as its first PHP parameter, but it
+     * is no argument of the field. Counting it among the arguments made
+     * array_combine() fail with "Argument #1 ($keys) and argument #2 ($values)
+     * must have the same number of elements".
      */
     public function testEndToEndSecurityOnExtendTypeField(): void
     {
         // No logged-in user → the Security expression `user.bar == 42` fails, failWith returns null.
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1742,26 +1676,21 @@ class EndToEndTest extends IntegrationTestCase
         $this->assertNull($data['contacts'][0]['sourceAwareSecretName']);
 
         // Logged-in user with bar=42 → the Security expression passes and the field returns the name.
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         $result = GraphQL::executeQuery($schema, $queryString);
         $data = $this->getSuccessResult($result);
@@ -1771,8 +1700,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndUnions(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1799,8 +1727,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndUnionsInIterables(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1827,8 +1754,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndMagicFieldWithPhpType(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1859,26 +1785,21 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInjectUser(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         // Test with failWith attribute
         $queryString = '
@@ -1897,12 +1818,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInjectUserUnauthenticated(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static fn() => new VoidAuthenticationService(),
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema(new VoidAuthenticationService());
 
         $queryString = '
             query {
@@ -1935,8 +1851,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testNullableResult(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -1959,8 +1874,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndFieldAnnotationInProperty(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         query {
@@ -2021,8 +1935,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputAnnotations(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         mutation {
             createPost(
@@ -2121,8 +2034,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputAnnotationIssues(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         mutation {
             createPost(
@@ -2187,14 +2099,13 @@ class EndToEndTest extends IntegrationTestCase
         );
 
         $this->expectException(AccessPropertyException::class);
-        $this->expectExceptionMessage("Could not set value for property 'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Post::inaccessible'. Either make the property public or add a public setter for it like this: 'setInaccessible'");
+        $this->expectExceptionMessage("Could not set value for property 'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\UpdatePostInput::inaccessible'. Either make the property public or add a public setter for it like this: 'setInaccessible'");
         $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
     }
 
     public function testEndToEndInputEmptyValues(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         mutation {
@@ -2231,27 +2142,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputTypeValidation(): void
     {
-        $validator = new Validator();
-
-        $container = $this->createContainer([
-            InputTypeGenerator::class => static function (ContainerInterface $container) use ($validator) {
-                return new InputTypeGenerator(
-                    $container->get(InputTypeUtils::class),
-                    $container->get(FieldsBuilder::class),
-                    $validator,
-                );
-            },
-        ]);
-
-        $arrayAdapter = new ArrayAdapter();
-        $arrayAdapter->setLogger(new ExceptionLogger());
-        $schemaFactory = new SchemaFactory(new Psr16Cache($arrayAdapter), new BasicAutoWiringContainer(new EmptyContainer()));
-        $schemaFactory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration');
-        $schemaFactory->setAuthenticationService($container->get(AuthenticationServiceInterface::class));
-        $schemaFactory->setAuthorizationService($container->get(AuthorizationServiceInterface::class));
-        $schemaFactory->setInputTypeValidator($validator);
-
-        $schema = $schemaFactory->createSchema();
+        $schema = $this->createSchema(inputTypeValidator: new Validator());
 
         // Test any mutation, we just need a trigger an InputType to be resolved
         $queryString = '
@@ -2273,8 +2164,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputConstructor(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         mutation {
@@ -2315,8 +2205,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedValue(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $queryString = '
         mutation {
@@ -2387,8 +2276,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedListValue(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // A provided list round-trips.
         $result = GraphQL::executeQuery($schema, '
@@ -2420,8 +2308,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedOmittedValues(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         mutation {
@@ -2473,8 +2360,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedProvidedValues(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         mutation {
@@ -2542,8 +2428,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedNullableAcceptsNull(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '
         mutation {
@@ -2653,8 +2538,7 @@ class EndToEndTest extends IntegrationTestCase
     #[DataProvider('undefinedRefusesNullProvider')]
     public function testEndToEndInputUndefinedRefusesNull(string $queryString, string $name): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, $queryString, variableValues: ['value' => null]);
 
@@ -2666,8 +2550,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedVariables(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $mutation = 'mutation($value: Int) { updateOmittable(input: { property: $value, nullableProperty: $value }) }';
         $query = 'query($value: Int) { omittableArguments(argument: $value, nullableArgument: $value) }';
@@ -2706,8 +2589,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedFactoryDescriptions(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $inputType = Type::getNamedType($schema->getQueryType()->getField('omittableFactory')->getArg('value')->getType());
         assert($inputType instanceof InputObjectType);
@@ -2718,8 +2600,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndInputUndefinedWithoutDefault(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // Undefined is not a GraphQL default, so none is printed, not even `null` for the nullable fields.
         $inputType = $schema->getType('OmittableWithoutDefaultInput');
@@ -2814,8 +2695,7 @@ class EndToEndTest extends IntegrationTestCase
     #[DataProvider('undefinedWithoutConstructorProvider')]
     public function testEndToEndInputUndefinedWithoutConstructor(string $typeName, string $mutation): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // Undefined is not a GraphQL default, so none is printed, not even `null` for the nullable fields.
         $inputType = $schema->getType($typeName);
@@ -2861,8 +2741,7 @@ class EndToEndTest extends IntegrationTestCase
     {
         $this->expectNotToPerformAssertions();
 
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         // This may fail if, for example, a default value is not serializable. This is the case with
         // values like Undefined::VALUE, for example, so this test guards us from such cases.
@@ -2871,35 +2750,27 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSetterWithSecurity(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
+                }
             },
-
-        ]);
-
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         $queryString = '
         query {
@@ -2996,34 +2867,27 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSetterWithSecurityError(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
+                }
             },
-
-        ]);
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         // try getConditionalSecret with wrong key
         $queryString = '
@@ -3067,34 +2931,27 @@ class EndToEndTest extends IntegrationTestCase
 
         $this->assertSame('Access denied.', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
 
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return false;
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return false;
+                }
             },
-
-        ]);
-        $schema = $container->get(Schema::class);
-        assert($schema instanceof Schema);
+        );
 
         // try getSecret with sufficient rights
         $queryString = '
@@ -3138,32 +2995,27 @@ class EndToEndTest extends IntegrationTestCase
             $queryString,
         );
         $this->assertSame('You do not have sufficient rights to access this field', $result->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'][0]['message']);
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 43;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 43;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
+                }
             },
-        ]);
-        $schema = $container->get(Schema::class);
+        );
 
         // set conditionalSecret with wrong user
         $result = GraphQL::executeQuery(
@@ -3188,34 +3040,27 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testArrayInput(): void
     {
-        $container = $this->createContainer([
-            AuthenticationServiceInterface::class => static function () {
-                return new class implements AuthenticationServiceInterface {
-                    public function isLogged(): bool
-                    {
-                        return true;
-                    }
+        $schema = $this->createSchema(
+            new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
 
-                    public function getUser(): object|null
-                    {
-                        $user = new stdClass();
-                        $user->bar = 42;
-                        return $user;
-                    }
-                };
+                public function getUser(): object|null
+                {
+                    $user = new stdClass();
+                    $user->bar = 42;
+                    return $user;
+                }
             },
-            AuthorizationServiceInterface::class => static function () {
-                return new class implements AuthorizationServiceInterface {
-                    public function isAllowed(string $right, $subject = null): bool
-                    {
-                        return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
-                    }
-                };
+            new class implements AuthorizationServiceInterface {
+                public function isAllowed(string $right, $subject = null): bool
+                {
+                    return $right === 'CAN_SET_SECRET' || $right === 'CAN_SEE_SECRET';
+                }
             },
-
-        ]);
-
-        $schema = $container->get(Schema::class);
+        );
 
         $queryString = '
         mutation {
@@ -3245,8 +3090,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndVoidResult(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $gql = '
             mutation($id: ID!) {
@@ -3269,8 +3113,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSubscription(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         subscription {
           contactAdded  {
@@ -3292,8 +3135,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testEndToEndSubscriptionWithInput(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
         $queryString = '
         subscription {
           contactAddedWithFilter(
@@ -3328,8 +3170,7 @@ class EndToEndTest extends IntegrationTestCase
 
     public function testPrefetchingOfSameTypeInDifferentNestingLevels(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $schema->assertValid();
 

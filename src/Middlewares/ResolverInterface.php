@@ -13,11 +13,7 @@ interface ResolverInterface
 {
     public function toString(): string;
 
-    /**
-     * Returns the object that the field will be resolved on. For example, when resolving
-     * the {@see ExtendedContactType::uppercaseName()} field, the source is a {@see Contact}
-     * object, but execution source will be an instance of {@see ExtendedContactType}.
-     */
+    /** The object the field belongs to: the source, or the controller for a query, mutation or subscription */
     public function executionSource(object|null $source): object|null;
 
     public function __invoke(object|null $source, mixed ...$args): mixed;

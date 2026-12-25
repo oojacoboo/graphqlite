@@ -4,26 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use RuntimeException;
-
 use function class_alias;
+use function class_exists;
 
-class MissingAnnotationException extends RuntimeException
-{
-    public static function missingTypeExceptionToUseSourceField(): self
-    {
-        return new self('You cannot use the @SourceField annotation without also adding a @Type annotation or a @ExtendType annotation.');
-    }
-
-    public static function missingTypeException(string $className): self
-    {
-        return new self('GraphQL type class "' . $className . '" must provide a @Type annotation.');
-    }
-
-    public static function missingExtendTypeException(): self
-    {
-        return new self('Expected a @ExtendType annotation.');
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(MissingAttributeException::class) && ! class_exists(MissingAnnotationException::class, false)) {
+    class_alias(MissingAttributeException::class, MissingAnnotationException::class);
 }
 
-class_alias(MissingAnnotationException::class, 'TheCodingMachine\GraphQLite\MissingAttributeException');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\MissingAttributeException. Removed in GraphQLite 10. */
+    class MissingAnnotationException extends MissingAttributeException
+    {
+    }
+}

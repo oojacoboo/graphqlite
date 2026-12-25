@@ -59,7 +59,7 @@ as it is.
 
 ## Deprecated in 8.6
 
-GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
+GraphQLite 8.6 prepares for GraphQLite 9. It raises an `E_USER_DEPRECATED` notice where your code
 does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
 move one change at a time. No notice changes your schema.
 Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
@@ -133,7 +133,7 @@ are reported in the same way.
 - Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
   returns an `AttributeBag`, or with `AttributeReader`. See [field middlewares](field-middlewares.md#attributes-parsing).
 - A field middleware can have `processField()`, and an input field middleware `processInputField()`. See
-  [supporting GraphQLite 9](field-middlewares.md#supporting-graphqlite-9).
+  [supporting GraphQLite 8 and 9](field-middlewares.md#supporting-graphqlite-8-and-9).
 - A query provider can have `getFields(Operation $operation)`, and a type mapper can implement `TypeExtenderInterface`.
 - The factory contexts have public properties, such as `$context->recursiveTypeMapper`.
 - [Any object can be the GraphQL context](other-frameworks.mdx#graphqlite-context), and the PSR-15 middleware builder creates a new
@@ -165,7 +165,7 @@ new cache keys. In dev mode every scan runs once more. The upgrade itself does n
 
 ## Migrating from v8 to v9
 
-GraphQLite 9 is not released yet. This section lists what it changes, so that you can prepare on 8.6.
+Upgrade to 8.6 first: it already accepts most of the new forms, and tells you about most of the old ones.
 
 1. Require `^8.6` and [clear the notices](#seeing-every-notice). Then read the rows of the tables below that are marked `tag`,
    `new` or `none`: no notice tells you about those.
@@ -347,7 +347,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `InvalidPrefetchMethodRuntimeException::methodNotFound()` | `fromInvalidCallable()`, or an exception of your own |
 | tag | `catch (Containers\NotFoundException)` | `catch (Psr\Container\NotFoundExceptionInterface)` |
 | tag | `catch (IncompatibleAnnotationsException)` | Remove it |
-| notice | <code>process(QueryFieldDescriptor $d, FieldHandlerInterface $h): FieldDefinition&#124;null</code> | <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. [One class can have both](field-middlewares.md#supporting-graphqlite-9). |
+| notice | <code>process(QueryFieldDescriptor $d, FieldHandlerInterface $h): FieldDefinition&#124;null</code> | <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. [One class can have both](field-middlewares.md#supporting-graphqlite-8-and-9). |
 | notice | <code>process(InputFieldDescriptor $d, InputFieldHandlerInterface $h): InputField&#124;null</code> | <code>processInputField(InputFieldDescriptor $field): InputFieldDescriptor&#124;null</code>. One class can have both. |
 | none | `$built->complexityFn = $fn;`, `$built->astNode = $node;` | In 9 `$field->withComplexity($fn)`, `$field->withAstNode($node)`. `visible` and `argsMapper` have no replacement. |
 | notice | `return new FieldDefinition([...]);` in a middleware or directive | `return $field->withType($type)->withResolver($resolver);` from `processField()`. In 9 the middlewares after yours always run. |

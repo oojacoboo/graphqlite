@@ -4,74 +4,52 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use GraphQL\Error\ClientAware;
-use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\InputObjectField;
-use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\ListOfType;
-use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Exceptions\GraphQLAggregateException;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
+use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
-use Throwable;
 
 /**
  * A GraphQL input field that maps to a PHP method automatically.
- *
- * @phpstan-import-type InputObjectFieldConfig from InputObjectField
- * @phpstan-import-type ArgumentType from InputObjectField
  */
 final class InputField extends InputObjectField
 {
     /** @var callable */
     private $resolve;
 
-    /**
-     * @deprecated Use {@see fromFieldDescriptor()}; in GraphQLite 9 the constructor takes the descriptor.
-     *
-     * @param (Type&InputType) $type
-     * @param array<string, ParameterInterface> $arguments Indexed by argument name.
-     * @param mixed|null $defaultValue the default value set for this field
-     * @param array{defaultValue?: mixed,description?: string|null,astNode?: InputValueDefinitionNode|null}|null $additionalConfig
-     */
-    public function __construct(
-        string $name,
-        InputType $type,
-        array $arguments,
-        private readonly ResolverInterface $originalResolver,
-        callable $resolver,
-        private bool $forConstructorHydration,
-        string|null $description,
-        bool $isUpdate,
-        bool $hasDefaultValue,
-        mixed $defaultValue,
-        array|null $additionalConfig = null,
-        private readonly bool $undefinedWhenOmitted = false,
-    ) {
+    private readonly ResolverInterface $originalResolver;
+
+    private readonly bool $undefinedWhenOmitted;
+
+    public function __construct(InputFieldDescriptor $descriptor)
+    {
+        $name = $descriptor->getName();
+        $parameters = $descriptor->getParameters();
+        $resolver = $descriptor->getResolver();
+        $originalResolver = $descriptor->getOriginalResolver();
+        $this->originalResolver = $originalResolver;
+        $this->undefinedWhenOmitted = $descriptor->isUndefinedWhenOmitted();
+
         $config = [
             'name' => $name,
-            'type' => $type,
-            'description' => $description,
+            'type' => $descriptor->getType(),
+            'description' => DescriptionResolver::appendItems($descriptor->getDescription(), $descriptor->getDescriptionItems()),
+            'astNode' => $descriptor->getAstNode(),
         ];
-
-        if (! (! $hasDefaultValue || $isUpdate)) {
-            $config['defaultValue'] = $defaultValue;
+        if ($descriptor->hasDefaultValue()) {
+            $config['defaultValue'] = $descriptor->getDefaultValue();
         }
 
-        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver) {
-            if ($this->forConstructorHydration) {
-                $toPassArgs = [$arguments[$this->name]->resolve($source, $args, $context, $info)];
-            } else {
-                $toPassArgs = $this->paramsToArguments($arguments, $source, $args, $context, $info, $resolver);
-            }
+        $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
+
+        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
+            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $result = $resolver($source, ...$toPassArgs);
 
@@ -85,23 +63,6 @@ final class InputField extends InputObjectField
             return $result;
         };
 
-        if ($additionalConfig !== null) {
-            Deprecation::removed(
-                'The $additionalConfig argument of InputField::__construct()',
-                'Set the values on the InputFieldDescriptor; an astNode goes on the field once it is built.',
-            );
-
-            if (isset($additionalConfig['astNode'])) {
-                $config['astNode'] = $additionalConfig['astNode'];
-            }
-            if (isset($additionalConfig['defaultValue'])) {
-                $config['defaultValue'] = $additionalConfig['defaultValue'];
-            }
-            if (isset($additionalConfig['description'])) {
-                $config['description'] = $additionalConfig['description'];
-            }
-        }
-
         parent::__construct($config);
     }
 
@@ -112,26 +73,18 @@ final class InputField extends InputObjectField
 
     private function assertInputType(mixed $input): void
     {
-        $type = $this->removeNonNull($this->getType());
+        $type = Type::getNullableType($this->getType());
         if (! $type instanceof ListOfType) {
             return;
         }
 
-        ResolveUtils::assertInnerInputType($input, $type);
+        ResolveUtils::assertInnerReturnType($input, $type);
     }
 
-    private function removeNonNull(Type $type): Type
-    {
-        if ($type instanceof NonNull) {
-            return $type->getWrappedType();
-        }
-
-        return $type;
-    }
-
+    /** Whether the field gives a constructor parameter its value */
     public function forConstructorHydration(): bool
     {
-        return $this->forConstructorHydration;
+        return $this->originalResolver instanceof SourceConstructorParameterResolver;
     }
 
     /** Whether an omitted field hydrates its constructor parameter or property with Undefined */
@@ -167,61 +120,5 @@ final class InputField extends InputObjectField
         }
 
         return $property->getValue($source) !== null;
-    }
-
-    private static function fromDescriptor(InputFieldDescriptor $fieldDescriptor): self
-    {
-        return new self(
-            $fieldDescriptor->getName(),
-            $fieldDescriptor->getType(),
-            $fieldDescriptor->getParameters(),
-            $fieldDescriptor->getOriginalResolver(),
-            $fieldDescriptor->getResolver(),
-            $fieldDescriptor->isForConstructorHydration(),
-            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->isUpdate(),
-            $fieldDescriptor->hasDefaultValue(),
-            $fieldDescriptor->getDefaultValue(),
-            undefinedWhenOmitted: $fieldDescriptor->isUndefinedWhenOmitted(),
-        );
-    }
-
-    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new InputField($descriptor)` replaces this. */
-    public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
-    {
-        $arguments = $fieldDescriptor->getParameters();
-        if ($fieldDescriptor->isInjectSource() === true) {
-            $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
-        }
-        $fieldDescriptor = $fieldDescriptor->withParameters($arguments);
-
-        return self::fromDescriptor($fieldDescriptor);
-    }
-
-    /**
-     * Casts parameters array into an array of arguments ready to be passed to the resolver.
-     *
-     * @param ParameterInterface[] $parameters
-     * @param array<string, mixed> $args
-     *
-     * @return array<int, mixed>
-     */
-    private function paramsToArguments(array $parameters, object|null $source, array $args, mixed $context, ResolveInfo $info, callable $resolve): array
-    {
-        $toPassArgs = [];
-        /** @var (ClientAware&Throwable)[] $exceptions */
-        $exceptions = [];
-        foreach ($parameters as $parameter) {
-            try {
-                $toPassArgs[] = $parameter->resolve($source, $args, $context, $info);
-            } catch (MissingArgumentException $e) {
-                throw MissingArgumentException::wrapWithFieldContext($e, $this->name, $resolve);
-            } catch (ClientAware $e) {
-                $exceptions[] = $e;
-            }
-        }
-        GraphQLAggregateException::throwExceptions($exceptions);
-
-        return $toPassArgs;
     }
 }

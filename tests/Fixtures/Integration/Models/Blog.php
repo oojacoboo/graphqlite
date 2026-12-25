@@ -6,9 +6,9 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models;
 
 use Closure;
 use GraphQL\Deferred;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Prefetch;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Blog

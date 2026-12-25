@@ -6,41 +6,37 @@ use GraphQL\Deferred;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Type\Definition\ResolveInfo;
-use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Parameters\PrefetchDataParameter;
 use stdClass;
 use TheCodingMachine\GraphQLite\Context\Context;
-use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use WeakReference;
 
+use function count;
 use function gc_collect_cycles;
 
 class PrefetchDataParameterTest extends TestCase
 {
     public function testResolveWithExistingResult(): void
     {
-        $parameter = new PrefetchDataParameter('', function () {
-            $this->fail('Should not be called');
+        $calls = 0;
+        $parameter = new PrefetchDataParameter('', static function () use (&$calls): stdClass {
+            $calls++;
+
+            return new stdClass();
         }, []);
 
         $source = new stdClass();
-        $prefetchResult = new stdClass();
         $context = new Context();
-        $args = [
-            'first' => 'qwe',
-            'second' => 'rty'
-        ];
-        $buffer = $context->getPrefetchBuffer($parameter);
+        $args = ['first' => 'qwe', 'second' => 'rty'];
+        $info = $this->createStub(ResolveInfo::class);
 
-        $buffer->storeResult($source, $prefetchResult, $args);
+        $result = $this->deferredValue($parameter->resolve($source, $args, $context, $info));
 
-        $resolvedParameterPromise = $parameter->resolve($source, $args, $context, $this->createStub(ResolveInfo::class));
-
-        self::assertSame([$source], $buffer->getObjectsByArguments($args));
-        self::assertSame($prefetchResult, $this->deferredValue($resolvedParameterPromise));
+        self::assertSame($result, $this->deferredValue($parameter->resolve($source, $args, $context, $info)));
+        self::assertSame(1, $calls);
     }
 
     public function testAnyObjectIsAContext(): void
@@ -78,6 +74,21 @@ class PrefetchDataParameterTest extends TestCase
         $reference = WeakReference::create($context);
         unset($context);
         gc_collect_cycles();
+
+        self::assertNull($reference->get());
+    }
+
+    public function testAContextThatASourceRefersToIsNotKept(): void
+    {
+        $parameter = new PrefetchDataParameter('', static fn (array $sources): int => count($sources), []);
+        $context = new stdClass();
+        $source = new stdClass();
+        $source->context = $context;
+        self::assertSame(1, $this->deferredValue($parameter->resolve($source, [], $context, $this->createStub(ResolveInfo::class))));
+
+        $reference = WeakReference::create($context);
+        // Without a garbage collection: the batch drops its sources, so nothing leads back to the context
+        unset($context, $source);
 
         self::assertNull($reference->get());
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\CircularInputReference\Controllers;
 
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\CircularInputReference\Types\CircularInputA;
 use TheCodingMachine\GraphQLite\Types\ID;
 

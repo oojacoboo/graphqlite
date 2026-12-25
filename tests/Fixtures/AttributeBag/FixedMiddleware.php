@@ -13,7 +13,6 @@ use TheCodingMachine\GraphQLite\Mappers\Parameters\ParameterHandlerInterface;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\ParameterMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
-/** Types its fourth argument as GraphQLite 9 does. */
 class FixedMiddleware implements ParameterMiddlewareInterface
 {
     public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface

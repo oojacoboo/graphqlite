@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Types;
 
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
-use GraphQL\Type\Definition\OutputType;
-use GraphQL\Type\Definition\Type;
 use InvalidArgumentException;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 
@@ -16,11 +14,8 @@ use function is_object;
 
 class InterfaceFromObjectType extends InterfaceType
 {
-    /**
-     * @param string $name The name of the interface
-     * @param (OutputType&Type)|null $subType Removed in GraphQLite 9
-     */
-    public function __construct(string $name, ObjectType $type, OutputType|null $subType, RecursiveTypeMapperInterface $typeMapper)
+    /** @param string $name The name of the interface */
+    public function __construct(string $name, ObjectType $type, RecursiveTypeMapperInterface $typeMapper)
     {
         parent::__construct([
             'name' => $name,
@@ -28,14 +23,12 @@ class InterfaceFromObjectType extends InterfaceType
                 return $type->getFields();
             },
             'description' => $type->description,
-            'resolveType' => static function ($value) use ($typeMapper, $subType) {
+            'resolveType' => static function ($value) use ($typeMapper) {
                 if (! is_object($value)) {
                     throw new InvalidArgumentException('Expected object for resolveType. Got: "' . gettype($value) . '"');
                 }
 
-                $className = $value::class;
-
-                return $typeMapper->mapClassToType($className, $subType);
+                return $typeMapper->mapClassToObjectType($value::class);
             },
         ]);
     }

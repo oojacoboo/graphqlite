@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Exceptions;
 
 use Exception;
 use GraphQL\Error\ClientAware;
-use RuntimeException;
 use Throwable;
 
 use function array_map;
@@ -35,7 +34,8 @@ class GraphQLAggregateException extends Exception implements GraphQLAggregateExc
     {
         $this->exceptions[] = $exception;
         $this->message .= "\n" . $exception->getMessage();
-        $this->updateCode();
+        // By convention, the aggregated code is the highest code of all exceptions
+        $this->code = max(array_map(static fn (Throwable $exception) => $exception->getCode(), $this->exceptions));
     }
 
     /** @return (ClientAware&Throwable)[] */
@@ -47,22 +47,6 @@ class GraphQLAggregateException extends Exception implements GraphQLAggregateExc
     public function hasExceptions(): bool
     {
         return ! empty($this->exceptions);
-    }
-
-    /**
-     * By convention, the aggregated code is the highest code of all exceptions
-     */
-    private function updateCode(): void
-    {
-        $codes = array_map(static function (Throwable $t) {
-            return $t->getCode();
-        }, $this->exceptions);
-
-        if (count($codes) === 0) {
-            throw new RuntimeException('Unable to determine code for exception');
-        }
-
-        $this->code = max($codes);
     }
 
     /**

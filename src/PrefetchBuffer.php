@@ -4,129 +4,51 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use GraphQL\Type\Definition\ResolveInfo;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use WeakMap;
 
-use function array_key_exists;
 use function md5;
 use function serialize;
 
 /**
- * A class in charge of holding the fields for a deferred computation.
+ * The batches of one prefetched parameter in one operation
  *
- * @deprecated Use #[Prefetch]. The class is internal in GraphQLite 9, with other methods.
+ * @internal
  */
-class PrefetchBuffer
+final class PrefetchBuffer
 {
-    /** @var array<string, array<int, object>> An array of buffered, indexed by hash of arguments. */
-    private array $objects = [];
+    /** @var array<string, PrefetchBatch> The last batch, by hash of the arguments */
+    private array $lastBatches = [];
 
-    /**
-     * @var WeakMap<object, array<string, mixed>> Prefetch method results per source, indexed by hash of arguments, so
-     * aliases of one field with different arguments don't share a result.
-     */
-    private WeakMap $results;
+    /** @var WeakMap<object, array<string, PrefetchBatch>> The batches a source is in, by hash of the arguments */
+    private WeakMap $batches;
 
     public function __construct()
     {
-        $this->results = new WeakMap();
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    public function register(
-        object $object,
-        array $arguments,
-        ResolveInfo|null $info = null,
-    ): void {
-        $this->objects[$this->computeHash($arguments, $info)][] = $object;
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    private function computeHash(
-        array $arguments,
-        ResolveInfo|null $info,
-    ): string {
-        if (
-            $info instanceof ResolveInfo
-            && isset($info->operation)
-            && $info->operation->loc?->source?->body !== null
-        ) {
-            return md5(serialize($arguments) . $info->operation->loc->source->body);
-        }
-
-        return md5(serialize($arguments));
+        $this->batches = new WeakMap();
     }
 
     /**
-     * @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field.
+     * The batch that holds the source for these arguments, joining the one still open when it is new
      *
-     * @return array<int, object>
+     * @param array<string, mixed> $arguments
      */
-    public function getObjectsByArguments(
-        array $arguments,
-        ResolveInfo|null $info = null,
-    ): array {
-        return $this->objects[$this->computeHash($arguments, $info)] ?? [];
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    public function purge(
-        array $arguments,
-        ResolveInfo|null $info = null,
-    ): void {
-        unset($this->objects[$this->computeHash($arguments, $info)]);
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    public function storeResult(
-        object $source,
-        mixed $result,
-        array $arguments = [],
-        ResolveInfo|null $info = null,
-    ): void {
-        $results = $this->results[$source] ?? [];
-        $results[$this->computeHash($arguments, $info)] = $result;
-        $this->results[$source] = $results;
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    public function hasResult(
-        object $source,
-        array $arguments = [],
-        ResolveInfo|null $info = null,
-    ): bool {
-        return array_key_exists($this->computeHash($arguments, $info), $this->results[$source] ?? []);
-    }
-
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
-    public function getResult(
-        object $source,
-        array $arguments = [],
-        ResolveInfo|null $info = null,
-    ): mixed {
-        return $this->results[$source][$this->computeHash($arguments, $info)];
-    }
-
-    /**
-     * @deprecated Use a new context for each operation. Removed in GraphQLite 9.
-     *
-     * @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field.
-     */
-    public function purgeResult(
-        object $source,
-        array $arguments = [],
-        ResolveInfo|null $info = null,
-    ): void {
-        Deprecation::removed('PrefetchBuffer::purgeResult()', 'Use a new context for each operation.');
-
-        $results = $this->results[$source] ?? [];
-        unset($results[$this->computeHash($arguments, $info)]);
-
-        if ($results === []) {
-            unset($this->results[$source]);
-        } else {
-            $this->results[$source] = $results;
+    public function register(object $source, array $arguments): PrefetchBatch
+    {
+        $hash = md5(serialize($arguments));
+        $batches = $this->batches[$source] ?? [];
+        if (isset($batches[$hash])) {
+            return $batches[$hash];
         }
+
+        $batch = $this->lastBatches[$hash] ?? null;
+        if ($batch === null || ! $batch->isOpen()) {
+            $batch = $this->lastBatches[$hash] = new PrefetchBatch();
+        }
+
+        $batch->add($source);
+        $batches[$hash] = $batch;
+        $this->batches[$source] = $batches;
+
+        return $batch;
     }
 }

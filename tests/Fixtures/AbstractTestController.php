@@ -3,7 +3,7 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 // An abstract class to test that the GlobControllerQueryProvider does not try anything with it.
 abstract class AbstractTestController

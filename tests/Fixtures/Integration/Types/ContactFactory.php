@@ -6,8 +6,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types;
 
 use DateTimeInterface;
 use Psr\Http\Message\UploadedFileInterface;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Contact;
 
 class ContactFactory

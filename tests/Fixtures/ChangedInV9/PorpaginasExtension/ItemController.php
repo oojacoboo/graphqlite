@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExten
 
 use Porpaginas\Arrays\ArrayResult;
 use Porpaginas\Result;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class ItemController
 {
@@ -15,17 +15,5 @@ class ItemController
     public function items(): Result
     {
         return new ArrayResult([new Item()]);
-    }
-
-    #[Query]
-    public function itemPage(): ItemPage
-    {
-        return new ItemPage();
-    }
-
-    #[Query(outputType: 'Note')]
-    public function note(): Note
-    {
-        return new Note();
     }
 }

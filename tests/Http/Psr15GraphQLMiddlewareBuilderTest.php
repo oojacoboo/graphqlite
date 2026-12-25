@@ -15,12 +15,9 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\Cache\Simple\ArrayCache;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Http\HttpCodeDecider;
 use TheCodingMachine\GraphQLite\Http\Psr15GraphQLMiddlewareBuilder;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
@@ -28,6 +25,8 @@ use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ResponseFactory;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\StreamFactory;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use function fopen;
 use function fwrite;
 use function json_decode;
@@ -74,9 +73,6 @@ class Psr15GraphQLMiddlewareBuilderTest extends TestCase
     public function testEachOperationGetsItsOwnContext(): void
     {
         $middlewareBuilder = new Psr15GraphQLMiddlewareBuilder(new Schema([]));
-        $this->assertInstanceOf(Context::class, $middlewareBuilder->getConfig()->getContext());
-
-        $middlewareBuilder->createMiddleware();
         $createContext = $middlewareBuilder->getConfig()->getContext();
 
         $this->assertInstanceOf(Closure::class, $createContext);

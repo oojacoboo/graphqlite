@@ -9,27 +9,20 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure\PublishStatus;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
+use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure\PublishStatus;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\WeekdayController;
 
 use function array_map;
 
-/**
- * End-to-end verification of the #[EnumValue] per-case exposure toggle.
- *
- * The attribute is the opt-in signal for a case reaching the schema:
- *   - An enum with a MIX of annotated and unannotated cases is in opt-in mode; only the annotated
- *     cases are exposed and every unannotated case is hidden from the SDL.
- *   - A fully-unannotated enum stays in legacy mode; every case is exposed and docblock summaries
- *     continue to populate case descriptions.
- */
+/** Only the cases with #[EnumValue] reach the schema, and an enum without one is refused. */
 class EnumExposureTest extends TestCase
 {
     /** @param class-string $fixtureClass Any class from the fixture namespace to build over. */
@@ -67,36 +60,31 @@ class EnumExposureTest extends TestCase
         $this->assertSame('Visible to everyone.', $enum->getValue('Published')->description);
     }
 
-    public function testFullyUnannotatedEnumExposesEveryCase(): void
+    public function testCaseDescriptionFallsBackToTheDocblockUnlessDisabled(): void
     {
-        Deprecation::forget();
-        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
-
-        $schema = $this->buildSchema(Weekday::class);
-
-        $enum = $schema->getType('Weekday');
-        $this->assertInstanceOf(EnumType::class, $enum);
-
-        $exposedNames = array_map(static fn ($value) => $value->name, $enum->getValues());
-        $this->assertSame(['Monday', 'Tuesday', 'Wednesday'], $exposedNames);
-
-        // Docblock fallback still populates case descriptions in legacy mode.
-        $this->assertSame('The first working day of the week.', $enum->getValue('Monday')->description);
+        foreach ([[true, 'Goes live later.'], [false, null]] as [$docblockDescriptions, $description]) {
+            $enum = $this->buildSchema(PublishStatus::class, $docblockDescriptions)->getType('PublishStatus');
+            $this->assertInstanceOf(EnumType::class, $enum);
+            $this->assertSame($description, $enum->getValue('Scheduled')->description);
+        }
     }
 
-    public function testLegacyEnumStillSuppressesDocblockCaseDescriptionWhenDisabled(): void
+    public function testEnumWithoutEnumValueIsRefused(): void
     {
-        // Docblock fallback off: every case is still exposed, but the docblock-derived description
-        // is dropped.
-        Deprecation::forget();
-        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
+        $schema = $this->buildSchema(Weekday::class);
 
-        $schema = $this->buildSchema(Weekday::class, docblockDescriptions: false);
-
-        $enum = $schema->getType('Weekday');
-        $this->assertInstanceOf(EnumType::class, $enum);
-
-        $this->assertCount(3, $enum->getValues());
-        $this->assertNull($enum->getValue('Monday')->description);
+        $message = 'cannot map enum "' . Weekday::class . '": none of its cases has #[EnumValue]. Add it to every case you want in the schema.';
+        $builds = [
+            'For return type of ' . WeekdayController::class . '::weekday, ' . $message => static fn () => $schema->getQueryType()?->getField('weekday'),
+            $message => static fn () => $schema->getType('Weekday'),
+        ];
+        foreach ($builds as $expected => $build) {
+            try {
+                $build();
+                $this->fail('The enum was mapped');
+            } catch (CannotMapTypeException $e) {
+                $this->assertSame($expected, $e->getMessage());
+            }
+        }
     }
 }

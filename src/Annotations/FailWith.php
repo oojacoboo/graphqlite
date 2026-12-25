@@ -5,57 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes;
 
-use function array_key_exists;
-use function array_keys;
 use function class_alias;
-use function is_array;
+use function class_exists;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class FailWith implements MiddlewareAnnotationInterface
-{
-    /**
-     * The default value to use if the right is not enforced.
-     */
-    private mixed $value;
-
-    /** @throws BadMethodCallException */
-    public function __construct(mixed $values = [], mixed $value = '__fail__with__magic__key__')
-    {
-        if ($value !== '__fail__with__magic__key__') {
-            $this->value = $value;
-        } elseif (is_array($values) && array_key_exists('value', $values)) {
-            $this->value = $values['value'];
-        } elseif (! is_array($values)) {
-            $this->value = $values;
-        } else {
-            throw new BadMethodCallException('The #[FailWith] attribute must be passed a defaultValue. For instance: "#[FailWith(null)]"');
-        }
-
-        if (! is_array($values) || ! array_key_exists('value', $values)) {
-            return;
-        }
-
-        if (is_array($this->value) && array_keys($this->value) === ['value']) {
-            // GraphQLite 9 refuses this fallback in every form.
-            return;
-        }
-
-        Deprecation::once(
-            '#[FailWith([\'value\' => ...])] is deprecated and refused in GraphQLite 9. Pass the value itself: '
-            . '#[FailWith(value: ...)].',
-        );
-    }
-
-    /**
-     * Returns the default value to use if the right is not enforced.
-     */
-    public function getValue(): mixed
-    {
-        return $this->value;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\FailWith::class) && ! class_exists(FailWith::class, false)) {
+    class_alias(Attributes\FailWith::class, FailWith::class);
 }
 
-class_alias(FailWith::class, 'TheCodingMachine\GraphQLite\Attributes\FailWith');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\FailWith. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+    class FailWith extends Attributes\FailWith
+    {
+    }
+}
