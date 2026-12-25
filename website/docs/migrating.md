@@ -409,7 +409,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new TypeGenerator($reader, $naming, $registry, $container, $mapper, $fieldsBuilder)` | `SchemaFactory`, or every argument |
 | tag | `new InputTypeGenerator($inputTypeUtils, $fieldsBuilder)` | `SchemaFactory`, or every argument; the validator may be null |
 | tag | `new EnumTypeMapper(...)` without its last three arguments | `SchemaFactory`, or every argument |
-| tag | `new FieldsBuilder(...)` without its last two arguments | `SchemaFactory`, or add `new DescriptionResolver(true), new FieldAccessorPrefixes()`. In 9 the two pipes before them are arrays of middlewares: `[$myMiddleware]`. |
+| tag | `new FieldsBuilder(...)` without its last two arguments | `SchemaFactory`, or add `new DescriptionResolver(true), new FieldAccessorPrefixes()`. In 9 the two pipes before them are arrays of middlewares, and yours alone are not enough: without GraphQLite's own after them, `#[Logged]`, `#[Right]` and `#[Security]` are not checked, and no error says so. `SchemaFactory` adds them; give it yours with `addFieldMiddleware()` and `addInputFieldMiddleware()`. |
 | tag | `new TypeHandler(...)` without its last argument | Add `new DescriptionResolver(true)` |
 | notice | `$directiveRegistry->hasAny()` | `$directiveRegistry->webonyxDirectives() !== []` |
 | notice | `new RecursiveTypeMapper(..., ttl: 2)` | Without it; set the lifetime on the cache |
