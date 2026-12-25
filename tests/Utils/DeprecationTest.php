@@ -54,12 +54,4 @@ final class DeprecationTest extends TestCase
             }),
         );
     }
-
-    public function testATopicIsRaisedOnce(): void
-    {
-        $this->assertSame(['First'], $this->collectDeprecations(static function (): void {
-            Deprecation::once('First', topic: 'keys');
-            Deprecation::once('Second', topic: 'keys');
-        }));
-    }
 }

@@ -67,10 +67,11 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /** @var array<string, class-string<object>> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
     private array|null $interfaceToClassNameMap = null;
 
+    /** @param CacheInterface|null $cache Null in dev mode, because what it stores is never compared with the classes */
     public function __construct(
         private TypeMapperInterface $typeMapper,
         private NamingStrategyInterface $namingStrategy,
-        private CacheInterface $cache,
+        private CacheInterface|null $cache,
         private TypeRegistry $typeRegistry,
         private AnnotationReader $annotationReader,
     ) {
@@ -256,13 +257,13 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     {
         if ($this->interfaceToClassNameMap === null) {
             $key = 'recursiveTypeMapper_interfaceToClassNameMap';
-            $map = $this->cache->get($key);
+            $map = $this->cache?->get($key);
             if ($map === null) {
                 $map = [];
                 foreach ($this->getHierarchy()['extended'] as $className => $isExtended) {
                     $map[$this->mapClassToInterfaceOrType($className)->name()] = $className;
                 }
-                $this->cache->set($key, $map);
+                $this->cache?->set($key, $map);
             }
             $this->interfaceToClassNameMap = $map;
         }

@@ -438,7 +438,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new SnapshotClassBoundCache($cache, ...)`, `implements ClassBoundCache` | In 9 `new ClassBoundCache($cache, new ModificationTimes())`, or `null` for no file checks. It is a final class there. |
 | tag | `new NamespacedCache($cache)` | `new Psr16Cache(new Psr16Adapter($cache, 'your-prefix'))` of symfony/cache |
 | tag | `FilesSnapshot::alwaysUnchanged()` | In 9 `new ClassBoundCache($cache, null)` |
-| new | `FilesSnapshot::for($files)`, `FilesSnapshot::forClass($class)`, `$snapshot->changed()`, `new SnapshotClassFinderComputedCache($cache)` | Pass a `ModificationTimes` as the last argument, new for each schema build. It is optional on 8.6 and required in 9. |
+| new | `FilesSnapshot::for($files)`, `FilesSnapshot::forClass($class)`, `$snapshot->changed()`, `new SnapshotClassFinderComputedCache($cache)` | Pass a `ModificationTimes` as the last argument, new for each schema build: `forClass($class, false, $times)`. It is optional on 8.6. In 9 it is required, and so is the second argument of `forClass()`. |
 | none | `new FieldsBuilder($annotationReader, ...)` and seven other constructors | `SchemaFactory` needs no change. By hand, leave the reader out in 9. |
 | tag | `$directiveRegistry->objectTypeDirectives($class)` and the three lookups for inputs, enums and enum values | In 9 `$directiveRegistry->directivesOn($class, ObjectTypeDirective::class)` |
 

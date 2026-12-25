@@ -26,55 +26,55 @@ class FilesSnapshotTest extends TestCase
     public function testTracksChangesInClass(bool $withInheritance): void
     {
         $fooReflection = new \ReflectionClass(FooType::class);
-        $snapshot = FilesSnapshot::forClass($fooReflection, $withInheritance);
+        $snapshot = FilesSnapshot::forClass($fooReflection, $withInheritance, new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         // Make sure it serializes properly
         /** @var FilesSnapshot $snapshot */
         $snapshot = unserialize(serialize($snapshot));
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         $this->touch($fooReflection->getFileName());
 
-        self::assertTrue($snapshot->changed());
+        self::assertTrue($snapshot->changed(new ModificationTimes()));
     }
 
     public function testDoesNotTrackChangesInSuperTypesWithoutUsingInheritance(): void
     {
         $fooReflection = new \ReflectionClass(FooType::class);
-        $snapshot = FilesSnapshot::forClass($fooReflection);
+        $snapshot = FilesSnapshot::forClass($fooReflection, false, new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         $this->touch($fooReflection->getParentClass()->getFileName());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
     }
 
     public function testTracksChangesInSuperTypesUsingInheritance(): void
     {
         $fooReflection = new \ReflectionClass(FooType::class);
-        $snapshot = FilesSnapshot::forClass($fooReflection, true);
+        $snapshot = FilesSnapshot::forClass($fooReflection, true, new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         $this->touch($fooReflection->getParentClass()->getFileName());
 
-        self::assertTrue($snapshot->changed());
+        self::assertTrue($snapshot->changed(new ModificationTimes()));
     }
 
     public function testTracksChangesInFile(): void
     {
         $fileName = (new \ReflectionClass(FooType::class))->getFileName();
-        $snapshot = FilesSnapshot::for([$fileName]);
+        $snapshot = FilesSnapshot::for([$fileName], new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         $this->touch($fileName);
 
-        self::assertTrue($snapshot->changed());
+        self::assertTrue($snapshot->changed(new ModificationTimes()));
     }
 
     public function testIncludesTheFilesOfTheClassAndItsSuperTypes(): void
@@ -82,18 +82,18 @@ class FilesSnapshotTest extends TestCase
         $fooReflection = new \ReflectionClass(FooType::class);
         $parentFile = $fooReflection->getParentClass()->getFileName();
 
-        self::assertTrue(FilesSnapshot::forClass($fooReflection)->includes($fooReflection->getFileName()));
-        self::assertFalse(FilesSnapshot::forClass($fooReflection)->includes($parentFile));
-        self::assertTrue(FilesSnapshot::forClass($fooReflection, true)->includes($parentFile));
+        self::assertTrue(FilesSnapshot::forClass($fooReflection, false, new ModificationTimes())->includes($fooReflection->getFileName()));
+        self::assertFalse(FilesSnapshot::forClass($fooReflection, false, new ModificationTimes())->includes($parentFile));
+        self::assertTrue(FilesSnapshot::forClass($fooReflection, true, new ModificationTimes())->includes($parentFile));
     }
 
     public function testIgnoresNonExistentFiles(): void
     {
         $nonExistentFile = '/path/to/non/existent/file.php';
 
-        $snapshot = FilesSnapshot::for([$nonExistentFile]);
+        $snapshot = FilesSnapshot::for([$nonExistentFile], new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
     }
 
     public function testIgnoresNonExistentFilesInMixedList(): void
@@ -106,32 +106,32 @@ class FilesSnapshotTest extends TestCase
             $nonExistentFile1,
             $existingFile,
             $nonExistentFile2,
-        ]);
+        ], new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
         
         $this->touch($existingFile);
 
-        self::assertTrue($snapshot->changed());
+        self::assertTrue($snapshot->changed(new ModificationTimes()));
     }
 
     public function testTreatsDeletedFileAsChanged(): void
     {
         $fileName = tempnam(sys_get_temp_dir(), 'graphqlite');
-        $snapshot = FilesSnapshot::for([$fileName]);
+        $snapshot = FilesSnapshot::for([$fileName], new ModificationTimes());
 
-        self::assertFalse($snapshot->changed());
+        self::assertFalse($snapshot->changed(new ModificationTimes()));
 
         unlink($fileName);
 
-        self::assertTrue($snapshot->changed());
+        self::assertTrue($snapshot->changed(new ModificationTimes()));
     }
 
     public function testStatsSharedParentOncePerModificationTimes(): void
     {
-        $fooSnapshot = FilesSnapshot::forClass(new \ReflectionClass(FooType::class), true);
+        $fooSnapshot = FilesSnapshot::forClass(new \ReflectionClass(FooType::class), true, new ModificationTimes());
         $parentReflection = new \ReflectionClass(AbstractFooType::class);
-        $parentSnapshot = FilesSnapshot::forClass($parentReflection, true);
+        $parentSnapshot = FilesSnapshot::forClass($parentReflection, true, new ModificationTimes());
         $times = new ModificationTimes();
 
         self::assertFalse($fooSnapshot->changed($times));

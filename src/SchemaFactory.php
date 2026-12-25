@@ -13,15 +13,13 @@ use Kcs\ClassFinder\Finder\ComposerFinder;
 use Kcs\ClassFinder\Finder\FinderInterface;
 use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
-use ReflectionClass;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
+use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
-use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
 use TheCodingMachine\GraphQLite\Cache\ModificationTimes;
-use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
@@ -67,10 +65,8 @@ use TheCodingMachine\GraphQLite\Security\SecurityExpressionLanguageProvider;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\InputTypeValidatorInterface;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
-use TheCodingMachine\GraphQLite\Utils\NamespacedCache;
 
 use function array_reverse;
 use function array_unshift;
@@ -180,20 +176,11 @@ class SchemaFactory
 
     private ExpressionLanguage|null $expressionLanguage = null;
 
-    private string $cacheNamespace;
-
-    /**
-     * @param ClassBoundCache|null $classBoundCache Removed in GraphQLite 9; choose {@see prodMode()} or {@see devMode()},
-     *     or wrap the PSR-16 cache you pass
-     */
     public function __construct(
         private readonly CacheInterface $cache,
         private readonly ContainerInterface $container,
-        private ClassBoundCache|null $classBoundCache = null,
     ) {
-        $this->cacheNamespace = substr(md5(InstalledVersions::getVersion('thecodingmachine/graphqlite') ?? ''), 0, 8);
         self::declareNewNames();
-        self::noticeClassBoundCache($classBoundCache);
     }
 
     /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
@@ -351,19 +338,6 @@ class SchemaFactory
     }
 
     /**
-     * Set a custom class bound cache. By default in dev mode it looks at file modification times.
-     *
-     * @deprecated Choose {@see prodMode()} or {@see devMode()}, or wrap the PSR-16 cache you pass. Removed in GraphQLite 9.
-     */
-    public function setClassBoundCache(ClassBoundCache|null $classBoundCache): self
-    {
-        self::noticeClassBoundCache($classBoundCache);
-        $this->classBoundCache = $classBoundCache;
-
-        return $this;
-    }
-
-    /**
      * Sets GraphQLite in "prod" mode (cache settings optimized for best performance).
      * Passing `false` switches to "dev" mode instead, e.g. `->prodMode($isProd)`.
      */
@@ -448,22 +422,19 @@ class SchemaFactory
     public function createSchema(): Schema
     {
         // 1. The shared services
-        $namespacedCache = new NamespacedCache($this->cache);
+        $cacheAdapter = new Psr16Adapter($this->cache, $this->cachePrefix());
+        $cache = new Psr16Cache($cacheAdapter);
         $modificationTimes = new ModificationTimes();
-        $classBoundCache = $this->classBoundCache ?: new SnapshotClassBoundCache(
-            $this->cache,
-            $this->devMode
-                ? static fn (ReflectionClass $class, bool $withInheritance) => FilesSnapshot::forClass($class, $withInheritance, $modificationTimes)
-                : FilesSnapshot::alwaysUnchanged(...),
-            $modificationTimes,
-        );
-        $classFinder = $this->createClassFinder($modificationTimes);
+        $classFinder = $this->createClassFinder($cache, $modificationTimes);
         $classFinderComputedCache = $this->devMode ?
-            new SnapshotClassFinderComputedCache($this->cache, $modificationTimes) :
-            new HardClassFinderComputedCache($this->cache);
+            new SnapshotClassFinderComputedCache($cache, $modificationTimes) :
+            new HardClassFinderComputedCache($cache);
 
         $annotationReader = new AnnotationReader();
-        $docBlockFactory = new CachedDocBlockFactory($classBoundCache, PhpDocumentorDocBlockFactory::default());
+        $docBlockFactory = new CachedDocBlockFactory(
+            new ClassBoundCache($cache, $this->devMode ? $modificationTimes : null),
+            PhpDocumentorDocBlockFactory::default(),
+        );
         $descriptionResolver = new DescriptionResolver($this->useDocblockDescriptions, $this->useUndefinedDescriptions);
         $fieldAccessorPrefixes = $this->fieldAccessorPrefixes ?? new FieldAccessorPrefixes();
         $namingStrategy = $this->namingStrategy ?: new NamingStrategy($fieldAccessorPrefixes);
@@ -481,7 +452,7 @@ class SchemaFactory
         // 2. What changes fields, input fields and types
         $authenticationService = $this->authenticationService ?: new FailAuthenticationService();
         $authorizationService = $this->authorizationService ?: new FailAuthorizationService();
-        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage(new Psr16Adapter($this->cache, $this->cacheNamespace));
+        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage($cacheAdapter);
         $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
         $accessMiddleware = new AccessMiddleware(
             new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver),
@@ -492,7 +463,7 @@ class SchemaFactory
 
         // 3. The builders of fields and types, and the context that gives them to the factories
         $compositeTypeMapper = new CompositeTypeMapper();
-        $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $namespacedCache, $typeRegistry, $annotationReader);
+        $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $this->devMode ? null : $cache, $typeRegistry, $annotationReader);
         $lastTopRootTypeMapper = new LastDelegatingTypeMapper();
         $topRootTypeMapper = new NullableTypeMapperAdapter($lastTopRootTypeMapper);
 
@@ -533,10 +504,9 @@ class SchemaFactory
             $inputTypeUtils,
             $this->inputTypeValidator,
             $this->container,
-            $namespacedCache,
+            $cache,
             $classFinder,
             $classFinderComputedCache,
-            $classBoundCache,
         );
 
         // 4. The rest of the root type mappers, from the last one to the first
@@ -632,19 +602,22 @@ class SchemaFactory
         return $queryProviders;
     }
 
-    private static function noticeClassBoundCache(ClassBoundCache|null $classBoundCache): void
+    /**
+     * Keeps apart what another version of GraphQLite, the other mode or a factory of other namespaces stored
+     *
+     * The reference tells two commits of a branch apart, which have one version.
+     */
+    private function cachePrefix(): string
     {
-        if ($classBoundCache === null) {
-            return;
-        }
-
-        Deprecation::once(
-            'Passing a ClassBoundCache to SchemaFactory is deprecated and removed in GraphQLite 9. Choose prodMode() or '
-            . 'devMode(), or wrap the PSR-16 cache you pass.',
-        );
+        return substr(md5(serialize([
+            InstalledVersions::getVersion('thecodingmachine/graphqlite'),
+            InstalledVersions::getReference('thecodingmachine/graphqlite'),
+            $this->devMode,
+            $this->namespaces,
+        ])), 0, 8);
     }
 
-    private function createClassFinder(ModificationTimes $modificationTimes): ClassFinder
+    private function createClassFinder(CacheInterface $cache, ModificationTimes $modificationTimes): ClassFinder
     {
         if ($this->finder instanceof ClassFinder) {
             return $this->finder;
@@ -675,7 +648,7 @@ class SchemaFactory
                 $hash = md5(serialize(self::finderSettings($finder)));
                 $loader = (new ReflectionProperty($finder, 'loader'))->getValue($finder);
                 assert($loader instanceof ClassLoader);
-                $snapshotFileFinder = new SnapshotFileFinder($this->cache, $hash, $modificationTimes, $loader);
+                $snapshotFileFinder = new SnapshotFileFinder($cache, $hash, $modificationTimes, $loader);
             }
 
             $finder = $finder->withFileFinder($snapshotFileFinder ?? new CachedFileFinder(new DefaultFileFinder(), new ArrayAdapter()));

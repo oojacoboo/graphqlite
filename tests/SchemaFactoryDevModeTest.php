@@ -17,11 +17,13 @@ use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Discovery\ForgetsRegisteredLoaders;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\CapturingTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Types\ID;
 use UnexpectedValueException;
 
@@ -39,6 +41,7 @@ use function implode;
 use function is_dir;
 use function is_link;
 use function is_readable;
+use function lcfirst;
 use function preg_grep;
 use function Safe\chmod;
 use function Safe\file_get_contents;
@@ -205,6 +208,42 @@ class SchemaFactoryDevModeTest extends TestCase
 
         $this->factory()->createSchema()->assertValid();
         self::assertCount(1, $this->storedFileLists());
+    }
+
+    public function testDevModeOnACacheFilledInProdMode(): void
+    {
+        $description = '$schema->getQueryType()->getField("foo")->description';
+        $write = fn (string $text) => $this->write('src', 'Foo', sprintf(
+            '/** %s */ #[\TheCodingMachine\GraphQLite\Attributes\Query] public function foo(): string { return ""; }',
+            $text,
+        ), $this->namespace);
+
+        $write('Before');
+        self::assertSame('Before', $this->inNewProcess($description, devMode: false));
+
+        $write('After');
+        self::assertSame('After', $this->inNewProcess($description));
+    }
+
+    public function testInterfaceGeneratedOnceAClassGetsAChildIsFoundByItsName(): void
+    {
+        $interface = function (): string|null {
+            $typeMapperFactory = new CapturingTypeMapperFactory();
+            $this->factory()->addTypeMapperFactory($typeMapperFactory)->createSchema();
+
+            try {
+                return $typeMapperFactory->context->recursiveTypeMapper->mapNameToType('AnimalInterface')->name();
+            } catch (TypeNotFoundException) {
+                return null;
+            }
+        };
+        $this->writeQuery('src', 'foo');
+        $this->writeType('Animal');
+        self::assertNull($interface());
+
+        $this->writeType('Dog', 'Animal');
+        self::assertSame('AnimalInterface', $interface());
+        self::assertSame('AnimalInterface', $interface());
     }
 
     public function testEditBetweenTwoBuildsOfOneProcess(): void
@@ -430,6 +469,15 @@ class SchemaFactoryDevModeTest extends TestCase
      */
     private function queriesOfNewProcess(): array
     {
+        $names = $this->inNewProcess('$schema->getQueryType()->getFieldNames()');
+        sort($names);
+
+        return $names;
+    }
+
+    /** @param string $code An expression that can use $schema, and has a value that JSON can hold */
+    private function inNewProcess(string $code, bool $devMode = true): mixed
+    {
         $script = sprintf(
             <<<'PHP'
                 require %s;
@@ -443,14 +491,17 @@ class SchemaFactoryDevModeTest extends TestCase
                 $schema = (new TheCodingMachine\GraphQLite\SchemaFactory($cache, $container))
                     ->setFinder(new Kcs\ClassFinder\Finder\ComposerFinder($loader))
                     ->addNamespace(%s)
+                    ->devMode(%s)
                     ->createSchema();
-                echo json_encode($schema->getQueryType()->getFieldNames());
+                echo json_encode(%s);
                 PHP,
             var_export(dirname(__DIR__) . '/vendor/autoload.php', true),
             var_export($this->directory . '/vendor', true),
             var_export($this->loader->getPrefixesPsr4(), true),
             var_export($this->directory . '/cache', true),
             var_export($this->namespace, true),
+            var_export($devMode, true),
+            $code,
         );
         // A dependency may print PHP warnings, which must not end up in the JSON.
         $errorFile = $this->directory . '/errors.txt';
@@ -462,10 +513,7 @@ class SchemaFactoryDevModeTest extends TestCase
         ), $output, $exitCode);
         self::assertSame(0, $exitCode, implode("\n", $output) . "\n" . file_get_contents($errorFile));
 
-        $names = json_decode(implode('', $output), true);
-        sort($names);
-
-        return $names;
+        return json_decode(implode('', $output), true);
     }
 
     private function itemsType(Schema $schema): string
@@ -514,7 +562,23 @@ class SchemaFactoryDevModeTest extends TestCase
             PHP, $this->namespace, sprintf('use %s as Item;', $import));
     }
 
-    private function write(string $directory, string $class, string $code, string $namespace, string $imports = ''): void
+    /** Writes a class with a type of one field. */
+    private function writeType(string $class, string|null $parentClass = null): void
+    {
+        $this->write('src', $class, sprintf(
+            '#[\TheCodingMachine\GraphQLite\Attributes\Field] public function %sName(): string { return ""; }',
+            lcfirst($class),
+        ), $this->namespace, '#[\TheCodingMachine\GraphQLite\Attributes\Type]', $parentClass);
+    }
+
+    private function write(
+        string $directory,
+        string $class,
+        string $code,
+        string $namespace,
+        string $beforeClass = '',
+        string|null $parentClass = null,
+    ): void
     {
         if (! is_dir($this->directory . '/' . $directory)) {
             mkdir($this->directory . '/' . $directory, recursive: true);
@@ -522,7 +586,14 @@ class SchemaFactoryDevModeTest extends TestCase
 
         file_put_contents(
             $this->directory . '/' . $directory . '/' . $class . '.php',
-            sprintf("<?php\nnamespace %s;\n%s\nclass %s {\n%s\n}\n", $namespace, $imports, $class, $code),
+            sprintf(
+                "<?php\nnamespace %s;\n%s\nclass %s%s {\n%s\n}\n",
+                $namespace,
+                $beforeClass,
+                $class,
+                $parentClass === null ? '' : ' extends ' . $parentClass,
+                $code,
+            ),
         );
         $this->letTimePass();
     }

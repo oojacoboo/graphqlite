@@ -36,15 +36,13 @@ final class Deprecation
     /** @var array<string, true> The attribute classes that were looked up */
     private static array $askedFor = [];
 
-    /** @param string|null $topic Raises only the first notice of this topic, for texts that can be without number */
-    public static function once(string $message, string|null $topic = null): void
+    public static function once(string $message): void
     {
-        $key = $topic ?? $message;
-        if (isset(self::$raised[$key])) {
+        if (isset(self::$raised[$message])) {
             return;
         }
 
-        self::$raised[$key] = true;
+        self::$raised[$message] = true;
         // The name of an anonymous class holds a NUL byte, where logs cut the text off, and the path of its file.
         $message = (string) preg_replace('/\0.*?:\d+\$[0-9a-f]+/s', '', $message);
         trigger_error($message, E_USER_DEPRECATED);

@@ -6,25 +6,21 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
+use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Cache\ModificationTimes;
-use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Types\NoTypeAnnotation;
 
 use function Safe\touch;
 use function Safe\filemtime;
 
-#[CoversClass(SnapshotClassBoundCache::class)]
-class SnapshotClassBoundCacheTest extends TestCase
+#[CoversClass(ClassBoundCache::class)]
+class ClassBoundCacheTest extends TestCase
 {
     public function testFirstGetsItemFromResolverThenFromCache(): void
     {
         $arrayCache = new ArrayAdapter();
-        $classBoundCache = new SnapshotClassBoundCache(
-            new Psr16Cache($arrayCache),
-            FilesSnapshot::forClass(...),
-        );
+        $classBoundCache = new ClassBoundCache(new Psr16Cache($arrayCache), new ModificationTimes());
 
         $fooReflection = new \ReflectionClass(FooType::class);
         $fooKeyResult = $classBoundCache->get($fooReflection, fn () => 'foo_key', 'key', true);
@@ -46,6 +42,7 @@ class SnapshotClassBoundCacheTest extends TestCase
         self::assertCount(3, $arrayCache->getValues());
 
         $this->touch($fooReflection->getParentClass()->getFileName());
+        $classBoundCache = new ClassBoundCache(new Psr16Cache($arrayCache), new ModificationTimes());
 
         self::assertSame(
             'foo_key_updated',
@@ -57,11 +54,7 @@ class SnapshotClassBoundCacheTest extends TestCase
     {
         $cache = new Psr16Cache(new ArrayAdapter());
         $class = new \ReflectionClass(FooType::class);
-        $newCache = static fn (ModificationTimes $times) => new SnapshotClassBoundCache(
-            $cache,
-            static fn (\ReflectionClass $class, bool $withInheritance) => FilesSnapshot::forClass($class, $withInheritance, $times),
-            $times,
-        );
+        $newCache = static fn (ModificationTimes $times) => new ClassBoundCache($cache, $times);
         $newCache(new ModificationTimes())->get($class, static fn () => 'before', 'key');
 
         $times = new ModificationTimes();
@@ -71,6 +64,20 @@ class SnapshotClassBoundCacheTest extends TestCase
         // Only a second stat of the file could see the touch.
         self::assertSame('before', $newCache($times)->get($class, static fn () => 'after', 'key'));
         self::assertSame('after', $newCache(new ModificationTimes())->get($class, static fn () => 'after', 'key'));
+    }
+
+    public function testNeverLooksAtTheFilesWithoutModificationTimes(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+        $class = new \ReflectionClass(FooType::class);
+        (new ClassBoundCache($cache, null))->get($class, static fn () => 'before', 'key');
+
+        $this->touch($class->getFileName());
+
+        self::assertSame('before', (new ClassBoundCache($cache, null))->get($class, static fn () => 'after', 'key'));
+
+        // What was stored without a snapshot cannot be compared with the files.
+        self::assertSame('after', (new ClassBoundCache($cache, new ModificationTimes()))->get($class, static fn () => 'after', 'key'));
     }
 
     private function touch(string $fileName): void

@@ -15,8 +15,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
 use TheCodingMachine\GraphQLite\AnnotationReader;
-use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
-use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
+use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
@@ -164,7 +163,7 @@ abstract class AbstractQueryProvider extends TestCase
     protected function getDocBlockFactory(): DocBlockFactory
     {
         return new CachedDocBlockFactory(
-            new SnapshotClassBoundCache($this->createCache(), FilesSnapshot::alwaysUnchanged(...)),
+            new ClassBoundCache($this->createCache(), null),
             PhpDocumentorDocBlockFactory::default(),
         );
     }

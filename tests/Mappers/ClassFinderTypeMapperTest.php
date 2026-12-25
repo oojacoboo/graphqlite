@@ -54,7 +54,8 @@ use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
 use function array_filter;
-use function str_starts_with;
+use function array_keys;
+use function str_contains;
 
 class ClassFinderTypeMapperTest extends AbstractQueryProvider
 {
@@ -274,11 +275,11 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             /** @var list<string> */
             public array $written = [];
 
-            public function set($key, $value, $ttl = null): bool
+            public function setMultiple($values, $ttl = null): bool
             {
-                $this->written[] = $key;
+                $this->written = [...$this->written, ...array_keys($values)];
 
-                return parent::set($key, $value, $ttl);
+                return parent::setMultiple($values, $ttl);
             }
         };
 
@@ -290,7 +291,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             ->createSchema()
             ->assertValid();
 
-        $this->assertCount(1, array_filter($cache->written, static fn (string $key): bool => str_starts_with($key, 'typeExtensions.')));
+        $this->assertCount(1, array_filter($cache->written, static fn (string $key): bool => str_contains($key, 'typeExtensions.')));
     }
 
     public function testTargetsOfExtensionsAreCheckedBeforeTheScanIsCached(): void

@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite;
 
 use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
-use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
@@ -37,7 +36,6 @@ final readonly class FactoryContext
         public CacheInterface $cache,
         public ClassFinder $classFinder,
         public ClassFinderComputedCache $classFinderComputedCache,
-        public ClassBoundCache $classBoundCache,
     ) {
     }
 }

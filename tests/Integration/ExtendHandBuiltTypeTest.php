@@ -33,7 +33,6 @@ use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use function array_column;
 use function array_keys;
 use function sort;
-use function str_starts_with;
 use function strstr;
 use function strtoupper;
 
@@ -196,12 +195,14 @@ final class ExtendHandBuiltTypeTest extends TestCase
 
         $cacheOf8 = new ArrayAdapter();
         foreach (array_keys($cache->getValues()) as $key) {
-            if (! str_starts_with($key, 'typeExtensions.')) {
+            $scanKey = strstr($key, 'typeExtensions.');
+            if ($scanKey === false) {
                 continue;
             }
 
+            // Without the prefix, which 8 did not have
             foreach (['classToExtendAnnotations', 'classToExtendAnnotationsWithClass'] as $keyOf8) {
-                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($key, '.'), GlobExtendTypeMapperCache::fromAnnotations([]));
+                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($scanKey, '.'), GlobExtendTypeMapperCache::fromAnnotations([]));
             }
         }
         $this->assertCount(2, $cacheOf8->getValues());

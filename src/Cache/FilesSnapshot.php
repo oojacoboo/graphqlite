@@ -21,13 +21,11 @@ class FilesSnapshot
      * With `$times`, a file edited since it was first asked about is recorded with its older time. What was computed
      * from it may predate the edit, so the next build has to see it as changed.
      *
-     * GraphQLite 9 requires `$times`; make a new one for each schema build.
-     *
      * @param list<string> $files
+     * @param ModificationTimes $times New for each schema build
      */
-    public static function for(array $files, ModificationTimes|null $times = null): self
+    public static function for(array $files, ModificationTimes $times): self
     {
-        $times ??= new ModificationTimes();
         $dependencies = [];
 
         foreach (array_unique($files) as $file) {
@@ -43,27 +41,14 @@ class FilesSnapshot
         return new self($dependencies);
     }
 
-    /** GraphQLite 9 requires `$times`; make a new one for each schema build. */
-    public static function forClass(
-        ReflectionClass $class,
-        bool $withInheritance = false,
-        ModificationTimes|null $times = null,
-    ): self
+    /** @param ModificationTimes $times New for each schema build */
+    public static function forClass(ReflectionClass $class, bool $withInheritance, ModificationTimes $times): self
     {
-        return self::for(
-            self::dependencies($class, $withInheritance),
-            $times,
-        );
-    }
-
-    /** @deprecated In GraphQLite 9 `new ClassBoundCache($cache, null)` replaces it. */
-    public static function alwaysUnchanged(): self
-    {
-        return new self([]);
+        return self::for(self::dependencies($class, $withInheritance), $times);
     }
 
     /** @return list<string> */
-    private static function dependencies(ReflectionClass $class, bool $withInheritance = false): array
+    private static function dependencies(ReflectionClass $class, bool $withInheritance): array
     {
         $filename = $class->getFileName();
 
@@ -98,11 +83,9 @@ class FilesSnapshot
         return isset($this->dependencies[$file]);
     }
 
-    /** GraphQLite 9 requires `$times`; make a new one for each schema build. */
-    public function changed(ModificationTimes|null $times = null): bool
+    /** @param ModificationTimes $times New for each schema build */
+    public function changed(ModificationTimes $times): bool
     {
-        $times ??= new ModificationTimes();
-
         foreach ($this->dependencies as $filename => $modificationTime) {
             if ($modificationTime !== $times->of($filename)) {
                 return true;
