@@ -218,6 +218,9 @@ grep -rl 'TheCodingMachine\\GraphQLite\\Annotations' src tests \
 - Two exceptions also have a new short name, which you change by hand: `TooManyAnnotationsException` becomes
   `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`.
 - Names in strings with doubled backslashes are not found.
+- Names below an import of a parent namespace are not found either: `use TheCodingMachine\GraphQLite\{Annotations\Query};`, or
+  `#[G\Annotations\Query]` after `use TheCodingMachine\GraphQLite as G;`. Search for `Annotations` afterwards and change those
+  by hand.
 - After preloading with `opcache_compile_file()`, `instanceof`, type hints and `catch` only know the old names (on 8.6 the new
   ones) once a `SchemaFactory` was constructed.
 
@@ -394,7 +397,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | new | `class Audit implements MiddlewareAnnotationInterface` | `class Audit`, read with `getAttributes()`. A parameter attribute also drops `getTarget()` and `TARGET_METHOD`. |
 | new | `$annotations->getAnnotationsByType(X::class)`, `getAnnotationByType(X::class)` | `$attributes->all(X::class)`, `$attributes->get(X::class)`. `getAllAnnotations()` and `merge()` are removed; build a bag with `new AttributeBag([...])`. |
 | new | `$descriptor->getMiddlewareAnnotations()` | `$descriptor->getAttributes()`. `withMiddlewareAnnotations()` and the constructor argument `middlewareAnnotations:` are `withAttributes()` and `attributes:`, in 9 only. |
-| new | `mapParameter(..., ParameterAnnotations $annotations, $next)` | `mapParameter(..., AttributeBag $attributes, $next)` |
+| new | `mapParameter(..., ParameterAnnotations $annotations, $next)` | `mapParameter(..., AttributeBag $attributes, $next)`, with `use TheCodingMachine\GraphQLite\Attributes\AttributeBag;` |
 | none | A wrong argument in an attribute that nobody reads makes the schema build fail | In 9 the attribute is never built. Register the middleware that reads it, or build it in a test. |
 | notice | `$attributes->all('Optional\Package\X')` answers `[]` when the class does not exist. `getAnnotationsByType()` does too, without a notice. It also answers `[]`, without a notice, for a class of your own whose parent class or interface is not installed. | `class_exists(X::class) ? $attributes->all(X::class) : []`. In 9 both throw. For a class whose parent may be missing, check the parent, because `class_exists(X::class)` throws as well. |
 | tag | `class MyBag extends AttributeBag` | In 9 `AttributeBag` is final. Keep a bag in a property of your class. |
