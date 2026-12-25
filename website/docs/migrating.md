@@ -301,7 +301,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | An attribute whose parent class or interface is not installed is skipped | In 9 it makes the schema build fail. Install the package or remove the attribute. |
 | notice | `new HideParameter(for: 'id')`, `#[UseInputType(for: '$id', ...)]` | Without `for:` when the attribute is on the parameter: `#[HideParameter] $id`. For a `#[SourceField]`, `parameterAttributes: ['id' => [new HideParameter()]]`. |
 | notice | A parameter attribute of your own or of another package on a method, such as `#[Assertion(for: 'email', ...)]` | On the parameter. Left on the method, version 9 may ignore it and not validate. |
-| none | `#[HideParameter]` on a method: PHP's `Error` | In 9 `InvalidParameterException`. Put it on the parameter. |
+| none | `#[HideParameter]` on a method with parameters: PHP's `Error`. An attribute without an interface of GraphQLite that PHP allows on parameters but not on methods is ignored there, and accepted in the `attributes:` of a `#[SourceField]` or `#[MagicField]`. | In 9 both are refused when the schema is built. Put it on the parameter, or in `parameterAttributes:`. If a field middleware reads it, add `TARGET_METHOD` to it. |
 | notice | `#[SourceField(name: 'x', annotations: [new Logged(), new HideParameter(for: 'id')])]` | `#[SourceField(name: 'x', attributes: [new Logged()], parameterAttributes: ['id' => [new HideParameter()]])]`. Name `attributes:`: in 9 the first argument is the name, and a name in `parameterAttributes:` that the method does not have is refused, also when it has no parameters. |
 | notice | `#[SourceField(name: 'x', attributes: ['Logged'])]`: items that are not attributes of a field are ignored; `#[MagicField]` alike | `attributes: [new Logged()]`, without the rest. Check the field: what is ignored never protected it. |
 | notice | `#[SourceField(['name' => 'x', 'right' => new Right('EDIT')])]`: keys that are not arguments are ignored, and the notice names the field and the keys; `#[MagicField]` alike | `#[SourceField(name: 'x', attributes: [new Right('EDIT')])]`. Check the field: it was never protected. |
@@ -329,6 +329,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `new InputField(..., $additionalConfig, true)` | `InputField::fromFieldDescriptor($descriptor->withUndefinedWhenOmitted(true))`. An `astNode` goes on the built field. In 9 `new InputField($descriptor)`. |
 | notice | `ReflectionInterfaceUtils::getDirectlyImplementedInterfaces($class)` | Copy the method |
 | notice | `IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()` | An exception of your own |
+| none | `InvalidParameterException::parameterNotFound()` | An exception of your own |
 | notice | `$location->isTypeSystem()` | `! $location->isExecutable()`. In 9 every location left in the enum is a type system one. |
 | tag | `$input->isUpdate()` | Look at the types of the fields |
 | tag | `$descriptor->isUpdate()`, and positional arguments after the fifth of `new QueryFieldDescriptor()` and `new InputFieldDescriptor()` | Remove the call; pass the arguments after `$parameters` by name. In 9 `getDefaultValue()` is null for a setter: to publish a default for one, call `withDefaultValue()` as well as `withHasDefaultValue(true)`. |

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use ArgumentCountError;
+use Attribute;
 use BadMethodCallException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -99,6 +100,14 @@ class SourceFieldTest extends TestCase
         yield 'the old key for attributes' => [['annotations' => [new Logged()]], 'objects, such as new Logged(); array given.'];
         yield 'attribute of a parameter' => [[new Logged(), new HideParameter()], 'attributes of the field, and ' . HideParameter::class . ' is for a parameter.'];
         yield 'attribute of a parameter under a key' => [['x' => new HideParameter()], 'attributes of the field, and ' . HideParameter::class . ' is for a parameter.'];
+        yield 'attribute of a property or a parameter' => [
+            [
+                new #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
+                class {
+                },
+            ],
+            'attributes of the field, and class@anonymous',
+        ];
 
         // It inherits no targets, and "new" does not ask for them
         yield 'subclass of an attribute of a parameter' => [

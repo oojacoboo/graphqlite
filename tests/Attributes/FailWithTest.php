@@ -33,6 +33,21 @@ class FailWithTest extends TestCase
         }
     }
 
+    /** The array of version 8 came before the value; without a check PHP drops the value and the array is the answer */
+    #[TestWith([null])]
+    #[TestWith(['fallback'])]
+    public function testAValueAfterAnArrayIsRefused(mixed $value): void
+    {
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('#[FailWith] takes the value itself: write #[FailWith(null)]');
+        new FailWith([], $value);
+    }
+
+    public function testAnArrayIsAValue(): void
+    {
+        $this->assertSame([], (new FailWith([]))->getValue());
+    }
+
     public function testPhp8Annotation(): void
     {
         $method = new ReflectionMethod(self::class, 'method1');
