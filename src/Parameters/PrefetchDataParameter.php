@@ -6,14 +6,11 @@ namespace TheCodingMachine\GraphQLite\Parameters;
 
 use Closure;
 use GraphQL\Deferred;
-use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
-use TheCodingMachine\GraphQLite\Context\ContextInterface;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\ResolveUtils;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use WeakMap;
 
 use function assert;
@@ -24,11 +21,8 @@ use function is_object;
  */
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
-    /** @var WeakMap<object, PrefetchBuffer>|null By GraphQL context, so an operation's data goes away with its context */
-    private WeakMap|null $buffers = null;
-
-    /** @var WeakMap<object, OperationDefinitionNode>|null The last operation seen with a GraphQL context */
-    private WeakMap|null $operations = null;
+    /** @var WeakMap<object, PrefetchBuffer> By GraphQL context, so an operation's data goes away with its context */
+    private WeakMap $buffers;
 
     /** @var Closure(MissingArgumentException): MissingArgumentException */
     private readonly Closure $wrapMissingArgument;
@@ -43,6 +37,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
         public readonly array $parameters,
     )
     {
+        $this->buffers = new WeakMap();
         $this->wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $fieldName, $resolver);
     }
 
@@ -51,9 +46,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         assert($source !== null);
 
-        $prefetchBuffer = $this->bufferFor($context);
-        $this->noticeSharedContext($context, $info);
-        $prefetchBuffer->register($source, $args, $info);
+        $batch = $this->bufferFor($context)->register($source, $args);
 
         // The way this works is simple: GraphQL first iterates over every requested field and calls ->resolve()
         // on it. That, in turn, calls this method. GraphQL doesn't need the actual value just yet; it simply
@@ -62,22 +55,17 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
         // So we record all of these ->resolve() calls, collect them together and when a value is actually
         // needed, GraphQL calls the callback of Deferred below. That's when we call the prefetch method,
         // already knowing all the requested fields (source-arguments combinations).
-        return new Deferred(function () use ($source, $info, $context, $args, $prefetchBuffer) {
-            if (! $prefetchBuffer->hasResult($source, $args, $info)) {
-                $this->processPrefetch($args, $context, $info, $prefetchBuffer);
-            }
-
-            return $prefetchBuffer->getResult($source, $args, $info);
-        });
+        return new Deferred(fn (): mixed => $batch->resolve(
+            fn (array $sources): mixed => ($this->resolver)(
+                $sources,
+                ...ResolveUtils::resolveParameters($this->parameters, null, $args, $context, $info, $this->wrapMissingArgument),
+            ),
+        ));
     }
 
     /** The buffer of the operation being executed; the context is the only object that belongs to it */
     private function bufferFor(mixed $context): PrefetchBuffer
     {
-        if ($context instanceof ContextInterface) {
-            return $context->getPrefetchBuffer($this);
-        }
-
         if (! is_object($context)) {
             throw new GraphQLRuntimeException(
                 'A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for '
@@ -85,44 +73,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
             );
         }
 
-        $buffers = $this->buffers ??= new WeakMap();
-
-        return $buffers[$context] ??= new PrefetchBuffer();
-    }
-
-    private function noticeSharedContext(object $context, ResolveInfo $info): void
-    {
-        $operation = $info->operation ?? null;
-        $operations = $this->operations ??= new WeakMap();
-        $lastOperation = $operations[$context] ?? null;
-        if ($operation === null || $operation === $lastOperation) {
-            return;
-        }
-
-        $operations[$context] = $operation;
-        if ($lastOperation === null) {
-            return;
-        }
-
-        Deprecation::once(
-            'One GraphQL context object is used for several operations. GraphQLite 9 no longer resets it, and #[Prefetch] '
-            . 'would mix their data. Give each operation its own: $config->setContext(static fn () => new Context()).',
-        );
-    }
-
-    /** @param array<string, mixed> $args */
-    private function processPrefetch(array $args, mixed $context, ResolveInfo $info, PrefetchBuffer $prefetchBuffer): void
-    {
-        $sources = $prefetchBuffer->getObjectsByArguments($args, $info);
-        $prefetchBuffer->purge($args, $info);
-        $toPassPrefetchArgs = ResolveUtils::resolveParameters($this->parameters, null, $args, $context, $info, $this->wrapMissingArgument);
-
-        $resolvedValues = ($this->resolver)($sources, ...$toPassPrefetchArgs);
-
-        foreach ($sources as $source) {
-            // map results to each source to support old prefetch behavior
-            $prefetchBuffer->storeResult($source, $resolvedValues, $args, $info);
-        }
+        return $this->buffers[$context] ??= new PrefetchBuffer();
     }
 
     /** @inheritDoc */

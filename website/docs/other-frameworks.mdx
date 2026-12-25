@@ -140,8 +140,9 @@ For some GraphQLite features to work (namely: the prefetch feature), GraphQLite 
 your own, such as one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you
 have nothing to put in it.
 
-Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context, so an
-operation that reuses the object of an earlier one may get the data of that one.
+Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context. Operations of
+one batch that share an object also share their calls of the prefetch methods. In a long-running worker, a request that reuses
+the object of an earlier one may get the data of that request.
 
 For instance:
 
@@ -149,6 +150,12 @@ For instance:
 use TheCodingMachine\GraphQLite\Context\Context;
 
 $result = GraphQL::executeQuery($schema, $query, null, new Context(), $variableValues);
+```
+
+In a Webonyx `ServerConfig`, set a closure. It is called for each operation:
+
+```php
+$config->setContext(static fn () => new Context());
 ```
 
 ### Disabling autoloading

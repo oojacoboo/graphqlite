@@ -137,7 +137,7 @@ class EndToEndTest extends IntegrationTestCase
         $config = ServerConfig::create(
             [
                 'schema' => $schema,
-                'context' => new Context(),
+                'context' => static fn (): Context => new Context(),
                 'queryBatching' => true,
                 'errorFormatter' => [WebonyxErrorHandler::class, 'errorFormatter'],
                 'errorsHandler' => [WebonyxErrorHandler::class, 'errorHandler'],
@@ -147,9 +147,7 @@ class EndToEndTest extends IntegrationTestCase
         $result = (new Helper())->executeBatch(
             $config,
             [
-                /** Set specific prefetch result to buffer */
                 OperationParams::create(['query' => $queryContact]),
-                /** Use prefetch data from previous operation instead of getting specific prefetch */
                 OperationParams::create(['query' => $queryCompanyWithContact]),
             ]
         );

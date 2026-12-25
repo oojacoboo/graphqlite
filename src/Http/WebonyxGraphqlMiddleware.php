@@ -16,7 +16,6 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
-use TheCodingMachine\GraphQLite\Context\ResetableContextInterface;
 
 use function array_map;
 use function count;
@@ -72,11 +71,6 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
             }
 
             $request = $request->withParsedBody($data);
-        }
-
-        $context = $this->config->getContext();
-        if ($context instanceof ResetableContextInterface) {
-            $context->reset();
         }
 
         $result = $this->standardServer->executePsrRequest($request);

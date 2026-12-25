@@ -88,6 +88,8 @@ descriptions are read from the method docblock. An inline closure has no such me
 when the schema is built.
 
 The first argument of the method is always an array of instances of the main type. It can return absolutely anything (mixed).
+An object that the query reaches more than once is in the array once, so index what you return by object or id, not by position.
+If the method throws, it is not called again, and the field reports the error for each of the objects.
 
 ## Input arguments
 

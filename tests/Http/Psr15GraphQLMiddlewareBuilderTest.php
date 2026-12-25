@@ -73,9 +73,6 @@ class Psr15GraphQLMiddlewareBuilderTest extends TestCase
     public function testEachOperationGetsItsOwnContext(): void
     {
         $middlewareBuilder = new Psr15GraphQLMiddlewareBuilder(new Schema([]));
-        $this->assertInstanceOf(Context::class, $middlewareBuilder->getConfig()->getContext());
-
-        $middlewareBuilder->createMiddleware();
         $createContext = $middlewareBuilder->getConfig()->getContext();
 
         $this->assertInstanceOf(Closure::class, $createContext);

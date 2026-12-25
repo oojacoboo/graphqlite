@@ -8,21 +8,13 @@ use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
-use Laminas\Diactoros\Response\TextResponse;
-use Laminas\Diactoros\ServerRequest;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Psr\SimpleCache\CacheInterface;
-use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
-use TheCodingMachine\GraphQLite\Http\Psr15GraphQLMiddlewareBuilder;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
@@ -66,67 +58,6 @@ final class ChangedInV9Test extends TestCase
         foreach (glob(__DIR__ . '/../Fixtures/ChangedInV9/Attributes/A*.php') as $file) {
             class_exists(self::FIXTURES . 'Attributes\\' . basename($file, '.php'));
         }
-    }
-
-    /** @return iterable<string, array{object}> */
-    public static function contextProvider(): iterable
-    {
-        yield 'Context' => [new Context()];
-        yield 'any object' => [new stdClass()];
-    }
-
-    #[DataProvider('contextProvider')]
-    public function testOneContextForSeveralOperations(object $context): void
-    {
-        $this->assertNotices(
-            ['One GraphQL context object is used for several operations. GraphQLite 9 no longer resets it, and #[Prefetch] would mix their data. Give each operation its own: $config->setContext(static fn () => new Context()).'],
-            function () use ($context): void {
-                $schema = $this->createSchema('SharedContext');
-
-                $this->assertSame(['track' => ['plays' => 1]], $this->query($schema, '{ track { plays } }', $context));
-                $this->assertSame(['track' => ['likes' => 1, 'plays' => 1]], $this->query($schema, '{ track { likes plays } }', $context));
-            },
-        );
-    }
-
-    public function testContextThatMixesNothing(): void
-    {
-        $this->assertNotices([], function (): void {
-            $schema = $this->createSchema('SharedContext');
-
-            // Several prefetched fields in one operation
-            $this->assertSame(
-                ['track' => ['plays' => 1, 'likes' => 1], 'other' => ['plays' => 1]],
-                $this->query($schema, '{ track { plays likes } other: track { plays } }', new Context()),
-            );
-
-            // No prefetched field in the second operation
-            $context = new Context();
-            $this->query($schema, '{ track { plays } }', $context);
-            $this->query($schema, '{ track { title } }', $context);
-
-            // The default of the PSR-15 builder, with two operations in each of two requests
-            $builder = new Psr15GraphQLMiddlewareBuilder($schema);
-            $builder->getConfig()->setQueryBatching(true);
-            $middleware = $builder->createMiddleware();
-            $handler = new class implements RequestHandlerInterface {
-                public function handle(ServerRequestInterface $request): ResponseInterface
-                {
-                    return new TextResponse('not a GraphQL request');
-                }
-            };
-            $request = new ServerRequest([], [], '/graphql', 'POST', 'php://memory', ['content-type' => 'application/json'], parsedBody: [
-                ['query' => '{ track { plays } }'],
-                ['query' => '{ track { plays likes } }'],
-            ]);
-            foreach (['first request', 'second request'] as $message) {
-                $this->assertSame(
-                    '[{"data":{"track":{"plays":1}}},{"data":{"track":{"plays":1,"likes":1}}}]',
-                    (string) $middleware->process($request, $handler)->getBody(),
-                    $message,
-                );
-            }
-        });
     }
 
     public function testOneFieldFromTwoExtensionsOfAHandBuiltType(): void
@@ -425,9 +356,9 @@ final class ChangedInV9Test extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function query(Schema $schema, string $query, object|null $context = null): array
+    private function query(Schema $schema, string $query): array
     {
-        return GraphQL::executeQuery($schema, $query, contextValue: $context ?? new Context())
+        return GraphQL::executeQuery($schema, $query, contextValue: new Context())
             ->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS)['data'];
     }
 
