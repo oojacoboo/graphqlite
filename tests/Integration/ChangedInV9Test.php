@@ -68,20 +68,6 @@ final class ChangedInV9Test extends TestCase
         }
     }
 
-    public function testSourceFieldOnAMethodThatIsNotPublic(): void
-    {
-        $this->assertNotices(
-            [
-                '#[SourceField(name: "amount")] uses ' . self::FIXTURES . 'SourceFieldMethod\Ticket::total(), which is not public. GraphQLite 9 skips it. Make the method public, or name another one with sourceName.',
-            ],
-            function (): void {
-                $schema = $this->createSchema('SourceFieldMethod');
-
-                $this->assertSame(['ticket' => ['amount' => 10, 'fee' => 1]], $this->query($schema, '{ ticket { amount fee } }'));
-            },
-        );
-    }
-
     /** @return iterable<string, array{object}> */
     public static function contextProvider(): iterable
     {

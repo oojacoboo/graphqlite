@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Mappers\Parameters;
 
 use GraphQL\Type\Definition\NonNull;
+use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\UnionType;
 use phpDocumentor\Reflection\DocBlock\Tags\Param;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\CannotHideParameterRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\UnionOutputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
@@ -22,6 +25,7 @@ use TheCodingMachine\GraphQLite\Parameters\NullArgumentException;
 use TheCodingMachine\GraphQLite\Undefined;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
+use function array_map;
 use function assert;
 use function count;
 use function reset;
@@ -364,6 +368,72 @@ class TypeMapperTest extends AbstractQueryProvider
         $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations);
     }
 
+    /** @return iterable<string, array{string, string, bool, mixed}> */
+    public static function provideInputProperties(): iterable
+    {
+        yield 'native type' => ['nativeProperty', 'Int!', false, null];
+        yield 'nullable native type' => ['nullableProperty', 'Int', true, null];
+        yield 'native type with a default' => ['defaultedProperty', 'Int!', true, 25];
+        yield 'nullable native type with a default' => ['nullableDefaultedProperty', 'Int', true, 25];
+        // Without a native type, the docblock alone decides
+        yield 'untyped' => ['untypedProperty', 'Int!', false, null];
+        yield 'untyped and nullable' => ['untypedNullableProperty', 'Int', true, null];
+        yield 'untyped with a default' => ['untypedDefaultedProperty', 'Int!', true, 25];
+        yield 'list named in the docblock' => ['listProperty', '[String!]!', false, null];
+        yield 'nullable list named in the docblock' => ['nullableListProperty', '[String!]', true, null];
+        // A @var tag also decides whether the property may be omitted
+        yield 'nullable list whose docblock is not' => ['nullableListWithPlainDocBlock', '[String!]!', false, null];
+    }
+
+    #[DataProvider('provideInputProperties')]
+    public function testMapInputProperty(string $name, string $type, bool $hasDefaultValue, mixed $defaultValue): void
+    {
+        $refProperty = new ReflectionProperty(InputProperties::class, $name);
+        $default = $refProperty->hasDefaultValue() ? $refProperty->getDefaultValue() : null;
+        $property = $this->createTypeHandler()->mapInputProperty(
+            $refProperty,
+            $this->getDocBlockFactory()->create($refProperty),
+            $name,
+            defaultValue: $default,
+            hasDefaultValue: $default !== null,
+        );
+
+        $this->assertSame($name, $property->getName());
+        $this->assertSame($type, $property->getType()->toString());
+        $this->assertSame($hasDefaultValue, $property->hasDefaultValue());
+        $this->assertSame($defaultValue, $property->getDefaultValue());
+    }
+
+    public function testAnUntypedInputPropertyWithoutADocBlockIsRefused(): void
+    {
+        $refProperty = new ReflectionProperty(InputProperties::class, 'undocumentedProperty');
+
+        $this->expectException(CannotMapTypeException::class);
+        $this->createTypeHandler()->mapInputProperty($refProperty, $this->getDocBlockFactory()->create($refProperty), 'undocumentedProperty');
+    }
+
+    public function testAUnionWithSelfNamesItsClass(): void
+    {
+        $refMethod = new ReflectionMethod(TestObject::class, 'selfOrOther');
+        $type = $this->createTypeHandler()->mapReturnType($refMethod, $this->getDocBlockFactory()->create($refMethod));
+
+        $this->assertInstanceOf(NonNull::class, $type);
+        $type = $type->getWrappedType();
+        $this->assertInstanceOf(UnionType::class, $type);
+        $this->assertSame(['TestObject', 'TestObject2'], array_map(static fn (ObjectType $member): string => $member->name, $type->getTypes()));
+    }
+
+    private function createTypeHandler(): TypeHandler
+    {
+        return new TypeHandler(
+            $this->getArgumentResolver(),
+            $this->getRootTypeMapper(),
+            $this->getTypeResolver(),
+            $this->getDocBlockFactory(),
+            new DescriptionResolver(true),
+        );
+    }
+
     private function dummy(): int|string
     {
     }
@@ -415,4 +485,32 @@ class TypeMapperTest extends AbstractQueryProvider
     $foo,): void
     {
     }
+}
+
+class InputProperties
+{
+    public int $nativeProperty;
+    public int|null $nullableProperty;
+    public int $defaultedProperty = 25;
+    public int|null $nullableDefaultedProperty = 25;
+
+    /** @var int */
+    public $untypedProperty;
+
+    /** @var int|null */
+    public $untypedNullableProperty;
+
+    /** @var int */
+    public $untypedDefaultedProperty = 25;
+
+    /** @var list<string> */
+    public array $listProperty;
+
+    /** @var list<string>|null */
+    public array|null $nullableListProperty;
+
+    /** @var list<string> */
+    public array|null $nullableListWithPlainDocBlock;
+
+    public $undocumentedProperty;
 }

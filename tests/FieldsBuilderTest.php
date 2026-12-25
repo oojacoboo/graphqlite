@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use DateTimeImmutable;
+use GraphQL\GraphQL;
 use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\BooleanType;
 use GraphQL\Type\Definition\EnumType;
@@ -18,15 +19,21 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\StringType;
 use GraphQL\Type\Definition\UnionType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FieldNotFoundException;
 use TheCodingMachine\GraphQLite\FromSourceFieldsInterface;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
+use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
+use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Query;
@@ -77,17 +84,23 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeWithSourceFieldInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeWithSourceFieldInvalidParameterAnnotation;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
+use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
+use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
 use function array_keys;
 use function array_map;
 use function reset;
+use function str_contains;
 
 class FieldsBuilderTest extends AbstractQueryProvider
 {
@@ -408,7 +421,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(FieldNotFoundException::class);
-        $this->expectExceptionMessage('There is an issue with a @SourceField annotation in class "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeMissingField": Could not find a getter or a isser for field "notExists". Looked for: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::notExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::getNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::isNotExists()');
+        $this->expectExceptionMessage('There is an issue with a @SourceField annotation in class "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeMissingField": Could not find a public method, getter or property for field "notExists". Looked for: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::notExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::getNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::isNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::$notExists"');
         $queryProvider->getFields(new TestTypeMissingField());
     }
 
@@ -985,6 +998,231 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertNull( $inputFields['name']->deprecationReason);
         $this->assertFalse( $inputFields['name']->isDeprecated());
     }
+
+    public function testAnUnknownOutputTypeOfAPropertyIsReportedWithoutItsLocation(): void
+    {
+        try {
+            $this->getFieldsBuilder()->getFields(new class {
+                #[Field(outputType: '[NotExists]')]
+                public array $test = [];
+            });
+            $this->fail('The unknown type was accepted');
+        } catch (CannotMapTypeExceptionInterface $e) {
+            $this->assertSame('Unknown type "NotExists"', $e->getMessage());
+        }
+    }
+
+    /** @param class-string<object> $class */
+    #[DataProvider('provideFieldsDeclaredTwice')]
+    public function testAFieldDeclaredTwiceIsRefused(string $class, bool $isInput, string $message): void
+    {
+        $this->expectException(DuplicateMappingException::class);
+        $this->expectExceptionMessage($message);
+
+        if ($isInput) {
+            $this->getFieldsBuilder()->getInputFields($class, 'Input');
+        } else {
+            $this->getFieldsBuilder()->getSelfFields($class);
+        }
+    }
+
+    /** @return iterable<string, array{class-string<object>, bool, string}> */
+    public static function provideFieldsDeclaredTwice(): iterable
+    {
+        yield 'property and method' => [
+            PropertyAndMethodOfOneName::class,
+            false,
+            "The query/mutation/field 'title' is declared twice in class '" . PropertyAndMethodOfOneName::class . "'. First in '" . PropertyAndMethodOfOneName::class . "::title', second in '" . PropertyAndMethodOfOneName::class . "::getTitle()'",
+        ];
+        yield 'property and setter of an input' => [
+            PropertyAndMethodOfOneName::class,
+            true,
+            "The query/mutation/field 'title' is declared twice in class '" . PropertyAndMethodOfOneName::class . "'. First in '" . PropertyAndMethodOfOneName::class . "::title', second in '" . PropertyAndMethodOfOneName::class . "::setTitle()'",
+        ];
+        yield 'one method' => [
+            MethodWithOneNameTwice::class,
+            false,
+            "The query/mutation/field 'title' is declared twice in '" . MethodWithOneNameTwice::class . "::getTitle()'",
+        ];
+        yield 'one property' => [
+            PropertyWithOneNameTwice::class,
+            false,
+            "The query/mutation/field 'title' is declared twice in '" . PropertyWithOneNameTwice::class . "::title'",
+        ];
+    }
+
+    public function testTheLastOfTwoFieldsOnOneInputPropertyWins(): void
+    {
+        $fields = $this->getFieldsBuilder()->getInputFields(PropertyWithOneNameTwice::class, 'Input');
+
+        $this->assertSame(['title'], array_keys($fields));
+        $this->assertSame('Second', $fields['title']->description);
+    }
+
+    public function testAFieldLeftOutByAMiddlewareIsNoDuplicate(): void
+    {
+        $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+            ->addNamespace('Unused')
+            ->setFinder(new StaticClassFinder([ControllerWithOneNameTwice::class]))
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->setAuthorizationService(new VoidAuthorizationService())
+            ->addFieldMiddleware(new class implements FieldMiddlewareInterface {
+                public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
+                {
+                    return str_contains($field->getOriginalResolver()->toString(), 'oldStatus') ? null : $field;
+                }
+            })
+            ->createSchema();
+
+        $this->assertSame(['data' => ['status' => 'new']], GraphQL::executeQuery($schema, '{ status }')->toArray());
+        $this->assertSame(['status'], array_keys($schema->getQueryType()->getFields()));
+    }
+
+    public function testAPrivatePropertyOfAParentClassIsAnInputField(): void
+    {
+        $fields = $this->getFieldsBuilder()->getInputFields(ChildOfPrivateProperty::class, 'Input');
+
+        $this->assertSame(['title', 'secret'], array_keys($fields));
+        $this->assertSame('String!', $fields['secret']->getType()->toString());
+        // The child's own field wins
+        $this->assertSame('Int!', $fields['title']->getType()->toString());
+    }
+
+    #[DataProvider('provideMembersNoSourceFieldReads')]
+    public function testASourceFieldOnlyReadsPublicMembersOfTheObject(string $name): void
+    {
+        $class = SourceWithHiddenMembers::class;
+        $this->expectException(FieldNotFoundException::class);
+        $this->expectExceptionMessage('Could not find a public method, getter or property for field "' . $name . '". Looked for: "' . $class . '::' . $name . '()"');
+        $this->getFieldsBuilder()->getFields(new #[Type(class: SourceWithHiddenMembers::class)] class ($name) implements FromSourceFieldsInterface {
+            public function __construct(private readonly string $name)
+            {
+            }
+
+            public function getSourceFields(): array
+            {
+                return [new SourceField(name: 'amount', sourceName: $this->name)];
+            }
+        });
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function provideMembersNoSourceFieldReads(): iterable
+    {
+        yield 'private method, although __call() would answer' => ['total'];
+        yield 'protected getter' => ['tax'];
+        yield 'protected property' => ['discount'];
+        yield 'static property' => ['rate'];
+    }
+
+    public function testASourceFieldSkipsAPrivateMethodForAPublicGetterOrProperty(): void
+    {
+        $fields = $this->getFieldsBuilder()->getFields(
+            new #[Type(class: SourceWithHiddenMembers::class), SourceField(name: 'fee'), SourceField(name: 'note')] class {
+            },
+        );
+        $resolveInfo = $this->createMock(ResolveInfo::class);
+
+        $this->assertSame(1, ($fields['fee']->resolveFn)(new SourceWithHiddenMembers(), [], null, $resolveInfo));
+        $this->assertSame('public', ($fields['note']->resolveFn)(new SourceWithHiddenMembers(), [], null, $resolveInfo));
+    }
+
+    public function testAMissingSourceFieldNamesTheConfiguredGetters(): void
+    {
+        $this->expectException(FieldNotFoundException::class);
+        $this->expectExceptionMessage('Looked for: "A::stock()", "A::hasStock()", "A::$stock"');
+
+        throw FieldNotFoundException::missingField('A', 'stock', new FieldAccessorPrefixes(getters: ['has']));
+    }
+
+    public function testASourceFieldPrefersTheGetterToThePublicProperty(): void
+    {
+        $field = $this->getFieldsBuilder()->getFields(
+            new #[Type(class: PropertyWithGetter::class), SourceField(name: 'label')] class {
+            },
+        )['label'];
+
+        $this->assertSame('String!', $field->getType()->toString());
+        $this->assertSame('From the getter', $field->description);
+        $this->assertSame('getter', ($field->resolveFn)(new PropertyWithGetter(), [], null, $this->createMock(ResolveInfo::class)));
+    }
+}
+
+class PropertyAndMethodOfOneName
+{
+    #[Field]
+    public string $title = '';
+
+    #[Field]
+    public function getTitle(): string
+    {
+        return $this->title;
+    }
+
+    #[Field]
+    public function setTitle(string $title): void
+    {
+        $this->title = $title;
+    }
+}
+
+class MethodWithOneNameTwice
+{
+    #[Field]
+    #[Field(name: 'title')]
+    public function getTitle(): string
+    {
+        return '';
+    }
+}
+
+class PropertyWithOneNameTwice
+{
+    #[Field(description: 'First')]
+    #[Field(description: 'Second')]
+    public string $title = '';
+}
+
+class ControllerWithOneNameTwice
+{
+    #[Query(name: 'status')]
+    public function oldStatus(): string
+    {
+        return 'old';
+    }
+
+    #[Query]
+    public function status(): string
+    {
+        return 'new';
+    }
+}
+
+class ParentWithPrivateProperty
+{
+    #[Field]
+    private string $title;
+
+    #[Field]
+    private string $secret;
+}
+
+class ChildOfPrivateProperty extends ParentWithPrivateProperty
+{
+    #[Field]
+    public int $title;
+}
+
+class PropertyWithGetter
+{
+    /** From the property */
+    public int $label = 3;
+
+    /** From the getter */
+    public function getLabel(): string
+    {
+        return 'getter';
+    }
 }
 
 class SourceWithParameters
@@ -992,5 +1230,43 @@ class SourceWithParameters
     public function getText(int $length = 3, string $mark = '!'): string
     {
         return $mark;
+    }
+}
+
+class SourceWithHiddenMembers
+{
+    public static int $rate = 1;
+    protected int $discount = 1;
+    public string $note = 'public';
+
+    private function total(): int
+    {
+        return 10;
+    }
+
+    protected function getTax(): int
+    {
+        return 1;
+    }
+
+    private function fee(): int
+    {
+        return 10;
+    }
+
+    public function getFee(): int
+    {
+        return 1;
+    }
+
+    private function note(): string
+    {
+        return 'private';
+    }
+
+    /** @param array<mixed> $arguments */
+    public function __call(string $name, array $arguments): mixed
+    {
+        return $this->$name();
     }
 }

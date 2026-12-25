@@ -47,7 +47,7 @@ In methods with a `#[Field]` attribute, the first parameter is the *resolved obj
 
 ## `#[SourceField]` attribute
 
-If you don't want to rewrite all *getters* of your base class, you may use the `#[SourceField]` attribute:
+If you don't want to rewrite all *getters* and public properties of your base class, you may use the `#[SourceField]` attribute:
 
 ```php
 use TheCodingMachine\GraphQLite\Annotations\Type;
@@ -64,8 +64,31 @@ class ProductType
 
 By doing so, you let GraphQLite know that the type exposes the `getName` method of the underlying `Product` object.
 
-Internally, GraphQLite will look for methods named `name()`, `getName()` and `isName()`).
-You can set different name to look for with `sourceName` attribute.
+Internally, GraphQLite looks for a public method named `name()`, then for the public getters `getName()` and `isName()`, then for
+the public property `$name`. The first one it finds gives the field its type, its description and its deprecation reason.
+Members that are not public are skipped. If there is none, the schema fails to build.
+You can set a different name to look for with the `sourceName` argument.
+
+A property works like a `#[Field]` on it: its type comes from the native type, `@var` or the constructor's `@param`:
+
+```php
+readonly class Product
+{
+    public function __construct(
+        public string $name,
+        /** @var list<string> */
+        public array $tags,
+    ) {
+    }
+}
+
+#[Type(class: Product::class)]
+#[SourceField(name: "name")]
+#[SourceField(name: "tags")]
+class ProductType
+{
+}
+```
 
 The getter prefixes that are tried (`get`, `is` by default) are configurable through
 [`SchemaFactory::stripFieldPrefixes()`](other-frameworks.mdx). For instance, adding `has` lets a
