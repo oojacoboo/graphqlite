@@ -294,6 +294,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | <code>@param Items&#124;Item $items</code>, with an iterable `Items` | `Items`, or <code>Items&#124;Item[]</code>. The native type and the docblock are read together: with a native <code>Items&#124;array</code>, write `@param Items $items`. Write a native <code>iterable&#124;null</code> as `?iterable`, because PHP reads the first as a union with `Traversable`. |
 | none | The texts of `CannotMapTypeException` for closures and iterables | In 9 other texts; match on the class |
 | none | webonyx/graphql-php `^15.38.3` | In 9 `^15.52.1`. Run `composer update webonyx/graphql-php` before you upgrade. |
+| none | PHP 8.2 | In 9 PHP 8.3 or later. 8.6 runs on PHP 8.2 to 8.5, so upgrade PHP first. |
 | fixed | After `$schema->assertValid()` an input setter runs twice | Once |
 | fixed | A second `createSchema()` on one factory reuses the type mappers that its type mapper factories made for the first | Each schema gets new ones. An instance passed to `addTypeMapper()` is still shared, so use `addTypeMapperFactory()` when you build more than one schema. |
 | none | The `$config` passed to `setSchemaConfig()` is filled and shared | In 9 it is copied. Use `$schema->getConfig()`. |
@@ -377,6 +378,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `$recursiveTypeMapper->getGeneratedObjectTypeFromInterfaceType($type)` | In 9 `mapClassToObjectType()` |
 | tag | `$type instanceof TypeAnnotatedObjectType` | `$type instanceof MutableObjectType && $type->getMappedClassName() !== null`; interfaces alike. This is also true for a hand-built type that is mapped to a class. |
 | tag | `$this->finalFields` in a subclass of `MutableInputObjectType` | `$this->getFields()` |
+| none | `public const STATUS_PENDING = 'open';` in a subclass of `MutableInputObjectType` or a class that implements `MutableInterface`; `STATUS_FROZEN` alike | `public const string STATUS_PENDING = 'open';`, on PHP 8.3 or later. In 9 PHP refuses the class without the type. |
 | none | `$type->getFieldNames()` lists added fields that are not visible | In 9 it leaves them out. Use `array_keys($type->getFields())`. |
 | notice | `getQueries()`, `getMutations()` and `getSubscriptions()` in a query provider | `getFields(Operation $operation): array` with a `match`. On 8.6 keep the three methods in the same class and let them call it. Move overrides too: version 9 never calls the old ones. In a subclass of `AggregateControllerQueryProvider` you can override `getFields()` alone and call `parent::getFields($operation)`. |
 | notice | `class MyProvider extends AggregateQueryProvider` | Implement `QueryProviderInterface` and wrap an `AggregateQueryProvider` |
