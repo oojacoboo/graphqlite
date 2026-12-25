@@ -218,6 +218,7 @@ final class ThrowingErrorHandlerTest extends TestCase
             '{ __type(name: "Readable") { possibleTypes { name } } }',
             'Passing an array to #[Right]',
             ['__type' => ['possibleTypes' => [['name' => 'Novel'], ['name' => 'ReadableImpl']]]],
+            anyOrder: true,
         );
     }
 
@@ -231,8 +232,11 @@ final class ThrowingErrorHandlerTest extends TestCase
         Deprecation::forget();
     }
 
-    /** @param string|array<string, mixed> $expected */
-    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected): void
+    /**
+     * @param string|array<string, mixed> $expected
+     * @param bool $anyOrder Lists are compared without their order, which follows the file system
+     */
+    private function assertRequests(Schema $schema, string $query, string $notice, string|array $expected, bool $anyOrder = false): void
     {
         self::throwNotices();
 
@@ -245,7 +249,15 @@ final class ThrowingErrorHandlerTest extends TestCase
             }
 
             foreach (['second', 'third'] as $request) {
-                $this->assertSame($expected, $this->execute($schema, $query), $request);
+                $actual = $this->execute($schema, $query);
+
+                if ($anyOrder) {
+                    $this->assertEqualsCanonicalizing($expected, $actual, $request);
+
+                    continue;
+                }
+
+                $this->assertSame($expected, $actual, $request);
             }
         } finally {
             Deprecation::forget();
