@@ -130,7 +130,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $docBlockObj = $docBlockFactory->create($refMethod);
         $paramTags = $docBlockObj->getTagsByName('param');
         $paramTagType = reset($paramTags)->getType();
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAnnotations($refParameter);
 
         $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagType, $annotations);
 
@@ -160,13 +160,12 @@ class TypeMapperTest extends AbstractQueryProvider
         $docBlockObj = $docBlockFactory->create($refMethod);
         $resolveInfo = $this->createMock(ResolveInfo::class);
         [$refParameter, $refNullableParameter] = $refMethod->getParameters();
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter($refMethod->getParameters());
 
-        $nullableParameter = $typeMapper->mapParameter($refNullableParameter, $docBlockObj, null, $annotations['nullableFoo']);
+        $nullableParameter = $typeMapper->mapParameter($refNullableParameter, $docBlockObj, null, self::getParameterAnnotations($refNullableParameter));
         $this->assertNull($nullableParameter->resolve(null, ['nullableFoo' => null], null, $resolveInfo));
         $this->assertSame(Undefined::VALUE, $nullableParameter->resolve(null, [], null, $resolveInfo));
 
-        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations['foo']);
+        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, self::getParameterAnnotations($refParameter));
         $this->assertSame('Int', $parameter->getType()->toString());
         $this->assertSame(Undefined::VALUE, $parameter->resolve(null, [], null, $resolveInfo));
 
@@ -246,7 +245,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
         $paramTags = $docBlockObj->getTagsByName('param');
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAnnotations($refParameter);
 
         $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, reset($paramTags)->getType(), $annotations);
         assert($parameter instanceof InputTypeParameter);
@@ -270,7 +269,6 @@ class TypeMapperTest extends AbstractQueryProvider
 
         $refMethod = new ReflectionMethod($this, 'withDefaultValues');
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter($refMethod->getParameters());
 
         $paramTagTypes = [];
         foreach ($docBlockObj->getTagsByName('param') as $paramTag) {
@@ -289,7 +287,7 @@ class TypeMapperTest extends AbstractQueryProvider
 
         foreach ($refMethod->getParameters() as $refParameter) {
             $name = $refParameter->getName();
-            $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagTypes[$name] ?? null, $annotations[$name]);
+            $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagTypes[$name] ?? null, self::getParameterAnnotations($refParameter));
             assert($parameter instanceof InputTypeParameter);
 
             $this->assertSame($expected[$name][0], $parameter->getType()->toString(), $name);
@@ -313,7 +311,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $refMethod = new ReflectionMethod($this, 'withDefaultValue');
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAnnotations($refParameter);
 
         $param = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations);
 
@@ -339,7 +337,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $docBlockObj = $docBlockFactory->create($refMethod);
         $refParameter = $refMethod->getParameters()[0];
 
-        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo']);
+        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, self::getParameterAnnotations($refParameter));
         $this->assertInstanceOf(InputTypeParameter::class, $parameter);
         assert($parameter instanceof InputTypeParameter);
         $this->assertEquals('Foo parameter', $parameter->getDescription());
@@ -360,7 +358,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $refMethod = new ReflectionMethod($this, 'withoutDefaultValue');
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAnnotations($refParameter);
 
         $this->expectException(CannotHideParameterRuntimeException::class);
         $this->expectExceptionMessage('For parameter $foo of method TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\TypeMapperTest::withoutDefaultValue(), cannot use the @HideParameter annotation. The parameter needs to provide a default value.');

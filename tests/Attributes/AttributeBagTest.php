@@ -16,7 +16,6 @@ use ReflectionParameter;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Cost;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
@@ -26,6 +25,7 @@ use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException;
@@ -92,23 +92,22 @@ final class AttributeBagTest extends TestCase
         }
     }
 
-    public function testReaderPassesTheElement(): void
+    public function testReadsWhatWasNotGiven(): void
     {
-        $reader = new AnnotationReader();
-        $bag = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
+        $bag = self::forMember(new ReflectionMethod(TaggedElements::class, 'method'));
 
         $this->assertCount(2, $bag->all(Unmarked::class));
-        // Read by the reader already, so not a second time from the element
+        // Given already, so not a second time from the element
         $this->assertCount(1, $bag->all(Cost::class));
         $this->assertSame($bag->getAnnotationByType(Cost::class), $bag->get(Cost::class));
         // Has the marker of the other collection only
         $this->assertCount(1, $bag->all(ForParameter::class));
 
-        $property = $reader->getMiddlewareAnnotations(new ReflectionProperty(TaggedElements::class, 'property'));
+        $property = self::forMember(new ReflectionProperty(TaggedElements::class, 'property'));
         $this->assertSame('property', $property->get(Unmarked::class)?->name);
 
         $parameter = new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged');
-        $bag = $reader->getParameterAnnotationsPerParameter([$parameter])['tagged'];
+        $bag = self::forParameter($parameter);
         $this->assertSame('parameter', $bag->get(Unmarked::class)?->name);
         $this->assertCount(1, $bag->all(HideParameter::class));
         $this->assertCount(1, $bag->all(ForField::class));
@@ -116,11 +115,8 @@ final class AttributeBagTest extends TestCase
 
     public function testSerializesTheGivenAttributes(): void
     {
-        $reader = new AnnotationReader();
-        $forField = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
-        $forParameter = $reader->getParameterAnnotationsPerParameter([
-            new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'),
-        ])['tagged'];
+        $forField = self::forMember(new ReflectionMethod(TaggedElements::class, 'method'));
+        $forParameter = self::forParameter(new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'));
 
         $forField = unserialize(serialize($forField));
         $this->assertInstanceOf(MiddlewareAnnotations::class, $forField);
@@ -201,11 +197,8 @@ final class AttributeBagTest extends TestCase
 
     public function testOldGettersAnswerMarkedAttributesOnly(): void
     {
-        $reader = new AnnotationReader();
         $hidden = new HideParameter();
-        $annotations = $reader->getParameterAnnotationsPerParameter([
-            new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'),
-        ])['tagged'];
+        $annotations = self::forParameter(new ReflectionParameter([TaggedElements::class, 'parameters'], 'tagged'));
         $annotations->merge(new ParameterAnnotations([new Unmarked('merged'), $hidden]));
 
         $this->assertSame([], $annotations->getAnnotationsByType(Unmarked::class));
@@ -214,7 +207,7 @@ final class AttributeBagTest extends TestCase
         $this->assertContains($hidden, $annotations->getAllAnnotations());
         $this->assertCount(2, $annotations->all(Unmarked::class));
 
-        $middlewareAnnotations = $reader->getMiddlewareAnnotations(new ReflectionMethod(TaggedElements::class, 'method'));
+        $middlewareAnnotations = self::forMember(new ReflectionMethod(TaggedElements::class, 'method'));
         $this->assertSame([], $middlewareAnnotations->getAnnotationsByType(Unmarked::class));
         $this->assertNull($middlewareAnnotations->getAnnotationByType(ForParameter::class));
     }
@@ -308,6 +301,18 @@ final class AttributeBagTest extends TestCase
         });
 
         $this->assertCount(1, $notices);
+    }
+
+    /** What FieldsBuilder gives to a middleware */
+    private static function forMember(ReflectionMethod|ReflectionProperty $member): MiddlewareAnnotations
+    {
+        return new MiddlewareAnnotations(AttributeReader::all($member, MiddlewareAnnotationInterface::class), $member);
+    }
+
+    /** What FieldsBuilder gives to a parameter middleware */
+    private static function forParameter(ReflectionParameter $parameter): ParameterAnnotations
+    {
+        return new ParameterAnnotations(AttributeReader::all($parameter, ParameterAnnotationInterface::class), $parameter);
     }
 
     /** @return list<string> The names that reach the autoloaders while $run runs */

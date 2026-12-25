@@ -430,7 +430,6 @@ class SchemaFactory
             new SnapshotClassFinderComputedCache($cache, $modificationTimes) :
             new HardClassFinderComputedCache($cache);
 
-        $annotationReader = new AnnotationReader();
         $docBlockFactory = new CachedDocBlockFactory(
             new ClassBoundCache($cache, $this->devMode ? $modificationTimes : null),
             PhpDocumentorDocBlockFactory::default(),
@@ -442,10 +441,7 @@ class SchemaFactory
         $typeResolver = new TypeResolver();
         $callableResolver = new CallableResolver($this->container);
 
-        $directiveRegistry = new DirectiveRegistry(
-            $annotationReader,
-            new DirectiveClassFinder($classFinder, $classFinderComputedCache),
-        );
+        $directiveRegistry = new DirectiveRegistry(new DirectiveClassFinder($classFinder, $classFinderComputedCache));
         $directiveRegistry->discover();
         $directiveAstBuilder = new DirectiveAstBuilder($directiveRegistry);
 
@@ -463,13 +459,12 @@ class SchemaFactory
 
         // 3. The builders of fields and types, and the context that gives them to the factories
         $compositeTypeMapper = new CompositeTypeMapper();
-        $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $this->devMode ? null : $cache, $typeRegistry, $annotationReader);
+        $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $this->devMode ? null : $cache, $typeRegistry);
         $lastTopRootTypeMapper = new LastDelegatingTypeMapper();
         $topRootTypeMapper = new NullableTypeMapperAdapter($lastTopRootTypeMapper);
 
         $parameterMiddlewarePipe = new ParameterMiddlewarePipe();
         $fieldsBuilder = new FieldsBuilder(
-            $annotationReader,
             $recursiveTypeMapper,
             new ArgumentResolver(),
             $typeResolver,
@@ -490,17 +485,16 @@ class SchemaFactory
         $parameterMiddlewarePipe->pipe(new ContainerParameterHandler($this->container));
         $parameterMiddlewarePipe->pipe(new InjectUserParameterHandler($authenticationService));
 
-        $inputTypeUtils = new InputTypeUtils($annotationReader, $namingStrategy);
+        $inputTypeUtils = new InputTypeUtils($namingStrategy);
         $context = new FactoryContext(
-            $annotationReader,
             $typeResolver,
             $namingStrategy,
             $typeRegistry,
             $recursiveTypeMapper,
             $topRootTypeMapper,
             $fieldsBuilder,
-            new TypeGenerator($annotationReader, $namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $directiveApplier),
-            new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $annotationReader, $docBlockFactory, $descriptionResolver, $directiveApplier),
+            new TypeGenerator($namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $directiveApplier),
+            new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $docBlockFactory, $descriptionResolver, $directiveApplier),
             $inputTypeUtils,
             $this->inputTypeValidator,
             $this->container,
@@ -513,7 +507,7 @@ class SchemaFactory
         $rootTypeMapper = new FinalRootTypeMapper($recursiveTypeMapper);
         $rootTypeMapper = new BaseTypeMapper($rootTypeMapper, $recursiveTypeMapper, $topRootTypeMapper);
         $rootTypeMapper = new PorpaginasTypeMapper($rootTypeMapper, $recursiveTypeMapper, $typeRegistry);
-        $rootTypeMapper = new EnumTypeMapper($rootTypeMapper, $annotationReader, $docBlockFactory, $classFinder, $classFinderComputedCache, $descriptionResolver, $directiveRegistry, $directiveAstBuilder);
+        $rootTypeMapper = new EnumTypeMapper($rootTypeMapper, $docBlockFactory, $classFinder, $classFinderComputedCache, $descriptionResolver, $directiveRegistry, $directiveAstBuilder);
         $lastTopRootTypeMapper->setNext($this->createRootTypeMapper($rootTypeMapper, $context));
 
         // 5. The type mappers, the query providers and the schema
@@ -525,7 +519,6 @@ class SchemaFactory
                 $context->inputTypeGenerator,
                 $inputTypeUtils,
                 $this->container,
-                $annotationReader,
                 $namingStrategy,
                 $recursiveTypeMapper,
                 $classFinderComputedCache,

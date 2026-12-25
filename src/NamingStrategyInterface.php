@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite;
 
 use TheCodingMachine\GraphQLite\Annotations\Factory;
 use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
+use TheCodingMachine\GraphQLite\Annotations\Type;
 
 /** @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html */
 interface NamingStrategyInterface
@@ -25,10 +25,8 @@ interface NamingStrategyInterface
 
     /**
      * Returns the GraphQL output object type name based on the type className and the Type annotation.
-     *
-     * GraphQLite 9 passes a Type; an implementation for both versions declares `Type|TypeInterface $type`.
      */
-    public function getOutputTypeName(string $typeClassName, TypeInterface $type): string;
+    public function getOutputTypeName(string $typeClassName, Type $type): string;
 
     /**
      * Returns the GraphQL input object type name based on the type className and the Input annotation.

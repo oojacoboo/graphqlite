@@ -35,9 +35,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 
 use function array_map;
-use function basename;
-use function class_exists;
-use function glob;
 use function sort;
 
 /**
@@ -51,14 +48,6 @@ final class ChangedInV9Test extends TestCase
     use CollectsDeprecations;
 
     private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\\';
-
-    /** The notices about subclasses need the attribute classes loaded, and the order the finder loads them in differs. */
-    protected function setUp(): void
-    {
-        foreach (glob(__DIR__ . '/../Fixtures/ChangedInV9/Attributes/A*.php') as $file) {
-            class_exists(self::FIXTURES . 'Attributes\\' . basename($file, '.php'));
-        }
-    }
 
     /** @param list<class-string> $extensions In the order they are found */
     #[TestWith([[FirstExtension::class, SecondExtension::class], 'first'])]
@@ -189,25 +178,20 @@ final class ChangedInV9Test extends TestCase
 
     public function testSubclassesOfTheOtherAttributes(): void
     {
-        $this->assertNotices(
-            [
-                '#[ApiDecorate] on ' . self::FIXTURES . 'AttributeSubclass\BookFactory::decorateBook() extends #[Decorate] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiExtendType] on ' . self::FIXTURES . 'AttributeSubclass\BookExtension extends #[ExtendType] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiFactory] on ' . self::FIXTURES . 'AttributeSubclass\BookFactory::createBook() extends #[Factory] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiInputType] on parameter $title of ' . self::FIXTURES . 'AttributeSubclass\BookInput::setTitle() extends #[UseInputType] and names a type that is not null, but the field is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so the field becomes required. Name the type without "!" to keep it optional.',
-                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Shelf extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-            ],
-            function (): void {
-                $schema = $this->createSchema('AttributeSubclass');
+        $this->assertNotices([], function (): void {
+            $schema = $this->createSchema('AttributeSubclass');
 
-                $this->assertSame(['title'], $schema->getType('Book')->getFieldNames());
-                $this->assertArrayNotHasKey('Shelf', $schema->getTypeMap());
-                $this->assertEquals(
-                    ['title' => 'String', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
-                    array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
-                );
-            },
-        );
+            $this->assertSame(['title', 'pages'], $schema->getType('Book')->getFieldNames());
+            $this->assertSame(['label'], $schema->getType('Shelf')->getFieldNames());
+            $this->assertEquals(
+                ['title' => 'String!', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
+                array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
+            );
+            $this->assertSame(
+                ['saveBook' => ['title' => 'Emma 2', 'pages' => 300]],
+                $this->query($schema, 'mutation { saveBook(book: {title: "Emma", volume: 2}) { title pages } }'),
+            );
+        });
     }
 
     public function testAttributeThatCannotBeLoadedFailsTheBuild(): void

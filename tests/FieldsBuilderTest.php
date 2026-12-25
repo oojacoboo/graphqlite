@@ -36,12 +36,14 @@ use stdClass;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes\TestType as AttributesTestType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DynamicSourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
@@ -88,6 +90,7 @@ use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
+use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
@@ -1146,6 +1149,60 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertSame('String!', $field->getType()->toString());
         $this->assertSame('From the getter', $field->description);
         $this->assertSame('getter', ($field->resolveFn)(new PropertyWithGetter(), [], null, $this->createMock(ResolveInfo::class)));
+    }
+
+    public function testSourceFieldsOfTheParentComeAfterThoseOfTheClass(): void
+    {
+        $this->assertSame(['field', 'foo', 'bar', 'baz'], array_keys($this->getFieldsBuilder()->getFields(new AttributesTestType())));
+    }
+
+    public function testAMethodAndAPropertyOfOneNameKeepTheirOwnAttributes(): void
+    {
+        $fields = $this->getFieldsBuilder()->getSelfFields(MethodNamedAsAProperty::class);
+
+        $this->assertSame(['fromProperty', 'fromMethod'], array_keys($fields));
+        $resolveInfo = $this->createStub(ResolveInfo::class);
+        $this->assertSame('text', ($fields['fromProperty']->resolveFn)(new MethodNamedAsAProperty(), [], null, $resolveInfo));
+
+        $this->expectException(MissingAuthorizationException::class);
+        ($fields['fromMethod']->resolveFn)(new MethodNamedAsAProperty(), [], null, $resolveInfo);
+    }
+
+    public function testAttributesOfPackagesThatAreNotInstalledAreSkipped(): void
+    {
+        $fields = $this->getFieldsBuilder()->getSelfFields(NotInstalledAttributes::class);
+
+        $this->assertSame(['text', 'length'], array_keys($fields));
+        $this->assertSame('ID!', $fields['length']->getArg('of')?->getType()->toString());
+    }
+}
+
+class MethodNamedAsAProperty
+{
+    #[Field(name: 'fromProperty')]
+    public string $text = 'text';
+
+    #[Field(name: 'fromMethod')]
+    #[Logged]
+    public function text(): string
+    {
+        return 'text';
+    }
+}
+
+#[NotInstalled]
+#[Type]
+class NotInstalledAttributes
+{
+    #[NotInstalled]
+    #[Field]
+    public string $text = '';
+
+    #[NotInstalled]
+    #[Field]
+    public function getLength(#[NotInstalled] #[UseInputType(inputType: 'ID!')] string $of): int
+    {
+        return 0;
     }
 }
 

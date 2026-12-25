@@ -12,10 +12,8 @@ use ReflectionProperty;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
@@ -74,7 +72,6 @@ final class RemovedInV9Test extends TestCase
     public function testTypesThatExtensionsMustNameAreNotTagged(): void
     {
         $types = [
-            TypeInterface::class,
             MiddlewareAnnotations::class,
             ParameterAnnotations::class,
         ];
@@ -128,7 +125,6 @@ final class RemovedInV9Test extends TestCase
     private function directiveRegistry(): DirectiveRegistry
     {
         return new DirectiveRegistry(
-            new AnnotationReader(),
             new DirectiveClassFinder(new StaticClassFinder([]), new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter()))),
         );
     }
@@ -140,7 +136,6 @@ final class RemovedInV9Test extends TestCase
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             new TypeRegistry(),
-            new AnnotationReader(),
         );
     }
 }

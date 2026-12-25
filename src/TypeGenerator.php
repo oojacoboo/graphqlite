@@ -22,7 +22,6 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
-use function assert;
 use function class_implements;
 use function get_parent_class;
 use function gettype;
@@ -49,7 +48,6 @@ class TypeGenerator
 
     /** Built by {@see SchemaFactory}. */
     public function __construct(
-        private AnnotationReader $annotationReader,
         private NamingStrategyInterface $namingStrategy,
         private TypeRegistry $typeRegistry,
         private ContainerInterface $container,
@@ -73,17 +71,11 @@ class TypeGenerator
     {
         $refTypeClass = new ReflectionClass($annotatedObjectClassName);
 
-        $typeField = $this->annotationReader->getTypeAnnotation($refTypeClass);
+        $typeField = AttributeReader::first($refTypeClass, TypeAnnotation::class);
 
         if ($typeField === null) {
             throw MissingAnnotationException::missingTypeException($annotatedObjectClassName);
         }
-
-        // AnnotationReader::getTypeAnnotation only resolves #[Type] attributes, so the concrete
-        // Type class is the only possible implementation of TypeInterface returned here. The
-        // narrower type grants access to the Type-specific description API without widening
-        // TypeInterface (which would be a BC break for external implementations).
-        assert($typeField instanceof TypeAnnotation);
 
         $typeName = $this->namingStrategy->getOutputTypeName($refTypeClass->getName(), $typeField);
 
@@ -91,12 +83,13 @@ class TypeGenerator
             return $this->typeRegistry->getMutableInterface($typeName);
         }
 
+        $className = $typeField->getClass() ?? $refTypeClass->getName();
         if (! $typeField->isSelfType()) {
             if (! $refTypeClass->isInstantiable()) {
-                throw new GraphQLRuntimeException('Class "' . $annotatedObjectClassName . '" annotated with @Type(class="' . $typeField->getClass() . '") must be instantiable.');
+                throw new GraphQLRuntimeException('Class "' . $annotatedObjectClassName . '" annotated with @Type(class="' . $className . '") must be instantiable.');
             }
             $annotatedObject = $this->container->get($annotatedObjectClassName);
-            $isInterface = interface_exists($typeField->getClass());
+            $isInterface = interface_exists($className);
         } else {
             $annotatedObject = null;
             $isInterface = $refTypeClass->isInterface();
@@ -112,9 +105,9 @@ class TypeGenerator
         }
 
         if ($isInterface) {
-            $type = $this->createInterfaceType($typeName, $typeField->getClass(), $annotatedObject);
+            $type = $this->createInterfaceType($typeName, $className, $annotatedObject);
         } else {
-            $type = $this->createObjectType($typeName, $typeField->getClass(), $annotatedObject, $typeField->isDefault());
+            $type = $this->createObjectType($typeName, $className, $annotatedObject, $typeField->isDefault());
         }
 
         if ($resolvedDescription !== null) {
@@ -226,7 +219,7 @@ class TypeGenerator
     {
         $refTypeClass = new ReflectionClass($annotatedObject);
 
-        $extendTypeAnnotation = $this->annotationReader->getExtendTypeAnnotation($refTypeClass);
+        $extendTypeAnnotation = AttributeReader::first($refTypeClass, ExtendType::class);
 
         if ($extendTypeAnnotation === null) {
             throw MissingAnnotationException::missingExtendTypeException();

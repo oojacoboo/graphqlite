@@ -8,7 +8,7 @@ use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionEnumUnitCase;
-use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
@@ -42,10 +42,8 @@ final class DirectiveRegistry
         WebonyxDirective::SPECIFIED_BY_NAME,
     ];
 
-    public function __construct(
-        private readonly AnnotationReader $annotationReader,
-        private readonly DirectiveClassFinder $classFinder,
-    ) {
+    public function __construct(private readonly DirectiveClassFinder $classFinder)
+    {
     }
 
     /** Idempotent. User directives first, so a `builtIn: true` override lands before the bundled copy. */
@@ -160,7 +158,7 @@ final class DirectiveRegistry
     {
         DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::OBJECT);
 
-        return $this->annotationReader->getObjectTypeDirectives($refClass);
+        return AttributeReader::all($refClass, ObjectTypeDirective::class);
     }
 
     /**
@@ -179,7 +177,7 @@ final class DirectiveRegistry
     {
         DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::INPUT_OBJECT);
 
-        return $this->annotationReader->getInputObjectTypeDirectives($refClass);
+        return AttributeReader::all($refClass, InputObjectTypeDirective::class);
     }
 
     /**
@@ -196,7 +194,7 @@ final class DirectiveRegistry
     {
         DirectiveValidator::assertDirectivesUsableAt($refEnum, DirectiveLocation::ENUM);
 
-        return $this->annotationReader->getEnumTypeDirectives($refEnum);
+        return AttributeReader::all($refEnum, EnumTypeDirective::class);
     }
 
     /**
@@ -213,6 +211,6 @@ final class DirectiveRegistry
     {
         DirectiveValidator::assertDirectivesUsableAt($refCase, DirectiveLocation::ENUM_VALUE);
 
-        return $this->annotationReader->getEnumValueDirectives($refCase);
+        return AttributeReader::all($refCase, EnumValueDirective::class);
     }
 }

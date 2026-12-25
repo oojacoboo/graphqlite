@@ -11,19 +11,9 @@ use function sprintf;
 
 class ClassNotFoundException extends InvalidArgumentException
 {
-    public static function couldNotFindClass(string $className): self
+    public static function inAttribute(string $className, string $attribute, string $declaringClass): self
     {
-        return new self(sprintf("Could not autoload class '%s'", $className));
-    }
-
-    public static function wrapException(self $e, string $className): self
-    {
-        return new self($e->getMessage() . " defined in #[Type] attribute of class '" . $className . "'");
-    }
-
-    public static function wrapExceptionForExtendTag(self $e, string $className): self
-    {
-        return new self($e->getMessage() . " defined in #[ExtendType] attribute of class '" . $className . "'");
+        return new self(sprintf("Could not autoload class '%s' defined in #[%s] attribute of class '%s'", $className, $attribute, $declaringClass));
     }
 }
 

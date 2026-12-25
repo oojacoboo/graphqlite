@@ -13,8 +13,8 @@ use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
  * behavior. Implement {@see BehavioralFieldDirective} to wrap the resolver or otherwise act on the
  * field.
  *
- * It extends {@see MiddlewareAnnotationInterface}, so instances are picked up by
- * {@see \TheCodingMachine\GraphQLite\AnnotationReader::getMiddlewareAnnotations()}.
+ * It extends {@see MiddlewareAnnotationInterface}, so it is one of the attributes that a
+ * field descriptor carries.
  */
 interface FieldDirective extends TypeSystemDirective, MiddlewareAnnotationInterface
 {

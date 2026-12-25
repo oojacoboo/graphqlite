@@ -15,7 +15,7 @@ use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Annotations;
 use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Context\Context;
@@ -257,17 +257,15 @@ final class AttributeNamesTest extends AbstractQueryProvider
 
     public function testEveryLookupByNameFindsBothNames(): void
     {
-        $reader = new AnnotationReader();
-
         foreach ([OldNames::class, NewNames::class] as $class) {
             $refClass = new ReflectionClass($class);
             $setTitle = new ReflectionMethod($class, 'setTitle');
 
-            $this->assertInstanceOf(Annotations\ExtendType::class, $reader->getExtendTypeAnnotation($refClass), $class);
-            $this->assertInstanceOf(Annotations\Decorate::class, $reader->getDecorateAnnotation(new ReflectionMethod($class, 'decorate')), $class);
-            $this->assertNotNull(AnnotationReader::named($setTitle->getParameters()[0], Annotations\UseInputType::class), $class);
+            $this->assertInstanceOf(Annotations\ExtendType::class, AttributeReader::first($refClass, Annotations\ExtendType::class), $class);
+            $this->assertInstanceOf(Annotations\Decorate::class, AttributeReader::first(new ReflectionMethod($class, 'decorate'), Annotations\Decorate::class), $class);
+            $this->assertNotNull(AttributeReader::first($setTitle->getParameters()[0], Annotations\UseInputType::class), $class);
             // Whoever asks may use either name as well
-            $this->assertNotNull(AnnotationReader::named($setTitle->getParameters()[0], Attributes\UseInputType::class), $class);
+            $this->assertNotNull(AttributeReader::first($setTitle->getParameters()[0], Attributes\UseInputType::class), $class);
 
             // The type named with #[UseInputType] is published as written, although the setter has a default
             $fields = $this->getFieldsBuilder()->getInputFields($class, 'Names');
@@ -275,13 +273,8 @@ final class AttributeNamesTest extends AbstractQueryProvider
         }
 
         foreach ([OldCase::class, NewCase::class] as $enum) {
-            $this->assertSame('Read', $reader->getEnumValueAnnotation(new ReflectionEnumUnitCase($enum, 'Value'))?->description, $enum);
+            $this->assertSame('Read', AttributeReader::first(new ReflectionEnumUnitCase($enum, 'Value'), Annotations\EnumValue::class)?->description, $enum);
         }
-    }
-
-    public function testASubclassIsStillNotFound(): void
-    {
-        $this->assertNull(AnnotationReader::named(new ReflectionMethod(NewNames::class, 'subclassed'), Annotations\Decorate::class));
     }
 
     /** @param list<string> $rights */
@@ -346,16 +339,6 @@ class NewNames
     public function decorate(): void
     {
     }
-
-    #[OwnDecorate('NamesInput')]
-    public function subclassed(): void
-    {
-    }
-}
-
-#[\Attribute(\Attribute::TARGET_METHOD)]
-class OwnDecorate extends Attributes\Decorate
-{
 }
 
 enum OldCase

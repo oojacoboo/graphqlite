@@ -12,7 +12,6 @@ use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
@@ -234,6 +233,6 @@ final class DirectiveRegistryTest extends TestCase
             new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter())),
         );
 
-        return new DirectiveRegistry(new AnnotationReader(), $finder);
+        return new DirectiveRegistry($finder);
     }
 }

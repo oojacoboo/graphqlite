@@ -3,6 +3,9 @@
 namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 
 use ReflectionClass;
+use TheCodingMachine\GraphQLite\Annotations\ExtendType;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId;
@@ -23,11 +26,11 @@ class CannotMapTypeTraitTest extends AbstractQueryProvider
     public function testAddSourceFieldInfo()
     {
         $class = new ReflectionClass(TestTypeId::class);
-        $sourceFields = $this->getAnnotationReader()->getSourceFields($class);
+        $sourceField = AttributeReader::first($class, SourceField::class);
 
         $e = CannotMapTypeException::createForType('Foo');
-        $e->addSourceFieldInfo($class, $sourceFields[0]);
-        $e->addSourceFieldInfo($class, $sourceFields[0]);
+        $e->addSourceFieldInfo($class, $sourceField);
+        $e->addSourceFieldInfo($class, $sourceField);
 
         $this->assertSame('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
     }
@@ -35,7 +38,7 @@ class CannotMapTypeTraitTest extends AbstractQueryProvider
     public function testAddExtendTypeInfo()
     {
         $class = new ReflectionClass(FooExtendType::class);
-        $extendType = $this->getAnnotationReader()->getExtendTypeAnnotation($class);
+        $extendType = AttributeReader::first($class, ExtendType::class);
 
         $e = CannotMapTypeException::createForType('Foo');
         $e->addExtendTypeInfo($class, $extendType);

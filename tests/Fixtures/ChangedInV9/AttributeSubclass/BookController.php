@@ -20,4 +20,10 @@ class BookController
     {
         return new Book();
     }
+
+    #[Mutation]
+    public function saveBook(Book $book): Book
+    {
+        return $book;
+    }
 }

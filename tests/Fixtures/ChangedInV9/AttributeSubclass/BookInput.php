@@ -17,13 +17,13 @@ class BookInput
     {
     }
 
-    // Optional in GraphQLite 9 too
+    // Optional, because the type it names is
     #[Field]
     public function setSubtitle(#[ApiInputType(inputType: 'String')] string $subtitle = 'none'): void
     {
     }
 
-    // Required in GraphQLite 9 too
+    // Required without a PHP default as well
     #[Field]
     public function setGenre(#[ApiInputType(inputType: 'String!')] string $genre): void
     {

@@ -17,12 +17,13 @@ use function array_map;
 final class AttributeReader
 {
     /**
-     * @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      * @param class-string<T> $attributeClass
      *
      * @return list<T>
      *
      * @template T of object
+     * @template C of object
      */
     public static function all(
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
@@ -37,12 +38,13 @@ final class AttributeReader
     /**
      * The first one, building no other
      *
-     * @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      * @param class-string<T> $attributeClass
      *
      * @return T|null
      *
      * @template T of object
+     * @template C of object
      */
     public static function first(
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,

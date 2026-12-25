@@ -81,7 +81,6 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
     public function testQueryRemovedByASubclassOfFieldsBuilderIsNotFound(): void
     {
         $fieldsBuilder = new class (
-            $this->getAnnotationReader(),
             $this->getTypeMapper(),
             $this->getArgumentResolver(),
             $this->getTypeResolver(),

@@ -8,7 +8,6 @@ use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
@@ -78,6 +77,6 @@ final class BuiltInDirectivesTest extends TestCase
             new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter())),
         );
 
-        return new DirectiveRegistry(new AnnotationReader(), $finder);
+        return new DirectiveRegistry($finder);
     }
 }

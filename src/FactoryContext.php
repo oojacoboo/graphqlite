@@ -21,7 +21,6 @@ use TheCodingMachine\GraphQLite\Types\TypeResolver;
 final readonly class FactoryContext
 {
     public function __construct(
-        public AnnotationReader $annotationReader,
         public TypeResolver $typeResolver,
         public NamingStrategyInterface $namingStrategy,
         public TypeRegistry $typeRegistry,

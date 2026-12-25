@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\Security;
 
 #[SourceField(name: 'baz')]
 class ParentType {
@@ -18,9 +17,11 @@ class ParentType {
 #[SourceField(name: 'bar')]
 class TestType extends ParentType
 {
+    public string $foo = '';
+    public string $bar = '';
+    public string $baz = '';
+
     #[Field]
-    #[Security('foo')]
-    #[Security(expression: 'bar=42', failWith: null)]
     public function getField(): string {
         return '';
     }

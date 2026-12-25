@@ -92,11 +92,9 @@ class TypeGeneratorTest extends AbstractQueryProvider
         ]);
 
         $directiveRegistry = new DirectiveRegistry(
-            $this->getAnnotationReader(),
             new DirectiveClassFinder(new StaticClassFinder([]), $this->getClassFinderComputedCache()),
         );
         $typeGenerator = new TypeGenerator(
-            $this->getAnnotationReader(),
             new NamingStrategy(),
             $typeRegistry,
             $container,

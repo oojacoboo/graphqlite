@@ -9,15 +9,20 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiFactory
 
 class BookFactory
 {
-    #[ApiFactory]
+    #[ApiFactory(name: 'NewBookInput')]
     public function createBook(string $title): Book
     {
-        return new Book();
+        $book = new Book();
+        $book->title = $title;
+
+        return $book;
     }
 
-    #[ApiDecorate(inputTypeName: 'BookInput')]
-    public function decorateBook(Book $book, string $title): Book
+    #[ApiDecorate(inputTypeName: 'NewBookInput')]
+    public function decorateBook(Book $book, int $volume): Book
     {
+        $book->title .= ' ' . $volume;
+
         return $book;
     }
 }

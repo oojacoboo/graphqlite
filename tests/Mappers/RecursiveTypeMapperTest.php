@@ -16,7 +16,6 @@ use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
@@ -62,7 +61,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $this->assertNull($typeMapper->mapClassToType(ClassC::class));
@@ -87,7 +85,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $this->assertSame($objectType, $recursiveTypeMapper->mapNameToType('Foobar'));
@@ -117,7 +114,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $this->expectException(CannotMapTypeException::class);
@@ -190,7 +186,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $this->expectException(DuplicateMappingException::class);
@@ -210,7 +205,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $this->expectException(TypeNotFoundException::class);
@@ -237,7 +231,6 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             new TypeRegistry(),
-            new AnnotationReader(),
         );
     }
 
@@ -295,14 +288,13 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
         $typeGenerator = $this->getTypeGenerator();
         $inputTypeGenerator = $this->getInputTypeGenerator();
 
-        $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\Integration'), $typeGenerator, $inputTypeGenerator, $this->getInputTypeUtils(), $this->getRegistry(), new \TheCodingMachine\GraphQLite\AnnotationReader(), new NamingStrategy(), $this->getTypeMapper(), $this->getClassFinderComputedCache());
+        $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\Integration'), $typeGenerator, $inputTypeGenerator, $this->getInputTypeUtils(), $this->getRegistry(), new NamingStrategy(), $this->getTypeMapper(), $this->getClassFinderComputedCache());
 
         $recursiveTypeMapper = new RecursiveTypeMapper(
             $mapper,
             new NamingStrategy(),
             new Psr16Cache(new ArrayAdapter()),
             $this->getTypeRegistry(),
-            $this->getAnnotationReader(),
         );
 
         $type = $recursiveTypeMapper->mapNameToType('FilterInput');

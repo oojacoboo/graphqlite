@@ -30,7 +30,6 @@ final class StaticClassListTypeMapperFactory implements TypeMapperFactoryInterfa
             $context->inputTypeGenerator,
             $context->inputTypeUtils,
             $context->container,
-            $context->annotationReader,
             $context->namingStrategy,
             $context->recursiveTypeMapper,
             $context->classFinderComputedCache,

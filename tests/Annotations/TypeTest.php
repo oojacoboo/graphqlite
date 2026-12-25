@@ -2,34 +2,37 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 
+use Error;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 class TypeTest extends TestCase
 {
-    public function testException(): void
+    public function testATypeIsItsOwnClassUnlessItNamesOne(): void
     {
-        $type = new Type([]);
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Empty class for #[Type] attribute. You MUST create the Type attribute object using the GraphQLite AnnotationReader');
-        $type->getClass();
+        $type = new Type();
+        $this->assertNull($type->getClass());
+        $this->assertTrue($type->isSelfType());
+
+        // The class scan looks for the class
+        $type = new Type(class: '\App\Missing');
+        $this->assertSame('App\Missing', $type->getClass());
+        $this->assertFalse($type->isSelfType());
     }
 
-    public function testExternal(): void
+    public function testExternalIsNotAnArgument(): void
     {
-        $type = new Type(['external'=>true]);
-        $this->assertSame(false, $type->isSelfType());
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Unknown named parameter $external');
+        new Type(...['external' => true]);
     }
 
-    public function testException2()
+    public function testExternalIsRefusedInTheArray(): void
     {
-        $type = new Type(['default'=>false]);
         $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage('Problem in attribute #[Type] for interface "TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface": you cannot use the default="false" attribute on interfaces');
-        $type->setClass(FooInterface::class);
+        $this->expectExceptionMessage('#[Type(external: ...)] was removed in GraphQLite 9. Remove it: a type is external when it names a class.');
+        new Type(['external' => false]);
     }
 
     public function testDescriptionDefaultsToNull(): void

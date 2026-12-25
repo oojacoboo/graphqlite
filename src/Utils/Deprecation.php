@@ -17,8 +17,6 @@ use function interface_exists;
 use function preg_replace;
 use function sprintf;
 use function str_starts_with;
-use function strrpos;
-use function substr;
 use function trigger_error;
 
 use const E_USER_DEPRECATED;
@@ -127,12 +125,6 @@ final class Deprecation
             'Attributes of class "%s" were asked for, which does not exist. GraphQLite 9 throws. Check class_exists() first.',
             $className,
         ));
-    }
-
-    /** The name of an attribute as it is written on an element */
-    public static function shortName(string $className): string
-    {
-        return substr($className, (int) strrpos('\\' . $className, '\\'));
     }
 
     /** Lets every notice be raised again, for tests. */

@@ -11,10 +11,13 @@ use Kcs\ClassFinder\Finder\ComposerFinder;
 use phpDocumentor\Reflection\TypeResolver as PhpDocumentorTypeResolver;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use ReflectionParameter;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
-use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
@@ -145,9 +148,10 @@ abstract class AbstractQueryProvider extends TestCase
         return $this->getFactoryContext()->container;
     }
 
-    protected function getAnnotationReader(): AnnotationReader
+    /** What FieldsBuilder gives to a parameter middleware for this parameter */
+    protected static function getParameterAnnotations(ReflectionParameter $parameter): ParameterAnnotations
     {
-        return $this->getFactoryContext()->annotationReader;
+        return new ParameterAnnotations(AttributeReader::all($parameter, ParameterAnnotationInterface::class), $parameter);
     }
 
     protected function getParameterMiddlewarePipe(): ParameterMiddlewarePipe

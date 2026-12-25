@@ -81,6 +81,21 @@ class NamingStrategyTest extends TestCase
         $this->assertSame('foo', $name);
     }
 
+    public function testATypeThatIsItsOwnClassKeepsItsSuffix(): void
+    {
+        $this->assertSame('FooType', (new NamingStrategy())->getOutputTypeName('App\\FooType', new Type()));
+    }
+
+    public function testAnExternalTypeIsNamedAfterItselfWithTheSuffixAndElseAfterItsTarget(): void
+    {
+        $namingStrategy = new NamingStrategy();
+        $type = new Type(class: TestObject::class);
+
+        $this->assertSame('Foo', $namingStrategy->getOutputTypeName('App\\FooType', $type));
+        $this->assertSame('TestObject', $namingStrategy->getOutputTypeName('App\\Description', $type));
+        $this->assertSame('TestObject', $namingStrategy->getOutputTypeName('Description', $type));
+    }
+
     public function testGetUnionTypeName(): void
     {
         $namingStrategy = new NamingStrategy();

@@ -7,12 +7,11 @@ namespace TheCodingMachine\GraphQLite\Tests\Annotations;
 use Attribute;
 use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use stdClass;
-use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
 use TheCodingMachine\GraphQLite\Annotations\Decorate;
+use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Factory;
 use TheCodingMachine\GraphQLite\Annotations\FailWith;
@@ -31,15 +30,14 @@ use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
+use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 
 /** The forms of the attributes that GraphQLite 9 refuses raise a notice; what the notice recommends raises none. */
-final class DeprecatedFormsTest extends TestCase
+final class DeprecatedFormsTest extends AbstractQueryProvider
 {
     use CollectsDeprecations;
-
-    private const EXTERNAL = '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it names a class.';
-    private const EXTERNAL_FALSE = '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type that names no class is its own class.';
 
     /**
      * @param Closure(): object $deprecated
@@ -224,16 +222,6 @@ final class DeprecatedFormsTest extends TestCase
     /** @return iterable<string, array{Closure(): object, list<string>}> */
     public static function provideRefusedArguments(): iterable
     {
-        yield 'external' => [static fn () => new Type(class: stdClass::class, external: true), [self::EXTERNAL]];
-        yield 'external in the array' => [static fn () => new Type(['external' => false]), [self::EXTERNAL]];
-        yield 'external in the array with a class' => [
-            static fn () => new Type(['class' => stdClass::class, 'external' => true]),
-            [self::EXTERNAL, self::arrayNotice('Type', 'class: ...')],
-        ];
-        yield 'external: false with a class' => [
-            static fn () => new Type(class: stdClass::class, external: false),
-            [self::EXTERNAL_FALSE],
-        ];
         yield 'for on Autowire' => [static fn () => new Autowire(for: '$mailer'), [self::forNotice('Autowire', 'mailer')]];
         yield 'for on Autowire with an identifier' => [
             static fn () => new Autowire('app.mailer', for: '$mailer'),
@@ -314,41 +302,46 @@ final class DeprecatedFormsTest extends TestCase
 
     public function testParameterAttributeOnAMethod(): void
     {
-        $reader = new AnnotationReader();
-        $read = static fn (string $method): array => $reader->getParameterAnnotationsPerParameter(
-            (new ReflectionMethod(ValidatedController::class, $method))->getParameters(),
-        );
+        $fieldsBuilder = $this->getFieldsBuilder();
+        $read = static fn (object|string $controller, string $method): array => $fieldsBuilder->getParameters(new ReflectionMethod($controller, $method));
 
-        $annotations = [];
+        $parameters = [];
         $this->assertSame(
             [
-                "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. Found attribute '" . Validated::class
-                . "' over '" . ValidatedController::class . ":onMethod'. Please target annotation to the parameter '\$email' instead. "
+                "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. Found attribute '" . Hidden::class
+                . "' over '" . HidingController::class . ":onMethod'. Please target annotation to the parameter '\$email' instead. "
                 . 'GraphQLite 9 no longer reads it there, so a validation or default it adds would stop working.',
             ],
-            $this->collectDeprecations(static function () use ($read, &$annotations): void {
-                $annotations = $read('onMethod');
+            $this->collectDeprecations(static function () use ($read, &$parameters): void {
+                $parameters = $read(HidingController::class, 'onMethod');
             }),
         );
-        $this->assertCount(1, $annotations['email']->getAnnotationsByType(Validated::class));
+        $this->assertInstanceOf(DefaultValueParameter::class, $parameters['email']);
 
         $anonymous = new class {
-            #[Validated]
-            public function onMethod(string $email): void
+            #[Hidden]
+            public function onMethod(string $email = ''): void
             {
             }
         };
         $this->assertStringContainsString(
             "over 'class@anonymous:onMethod'. Please",
-            $this->collectDeprecations(static fn () => $reader->getParameterAnnotationsPerParameter(
-                (new ReflectionMethod($anonymous, 'onMethod'))->getParameters(),
-            ))[0],
+            $this->collectDeprecations(static fn () => $read($anonymous, 'onMethod'))[0],
         );
 
-        $this->assertSame([], $this->collectDeprecations(static function () use ($read, &$annotations): void {
-            $annotations = $read('onParameter');
+        $this->assertSame([], $this->collectDeprecations(static function () use ($read, &$parameters): void {
+            $parameters = $read(HidingController::class, 'onParameter');
         }));
-        $this->assertCount(1, $annotations['email']->getAnnotationsByType(Validated::class));
+        $this->assertInstanceOf(DefaultValueParameter::class, $parameters['email']);
+    }
+
+    public function testParameterAttributeOnAMethodHasToNameAParameter(): void
+    {
+        $method = new ReflectionMethod(HidingController::class, 'withoutTheParameter');
+
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Parameter "email" declared in annotation "' . Hidden::class . '" of method "' . HidingController::class . '::withoutTheParameter()" does not exist.');
+        $this->getFieldsBuilder()->getParameters($method);
     }
 
     private static function arrayNotice(string $attribute, string $arguments): string
@@ -368,7 +361,7 @@ class PublicQuery extends Query
 }
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
-class Validated implements ParameterAnnotationInterface
+class Hidden extends HideParameter
 {
     public function getTarget(): string
     {
@@ -376,14 +369,19 @@ class Validated implements ParameterAnnotationInterface
     }
 }
 
-class ValidatedController
+class HidingController
 {
-    #[Validated]
-    public function onMethod(string $email): void
+    #[Hidden]
+    public function onMethod(string $email = ''): void
     {
     }
 
-    public function onParameter(#[Validated] string $email): void
+    public function onParameter(#[Hidden] string $email = ''): void
+    {
+    }
+
+    #[Hidden]
+    public function withoutTheParameter(string $name = ''): void
     {
     }
 }

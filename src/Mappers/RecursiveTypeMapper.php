@@ -14,7 +14,8 @@ use GraphQL\Type\Definition\Type;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
 use RuntimeException;
-use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\NamingStrategyInterface;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\InterfaceFromObjectType;
@@ -73,7 +74,6 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         private NamingStrategyInterface $namingStrategy,
         private CacheInterface|null $cache,
         private TypeRegistry $typeRegistry,
-        private AnnotationReader $annotationReader,
     ) {
     }
 
@@ -456,7 +456,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         $typeNames = [];
         foreach ($this->typeMapper->getSupportedClasses() as $supportedClass) {
             $refClass = new ReflectionClass($supportedClass);
-            if ($this->annotationReader->getInputAnnotations($refClass)) {
+            if (AttributeReader::first($refClass, Input::class) !== null) {
                 $type = $this->mapClassToInputType($supportedClass);
             } elseif (isset($this->getHierarchy()['implemented'][$supportedClass])) {
                 $type = $this->mapClassToType($supportedClass);

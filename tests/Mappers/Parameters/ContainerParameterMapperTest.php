@@ -31,7 +31,7 @@ class ContainerParameterMapperTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$parameter])['foo'],
+            self::getParameterAnnotations($parameter),
             new class implements ParameterHandlerInterface {
                 public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations): ParameterInterface
                 {

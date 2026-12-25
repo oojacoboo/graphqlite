@@ -24,15 +24,20 @@ use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\MisplacedAccessAttributeException;
+use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Annotations\Input;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
+use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
@@ -63,8 +68,10 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
 
+use function array_diff_key;
 use function array_filter;
 use function array_key_exists;
+use function array_key_first;
 use function array_shift;
 use function array_slice;
 use function assert;
@@ -95,7 +102,6 @@ class FieldsBuilder
      * @param list<InputFieldMiddlewareInterface> $inputFieldMiddlewares In this order; the first wraps the resolver innermost
      */
     public function __construct(
-        private readonly AnnotationReader $annotationReader,
         private readonly RecursiveTypeMapperInterface $recursiveTypeMapper,
         private readonly ArgumentResolver $argumentResolver,
         private readonly TypeResolver $typeResolver,
@@ -169,7 +175,7 @@ class FieldsBuilder
         $names = [];
 
         foreach ($refClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            foreach ($this->annotationReader->getMethodAnnotations($refMethod, $operation->attributeClass()) as $annotation) {
+            foreach (AttributeReader::all($refMethod, $operation->attributeClass()) as $annotation) {
                 $names[] = $this->getDeclaredName($annotation, $refMethod);
             }
         }
@@ -360,7 +366,7 @@ class FieldsBuilder
                 return $className;
             }
 
-            foreach ($this->annotationReader->getInputAnnotations($refClass) as $input) {
+            foreach (AttributeReader::all($refClass, Input::class) as $input) {
                 if ($input->isDefault()) {
                     return $className;
                 }
@@ -421,11 +427,7 @@ class FieldsBuilder
      */
     private function getAnnotationsForType(ReflectionMethod|ReflectionProperty $member, string $annotationName, string|null $typeName): array
     {
-        $annotations = $member instanceof ReflectionMethod
-            ? $this->annotationReader->getMethodAnnotations($member, $annotationName)
-            : $this->annotationReader->getPropertyAnnotations($member, $annotationName);
-
-        return array_filter($annotations, static function (AbstractGraphQLElement $annotation) use ($typeName): bool {
+        return array_filter(AttributeReader::all($member, $annotationName), static function (AbstractGraphQLElement $annotation) use ($typeName): bool {
             $for = $annotation instanceof Field ? $annotation->getFor() : null;
 
             return ! $typeName || ! $for || in_array($typeName, $for);
@@ -471,7 +473,7 @@ class FieldsBuilder
             }
 
             $descriptor = $this->describeField($member, $annotation, $name, $type, is_string($controller) ? null : $controller, $passesSource);
-            $field = $this->buildField($descriptor, $this->annotationReader->getMiddlewareAnnotations($member));
+            $field = $this->buildField($descriptor, $this->getMiddlewareAnnotations($member));
             if ($field === null) {
                 continue;
             }
@@ -565,7 +567,7 @@ class FieldsBuilder
     private function getFieldsFromSourceFields(object|string $controller): array
     {
         $refClass = new ReflectionClass($controller);
-        $sourceFields = $this->annotationReader->getSourceFields($refClass);
+        $sourceFields = $this->getSourceFields($refClass);
         if ($controller instanceof FromSourceFieldsInterface) {
             $sourceFields = [...$sourceFields, ...$controller->getSourceFields()];
         }
@@ -630,6 +632,21 @@ class FieldsBuilder
     }
 
     /**
+     * The #[SourceField] and #[MagicField] attributes of a type class, then those of its parents
+     *
+     * @param ReflectionClass<object> $refClass
+     *
+     * @return list<SourceFieldInterface>
+     */
+    private function getSourceFields(ReflectionClass $refClass): array
+    {
+        $sourceFields = AttributeReader::all($refClass, SourceFieldInterface::class);
+        $parent = $refClass->getParentClass();
+
+        return $parent === false ? $sourceFields : [...$sourceFields, ...$this->getSourceFields($parent)];
+    }
+
+    /**
      * The class whose members the #[SourceField] attributes of a type class name
      *
      * @param ReflectionClass<object> $refClass
@@ -641,12 +658,12 @@ class FieldsBuilder
      */
     private function getSourceClass(ReflectionClass $refClass): string
     {
-        $type = $this->annotationReader->getTypeAnnotation($refClass);
+        $type = AttributeReader::first($refClass, TypeAnnotation::class);
         if ($type !== null) {
-            return $type->getClass();
+            return $type->getClass() ?? $refClass->getName();
         }
 
-        $extendType = $this->annotationReader->getExtendTypeAnnotation($refClass);
+        $extendType = AttributeReader::first($refClass, ExtendType::class);
         if ($extendType === null) {
             throw MissingAnnotationException::missingTypeExceptionToUseSourceField();
         }
@@ -682,12 +699,12 @@ class FieldsBuilder
             return $proxyRefClass->getMethod($magicGet);
         }
 
-        $typeField = $this->annotationReader->getTypeAnnotation($proxyRefClass);
+        $typeField = AttributeReader::first($proxyRefClass, TypeAnnotation::class);
         if ($typeField === null) {
             throw MissingAnnotationException::missingTypeException($proxyRefClass->getName());
         }
 
-        $sourceClassName = $typeField->getClass();
+        $sourceClassName = $typeField->getClass() ?? $proxyRefClass->getName();
         $sourceRefClass = new ReflectionClass($sourceClassName);
         if (! $sourceRefClass->hasMethod($magicGet)) {
             throw MissingMagicGetException::cannotFindMagicGet($sourceClassName);
@@ -792,11 +809,10 @@ class FieldsBuilder
             $docBlockTypes[$variableName] = $paramTag->getType();
         }
 
-        $parameterAnnotationsPerParameter = $this->annotationReader->getParameterAnnotationsPerParameter($refParameters);
+        $parameterAnnotationsPerParameter = $this->getParameterAnnotationsPerParameter($refParameters);
 
         foreach ($refParameters as $parameter) {
-            $parameterAnnotations = $parameterAnnotationsPerParameter[$parameter->getName()]
-                ?? new ParameterAnnotations([]);
+            $parameterAnnotations = $parameterAnnotationsPerParameter[$parameter->getName()];
 
             if (! empty($additionalParameterAnnotations[$parameter->getName()])) {
                 $parameterAnnotations->merge($additionalParameterAnnotations[$parameter->getName()]);
@@ -835,6 +851,56 @@ class FieldsBuilder
         }
 
         return $args;
+    }
+
+    private function getMiddlewareAnnotations(ReflectionMethod|ReflectionProperty $member): MiddlewareAnnotations
+    {
+        return new MiddlewareAnnotations(AttributeReader::all($member, MiddlewareAnnotationInterface::class), $member);
+    }
+
+    /**
+     * The attributes of each parameter, first those that the method carries for it
+     *
+     * @param non-empty-array<ReflectionParameter> $refParameters
+     *
+     * @return array<string, ParameterAnnotations>
+     *
+     * @throws InvalidParameterException
+     */
+    private function getParameterAnnotationsPerParameter(array $refParameters): array
+    {
+        $method = reset($refParameters)->getDeclaringFunction();
+        assert($method instanceof ReflectionMethod);
+
+        /** @var array<string, non-empty-list<ParameterAnnotationInterface>> $onMethod */
+        $onMethod = [];
+        foreach (AttributeReader::all($method, ParameterAnnotationInterface::class) as $annotation) {
+            Deprecation::once(
+                "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. " .
+                "Found attribute '" . $annotation::class .
+                "' over '" . $method->getDeclaringClass()->getName() . ':' . $method->getName() . "'. " .
+                "Please target annotation to the parameter '$" . $annotation->getTarget() . "' instead. " .
+                'GraphQLite 9 no longer reads it there, so a validation or default it adds would stop working.',
+            );
+
+            $onMethod[$annotation->getTarget()][] = $annotation;
+        }
+
+        $annotationsPerParameter = [];
+        foreach ($refParameters as $refParameter) {
+            $name = $refParameter->getName();
+            $annotationsPerParameter[$name] = new ParameterAnnotations(
+                [...$onMethod[$name] ?? [], ...AttributeReader::all($refParameter, ParameterAnnotationInterface::class)],
+                $refParameter,
+            );
+        }
+
+        $unknownName = array_key_first(array_diff_key($onMethod, $annotationsPerParameter));
+        if ($unknownName !== null) {
+            throw InvalidParameterException::parameterNotFound($unknownName, $onMethod[$unknownName][0]::class, $method);
+        }
+
+        return $annotationsPerParameter;
     }
 
     private static function getDocBlockDescription(DocBlock $docBlock): string
@@ -883,7 +949,7 @@ class FieldsBuilder
                 continue;
             }
 
-            $field = $this->buildInputField($descriptor, $this->annotationReader->getMiddlewareAnnotations($member));
+            $field = $this->buildInputField($descriptor, $this->getMiddlewareAnnotations($member));
             if ($field === null) {
                 continue;
             }
@@ -1029,23 +1095,7 @@ class FieldsBuilder
     {
         foreach ($parameters as $parameter) {
             if ($parameter->getName() === $name) {
-                if (! $parameter->isDefaultValueAvailable() || AnnotationReader::named($parameter, UseInputType::class) !== null) {
-                    return false;
-                }
-
-                foreach (AnnotationReader::namesOf($parameter, UseInputType::class) as $attribute) {
-                    Deprecation::once(sprintf(
-                        '#[%s] on parameter $%s of %s::%s() extends #[UseInputType] and names a type that is not null, but the field '
-                        . 'is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so '
-                        . 'the field becomes required. Name the type without "!" to keep it optional.',
-                        Deprecation::shortName($attribute),
-                        $name,
-                        $parameter->getDeclaringClass()?->getName(),
-                        $parameter->getDeclaringFunction()->getName(),
-                    ));
-                }
-
-                return true;
+                return $parameter->isDefaultValueAvailable() && AttributeReader::first($parameter, UseInputType::class) === null;
             }
         }
 

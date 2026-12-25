@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite;
 
 use TheCodingMachine\GraphQLite\Annotations\Factory;
 use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
+use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
 use function implode;
@@ -43,29 +43,20 @@ class NamingStrategy implements NamingStrategyInterface
     /**
      * Returns the GraphQL output object type name based on the type className and the Type annotation.
      */
-    public function getOutputTypeName(string $typeClassName, TypeInterface $type): string
+    public function getOutputTypeName(string $typeClassName, Type $type): string
     {
         $name = $type->getName();
         if ($name !== null) {
             return $name;
         }
 
-        $prevPos = strrpos($typeClassName, '\\');
-        if ($prevPos) {
-            $typeClassName = substr($typeClassName, $prevPos + 1);
-        }
         // By default, if the class name ends with Type, let's take the name of the class for the type
         if (! $type->isSelfType() && str_ends_with($typeClassName, 'Type')) {
-            return substr($typeClassName, 0, -4);
-        }
-        // Else, let's take the name of the targeted class
-        $typeClassName = $type->getClass();
-        $prevPos       = strrpos($typeClassName, '\\');
-        if ($prevPos) {
-            $typeClassName = substr($typeClassName, $prevPos + 1);
+            return substr(self::shortName($typeClassName), 0, -4);
         }
 
-        return $typeClassName;
+        // Else, let's take the name of the targeted class
+        return self::shortName($type->getClass() ?? $typeClassName);
     }
 
     public function getInputTypeName(string $className, Input|Factory $input): string
@@ -74,16 +65,16 @@ class NamingStrategy implements NamingStrategyInterface
         if ($inputTypeName !== null) {
             return $inputTypeName;
         }
-        $prevPos = strrpos($className, '\\');
-        if ($prevPos) {
-            $className = substr($className, $prevPos + 1);
-        }
 
-        if (str_ends_with($className, 'Input')) {
-            return $className;
-        }
+        $className = self::shortName($className);
 
-        return $className . 'Input';
+        return str_ends_with($className, 'Input') ? $className : $className . 'Input';
+    }
+
+    /** The name of a class without its namespace */
+    private static function shortName(string $className): string
+    {
+        return substr($className, (int) strrpos('\\' . $className, '\\'));
     }
 
     /**

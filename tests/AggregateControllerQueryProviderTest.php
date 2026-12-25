@@ -74,7 +74,6 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
         $controller = new TestController();
         $container = new LazyContainer([TestController::class => static fn () => $controller]);
         $arguments = [
-            $this->getAnnotationReader(),
             $this->getTypeMapper(),
             $this->getArgumentResolver(),
             $this->getTypeResolver(),

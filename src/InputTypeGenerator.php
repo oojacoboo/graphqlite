@@ -9,6 +9,7 @@ use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
+use TheCodingMachine\GraphQLite\Annotations\Factory;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\InputType;
@@ -36,7 +37,6 @@ class InputTypeGenerator
         private InputTypeUtils $inputTypeUtils,
         private FieldsBuilder $fieldsBuilder,
         private InputTypeValidatorInterface|null $inputTypeValidator,
-        private AnnotationReader $annotationReader,
         private DocBlockFactory $docBlockFactory,
         private DescriptionResolver $descriptionResolver,
         private DirectiveApplier $directiveApplier,
@@ -87,7 +87,7 @@ class InputTypeGenerator
      */
     private function resolveFactoryDescription(ReflectionMethod $method): string|null
     {
-        $factoryAnnotation = $this->annotationReader->getFactoryAnnotation($method);
+        $factoryAnnotation = AttributeReader::first($method, Factory::class);
         $explicit = $factoryAnnotation?->getDescription();
 
         $docblockDerived = null;

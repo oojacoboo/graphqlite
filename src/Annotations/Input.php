@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use RuntimeException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
@@ -17,11 +16,8 @@ use function class_alias;
  * this is exposed via this input type.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-class Input implements TypeInterface
+class Input
 {
-    /** @var class-string<object>|null */
-    private string|null $class = null;
-
     private string|null $name = null;
 
     private bool $default;
@@ -47,32 +43,6 @@ class Input implements TypeInterface
     }
 
     /**
-     * Returns the fully qualified class name of the targeted class.
-     *
-     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
-     *
-     * @return class-string<object>
-     */
-    public function getClass(): string
-    {
-        if ($this->class === null) {
-            throw new RuntimeException('Empty class for #[Input] attribute. You MUST create the Input attribute object using the GraphQLite AnnotationReader');
-        }
-
-        return $this->class;
-    }
-
-    /**
-     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
-     *
-     * @param class-string<object> $className
-     */
-    public function setClass(string $className): void
-    {
-        $this->class = $className;
-    }
-
-    /**
      * Returns the GraphQL input name for this type.
      */
     public function getName(): string|null
@@ -94,17 +64,6 @@ class Input implements TypeInterface
     public function getDescription(): string|null
     {
         return $this->description;
-    }
-
-    /**
-     * By default there isn't support for defining the type outside
-     * This is used by the #[Type] attribute with the "external" attribute.
-     *
-     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
-     */
-    public function isSelfType(): bool
-    {
-        return true;
     }
 }
 
