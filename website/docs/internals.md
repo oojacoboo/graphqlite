@@ -52,8 +52,8 @@ They are responsible for:
 - mapping enums
 - mapping Porpaginas results
 
-Root type mappers have access to the *context* of a type: they can access the PHP DocBlock and read annotations.
-If you want to write a custom type mapper that needs access to annotations, it needs to be a "root type mapper".
+Root type mappers have access to the *context* of a type: they can access the PHP DocBlock and read attributes.
+If you want to write a custom type mapper that needs access to attributes, it needs to be a "root type mapper".
 
 GraphQLite provides these classes implementing `RootTypeMapperInterface`:
 

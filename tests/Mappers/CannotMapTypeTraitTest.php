@@ -3,9 +3,9 @@
 namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 
 use ReflectionClass;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId;
@@ -32,7 +32,7 @@ class CannotMapTypeTraitTest extends AbstractQueryProvider
         $e->addSourceFieldInfo($class, $sourceField);
         $e->addSourceFieldInfo($class, $sourceField);
 
-        $this->assertSame('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
+        $this->assertSame('For #[SourceField] "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeId", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
     }
 
     public function testAddExtendTypeInfo()
@@ -44,7 +44,7 @@ class CannotMapTypeTraitTest extends AbstractQueryProvider
         $e->addExtendTypeInfo($class, $extendType);
         $e->addExtendTypeInfo($class, $extendType);
 
-        $this->assertSame('For @ExtendType(class="TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject") annotation declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooExtendType", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
+        $this->assertSame('For #[ExtendType(class: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject")] attribute declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooExtendType", cannot map class "Foo" to a known GraphQL type. Check your TypeMapper configuration.', $e->getMessage());
     }
 
     public function testAddReturnInfo()

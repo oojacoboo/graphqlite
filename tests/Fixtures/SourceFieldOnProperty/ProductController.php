@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\SourceFieldOnProperty;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 final class ProductController
 {

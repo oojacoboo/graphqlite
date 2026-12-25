@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 
 #[Attribute(Attribute::TARGET_PARAMETER)]
 final class FailingUseInputType extends UseInputType

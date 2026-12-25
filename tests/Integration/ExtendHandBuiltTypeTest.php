@@ -202,7 +202,7 @@ final class ExtendHandBuiltTypeTest extends TestCase
 
             // Without the prefix, which 8 did not have
             foreach (['classToExtendAnnotations', 'classToExtendAnnotationsWithClass'] as $keyOf8) {
-                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($scanKey, '.'), GlobExtendTypeMapperCache::fromAnnotations([]));
+                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($scanKey, '.'), GlobExtendTypeMapperCache::fromAttributes([]));
             }
         }
         $this->assertCount(2, $cacheOf8->getValues());

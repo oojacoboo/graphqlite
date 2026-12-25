@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Misspelled;
 
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
 
 /** Would guard a field if its name were right. */
 #[ExtendType(name: 'Walet')]

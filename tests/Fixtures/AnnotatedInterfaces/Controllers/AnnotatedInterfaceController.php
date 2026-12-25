@@ -4,7 +4,7 @@
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Controllers;
 
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\BazInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassB;
@@ -37,7 +37,7 @@ class AnnotatedInterfaceController
     }
 
     /**
-     * @Query() Unsupported: annotating an interface that has no @Type annotation.
+     * @Query() Unsupported: annotating an interface that has no #[Type] attribute.
      */
     /*public function getBaz(): BazInterface
     {

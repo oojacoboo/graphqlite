@@ -5,23 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * Use this attribute to force using a specific input type for an input argument.
- */
-#[Attribute(Attribute::TARGET_PARAMETER)]
-class UseInputType
-{
-    public function __construct(private readonly string $inputType)
-    {
-    }
-
-    public function getInputType(): string
-    {
-        return $this->inputType;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\UseInputType::class) && ! class_exists(UseInputType::class, false)) {
+    class_alias(Attributes\UseInputType::class, UseInputType::class);
 }
 
-class_alias(UseInputType::class, 'TheCodingMachine\GraphQLite\Attributes\UseInputType');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\UseInputType. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PARAMETER)]
+    class UseInputType extends Attributes\UseInputType
+    {
+    }
+}

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 #[Input]
 #[Right('EDIT')]

@@ -8,7 +8,7 @@ use Error;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
+use TheCodingMachine\GraphQLite\AttributeReader;
 
 use function assert;
 use function class_exists;
@@ -49,14 +49,16 @@ final class AttributeBag
 
         /** @var list<T> $found */
         $found = [];
-        foreach ($this->element?->getAttributes() ?? [] as $position => $attribute) {
-            if (! is_a($attribute->getName(), $attributeClass, true)) {
-                continue;
-            }
+        if ($this->element !== null) {
+            foreach ($this->element->getAttributes() as $position => $attribute) {
+                if (! is_a($attribute->getName(), $attributeClass, true)) {
+                    continue;
+                }
 
-            $built = $this->built[$position] ??= $attribute->newInstance();
-            assert($built instanceof $attributeClass);
-            $found[] = $built;
+                $built = $this->built[$position] ??= AttributeReader::build($attribute, $this->element);
+                assert($built instanceof $attributeClass);
+                $found[] = $built;
+            }
         }
 
         foreach ($this->given as $attribute) {
@@ -75,7 +77,7 @@ final class AttributeBag
      *
      * @return T|null
      *
-     * @throws TooManyAnnotationsException when there is more than one.
+     * @throws TooManyAttributesException when there is more than one.
      *
      * @template T of object
      */
@@ -83,7 +85,7 @@ final class AttributeBag
     {
         $attributes = $this->all($attributeClass);
         if (count($attributes) > 1) {
-            throw TooManyAnnotationsException::forClass($attributeClass);
+            throw TooManyAttributesException::forClass($attributeClass);
         }
 
         return $attributes[0] ?? null;

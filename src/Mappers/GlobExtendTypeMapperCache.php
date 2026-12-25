@@ -13,13 +13,13 @@ use function assert;
  */
 class GlobExtendTypeMapperCache
 {
-    /** @var array<string,array<string,string>> Maps a domain class to one or many type extenders (with the @ExtendType annotation) The array of type extenders has a key and value equals to FQCN */
+    /** @var array<string,array<string,string>> Maps a domain class to one or many type extenders (with the #[ExtendType] attribute) The array of type extenders has a key and value equals to FQCN */
     private array $mapClassToExtendTypeArray = [];
-    /** @var array<string,array<string,string>> Maps a GraphQL type name to one or many type extenders (with the @ExtendType annotation) The array of type extenders has a key and value equals to FQCN */
+    /** @var array<string,array<string,string>> Maps a GraphQL type name to one or many type extenders (with the #[ExtendType] attribute) The array of type extenders has a key and value equals to FQCN */
     private array $mapNameToExtendType = [];
 
-    /** @param array<string, GlobExtendAnnotationsCache|null> $entries Null for a class without #[ExtendType] */
-    public static function fromAnnotations(array $entries): self
+    /** @param array<string, GlobExtendAttributesCache|null> $entries Null for a class without #[ExtendType] */
+    public static function fromAttributes(array $entries): self
     {
         $cache = new self();
 
@@ -55,13 +55,13 @@ class GlobExtendTypeMapperCache
         return $this->mapNameToExtendType;
     }
 
-    /** @return array<string,string>|null An array of classes with the @ExtendType annotation (key and value = FQCN) */
+    /** @return array<string,string>|null An array of classes with the #[ExtendType] attribute (key and value = FQCN) */
     public function getExtendTypesByObjectClass(string $className): array|null
     {
         return $this->mapClassToExtendTypeArray[$className] ?? null;
     }
 
-    /** @return array<string,string>|null An array of classes with the @ExtendType annotation (key and value = FQCN) */
+    /** @return array<string,string>|null An array of classes with the #[ExtendType] attribute (key and value = FQCN) */
     public function getExtendTypesByGraphQLTypeName(string $graphqlTypeName): array|null
     {
         return $this->mapNameToExtendType[$graphqlTypeName] ?? null;

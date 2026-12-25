@@ -21,8 +21,8 @@ the product because the name needs to be translated in the correct language. You
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product
@@ -53,8 +53,8 @@ Using `#[ExtendType]`, you can add an additional `name` field to your product:
 ```php
 namespace App\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Field;
 use App\Entities\Product;
 
 #[ExtendType(class: Product::class)]

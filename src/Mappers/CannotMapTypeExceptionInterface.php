@@ -7,8 +7,8 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use Throwable;
 
 /** @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html */

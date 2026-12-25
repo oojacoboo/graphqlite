@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use stdClass;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 use TheCodingMachine\GraphQLite\Parameters\InjectUserParameter;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 

@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExten
 
 use Porpaginas\Arrays\ArrayResult;
 use Porpaginas\Result;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class ItemController
 {

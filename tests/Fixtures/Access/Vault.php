@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MagicField;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\Security;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Security;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 /** Access rules on fields that are not a method of the class. */
 #[Type]

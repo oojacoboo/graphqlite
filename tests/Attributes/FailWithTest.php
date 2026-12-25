@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use ArgumentCountError;
 use BadMethodCallException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Annotations\FailWith;
+use TheCodingMachine\GraphQLite\Attributes\FailWith;
 
 class FailWithTest extends TestCase
 {

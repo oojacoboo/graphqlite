@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 final class AdminOnly extends Right

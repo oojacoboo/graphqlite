@@ -13,7 +13,7 @@ use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\DuplicateDescriptionOnTypeException;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Description\Book;

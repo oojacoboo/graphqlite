@@ -25,7 +25,7 @@ class TypeRegistry
 
     /**
      * Registers a type.
-     * IMPORTANT: the type MUST be fully computed (so ExtendType annotations must have ALREADY been applied to the tag)
+     * IMPORTANT: the type MUST be fully computed (so #[ExtendType] attributes must have ALREADY been applied to the tag)
      * ONLY THE RecursiveTypeMapper IS ALLOWED TO CALL THIS METHOD.
      *
      * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type

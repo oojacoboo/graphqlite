@@ -59,7 +59,7 @@ as it is.
 
 ## Deprecated in 8.6
 
-GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
+GraphQLite 8.6 prepares for GraphQLite 9. It raises an `E_USER_DEPRECATED` notice where your code
 does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
 move one change at a time. No notice changes your schema.
 Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
@@ -133,7 +133,7 @@ are reported in the same way.
 - Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
   returns an `AttributeBag`, or with `AttributeReader`. See [field middlewares](field-middlewares.md#attributes-parsing).
 - A field middleware can have `processField()`, and an input field middleware `processInputField()`. See
-  [supporting GraphQLite 9](field-middlewares.md#supporting-graphqlite-9).
+  [supporting GraphQLite 8 and 9](field-middlewares.md#supporting-graphqlite-8-and-9).
 - A query provider can have `getFields(Operation $operation)`, and a type mapper can implement `TypeExtenderInterface`.
 - The factory contexts have public properties, such as `$context->recursiveTypeMapper`.
 - [Any object can be the GraphQL context](other-frameworks.mdx#graphqlite-context), and the PSR-15 middleware builder creates a new
@@ -165,7 +165,7 @@ new cache keys. In dev mode every scan runs once more. The upgrade itself does n
 
 ## Migrating from v8 to v9
 
-GraphQLite 9 is not released yet. This section lists what it changes, so that you can prepare on 8.6.
+Upgrade to 8.6 first: it already accepts most of the new forms, and tells you about most of the old ones.
 
 1. Require `^8.6` and [clear the notices](#seeing-every-notice). Then read the rows of the tables below that are marked `tag`,
    `new` or `none`: no notice tells you about those.
@@ -182,7 +182,12 @@ A package that supports both versions requires `^8.6 || ^9.0`.
 ### The Attributes namespace
 
 The attributes move from `TheCodingMachine\GraphQLite\Annotations` to `TheCodingMachine\GraphQLite\Attributes`. You can change the
-name on 8.6. The old names still work in GraphQLite 9, with a notice, and are removed in GraphQLite 10.
+name on 8.6. The old names still work in GraphQLite 9 and are removed in GraphQLite 10.
+
+GraphQLite 9 raises a notice when it reads an attribute with an old name: once for each name, with the first place it was found, so
+search your code for the others. An old name in a type hint, a `catch`, a `getAttributes()` call or the list of a `#[SourceField]`
+raises none. PHP skips an attribute whose class does not exist, so GraphQLite 10 will have to refuse every attribute with an old name.
+Otherwise an old `#[Security]` would be skipped without an error, and its field left open.
 
 :::caution
 
@@ -213,8 +218,8 @@ grep -rl 'TheCodingMachine\\GraphQLite\\Annotations' src tests \
 - Two exceptions also have a new short name, which you change by hand: `TooManyAnnotationsException` becomes
   `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`.
 - Names in strings with doubled backslashes are not found.
-- After preloading with `opcache_compile_file()`, `instanceof`, type hints and `catch` only know the new names once a
-  `SchemaFactory` was constructed.
+- After preloading with `opcache_compile_file()`, `instanceof`, type hints and `catch` only know the old names (on 8.6 the new
+  ones) once a `SchemaFactory` was constructed.
 
 ### Impl types that leave the schema
 
@@ -335,7 +340,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `InvalidPrefetchMethodRuntimeException::methodNotFound()` | `fromInvalidCallable()`, or an exception of your own |
 | tag | `catch (Containers\NotFoundException)` | `catch (Psr\Container\NotFoundExceptionInterface)` |
 | tag | `catch (IncompatibleAnnotationsException)` | Remove it |
-| notice | <code>process(QueryFieldDescriptor $d, FieldHandlerInterface $h): FieldDefinition&#124;null</code> | <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. [One class can have both](field-middlewares.md#supporting-graphqlite-9). |
+| notice | <code>process(QueryFieldDescriptor $d, FieldHandlerInterface $h): FieldDefinition&#124;null</code> | <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. [One class can have both](field-middlewares.md#supporting-graphqlite-8-and-9). |
 | notice | <code>process(InputFieldDescriptor $d, InputFieldHandlerInterface $h): InputField&#124;null</code> | <code>processInputField(InputFieldDescriptor $field): InputFieldDescriptor&#124;null</code>. One class can have both. |
 | none | `$built->complexityFn = $fn;`, `$built->astNode = $node;` | In 9 `$field->withComplexity($fn)`, `$field->withAstNode($node)`. `visible` and `argsMapper` have no replacement. |
 | notice | `return new FieldDefinition([...]);` in a middleware or directive | `return $field->withType($type)->withResolver($resolver);` from `processField()`. In 9 the middlewares after yours always run. |
@@ -400,6 +405,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `DirectiveLocation::QUERY`, `$location->isExecutable()` | `GraphQL\Language\DirectiveLocation::QUERY` of webonyx |
 | none | The locations of a directive print in the order written | In 9 they print in a fixed order, as they do on 8.6 without `locations:`. Print stored schemas again. |
 | none | A directive whose `#[Attribute]` targets do not cover its locations is refused when the schema is built | In 9 PHP refuses it where it is used; nothing to change |
+| none | `$attribute::class` and `$reflectionClass->getName()` give the name in `Annotations` | In 9 the name in `Attributes`, whichever one was written. Use `instanceof` or `is_a()`, or compare with `Query::class` after you changed the imports. |
 | new | `MissingAnnotationException`, `Annotations\TooManyAnnotationsException` | `MissingAttributeException`, `Attributes\TooManyAttributesException` |
 
 ### Hand wiring: building the services without SchemaFactory
@@ -432,7 +438,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new MappedClass()` | Remove it |
 | tag | `new ClosureTypeMapper(...)`, `VoidTypeMapper`, `UndefinedTypeMapper` | In 9 `new NullableTypeMapperAdapter($next)`, which also has `containsUndefined()` and `replaceUndefinedWith()` |
 | tag | `new IteratorTypeMapper(...)` | In 9 `CompoundTypeMapper` does its work |
-| tag | `$cache->registerAnnotations($class, $annotations)` | In 9 `fromAnnotations()`; both cache classes are internal |
+| tag | `$cache->registerAnnotations($class, $annotations)` | In 9 `fromAttributes()`; both cache classes are internal |
 | none | `new GlobControllerQueryProvider($fieldsBuilder, $container, $annotationReader, $finder, $cache)` | In 9 without `$annotationReader` |
 | none | `new FactoryContext(...)` by position | `SchemaFactory`, or in 9 named arguments, with `rootTypeMapper` and `inputTypeUtils` added, and `annotationReader` and `classBoundCache` removed |
 | tag | `new SnapshotClassBoundCache($cache, ...)`, `implements ClassBoundCache` | In 9 `new ClassBoundCache($cache, new ModificationTimes())`, or `null` for no file checks. It is a final class there. |
@@ -440,6 +446,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `FilesSnapshot::alwaysUnchanged()` | In 9 `new ClassBoundCache($cache, null)` |
 | new | `FilesSnapshot::for($files)`, `FilesSnapshot::forClass($class)`, `$snapshot->changed()`, `new SnapshotClassFinderComputedCache($cache)` | Pass a `ModificationTimes` as the last argument, new for each schema build: `forClass($class, false, $times)`. It is optional on 8.6. In 9 it is required, and so is the second argument of `forClass()`. |
 | none | `new FieldsBuilder($annotationReader, ...)` and seven other constructors | `SchemaFactory` needs no change. By hand, leave the reader out in 9. |
+| none | `InvalidDirectiveException::phpTargetMissingForLocation()`, `interfaceWithoutMatchingLocation()`, `locationWithoutMatchingInterface()`, `noLocations()` and `unsupportedLocations()` | An exception of your own. In 9 `notUsableAtLocation()` and `locationsOutsideBuiltIn()` take the names of locations, such as `'OBJECT'`. |
 | tag | `$directiveRegistry->objectTypeDirectives($class)` and the three lookups for inputs, enums and enum values | In 9 `$directiveRegistry->directivesOn($class, ObjectTypeDirective::class)` |
 
 ## Migrating from v4.0 to v4.1

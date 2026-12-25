@@ -9,7 +9,7 @@ namespace TheCodingMachine\GraphQLite\Mappers;
  *
  * @internal
  */
-final readonly class GlobAnnotationsCache
+final readonly class GlobAttributesCache
 {
     /**
      * @param class-string<object> $sourceClass

@@ -7,14 +7,14 @@ namespace TheCodingMachine\GraphQLite\Mappers\Parameters;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 use TheCodingMachine\GraphQLite\Parameters\InjectUserParameter;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 
 /**
- * Maps the current user to a parameter targetted by the \@InjectUser annotation.
+ * Maps the current user to a parameter targetted by the #[InjectUser] attribute.
  */
 class InjectUserParameterHandler implements ParameterMiddlewareInterface
 {

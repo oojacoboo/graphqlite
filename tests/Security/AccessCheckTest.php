@@ -13,10 +13,10 @@ use ReflectionFunction;
 use ReflectionMethod;
 use stdClass;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\CallableResolver;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\InvalidCallableRuntimeException;
@@ -81,7 +81,7 @@ final class AccessCheckTest extends TestCase
             eval(<<<'PROBE'
                 class FirstClassCallableRuleProbe
                 {
-                    #[\TheCodingMachine\GraphQLite\Annotations\Security(
+                    #[\TheCodingMachine\GraphQLite\Attributes\Security(
                         rule: \TheCodingMachine\GraphQLite\Tests\Security\AccessCheckTest::denyEverything(...),
                     )]
                     public function guarded(): string

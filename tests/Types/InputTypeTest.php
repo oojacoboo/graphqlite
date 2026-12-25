@@ -12,8 +12,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Capital;
@@ -109,7 +109,7 @@ class InputTypeTest extends AbstractQueryProvider
     public function testPassingInterfaceName(): void
     {
         $this->expectException(FailedResolvingInputType::class);
-        $this->expectExceptionMessage("Class 'TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputInterface' annotated with @Input must be instantiable.");
+        $this->expectExceptionMessage("Class 'TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputInterface' annotated with #[Input] must be instantiable.");
 
         new InputType(InputInterface::class, 'TestInput', null, $this->getFieldsBuilder());
     }

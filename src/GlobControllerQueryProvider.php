@@ -15,7 +15,7 @@ use function array_filter;
 
 /**
  * Scans all the classes in a given namespace of the main project (not the vendor directory).
- * Analyzes all classes and detects "Query", "Mutation", and "Subscription" annotations.
+ * Analyzes all classes and detects the #[Query], #[Mutation] and #[Subscription] attributes.
  *
  * Assumes that the container contains a class whose identifier is the same as the class name.
  *

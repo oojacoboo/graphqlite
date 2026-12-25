@@ -9,15 +9,15 @@ use phpDocumentor\Reflection\Type;
 use Psr\Container\ContainerInterface;
 use ReflectionNamedType;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\Autowire;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\Autowire;
 use TheCodingMachine\GraphQLite\Parameters\ContainerParameter;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 use function assert;
 
 /**
- * Maps parameters with the \@Autowire annotation to container entry based on the FQCN or the passed identifier.
+ * Maps parameters with the #[Autowire] attribute to container entry based on the FQCN or the passed identifier.
  */
 class ContainerParameterHandler implements ParameterMiddlewareInterface
 {

@@ -14,23 +14,23 @@ use function assert;
  */
 class GlobTypeMapperCache
 {
-    /** @var array<class-string<object>,class-string<object>> Maps a domain class to the GraphQL type annotated class */
+    /** @var array<class-string<object>,class-string<object>> Maps a domain class to the class with the #[Type] attribute */
     private array $mapClassToTypeArray = [];
-    /** @var array<string,class-string<object>> Maps a GraphQL type name to the GraphQL type annotated class */
+    /** @var array<string,class-string<object>> Maps a GraphQL type name to the class with the #[Type] attribute */
     private array $mapNameToType = [];
     /** @var array<class-string<object>,array{0: class-string<object>, 1: string}> Maps a domain class to the factory method that creates the input type in the form [classname, methodName] */
     private array $mapClassToFactory = [];
     /** @var array<string,array<int,string>> Maps a GraphQL input type name to the factory method that creates the input type in the form [classname, methodName] */
     private array $mapInputNameToFactory = [];
-    /** @var array<string,array<int, array{0: class-string<object>, 1: string}>> Maps a GraphQL type name to one or many decorators (with the @Decorator annotation) */
+    /** @var array<string,array<int, array{0: class-string<object>, 1: string}>> Maps a GraphQL type name to one or many decorators (with the #[Decorate] attribute) */
     private array $mapInputNameToDecorator = [];
     /** @var array<class-string<object>,array{0: class-string<object>, 1: string, 2: string|null}> Maps a domain class to the input */
     private array $mapClassToInput = [];
     /** @var array<string,array{0: class-string<object>, 1: string|null}> Maps a GraphQL type name to the input */
     private array $mapNameToInput = [];
 
-    /** @param array<string, GlobAnnotationsCache|null> $entries Null for a class without an attribute that matters here */
-    public static function fromAnnotations(array $entries): self
+    /** @param array<string, GlobAttributesCache|null> $entries Null for a class without an attribute that matters here */
+    public static function fromAttributes(array $entries): self
     {
         $cache = new self();
 
@@ -46,7 +46,7 @@ class GlobTypeMapperCache
         return $cache;
     }
 
-    private function addType(GlobAnnotationsCache $entry): void
+    private function addType(GlobAttributesCache $entry): void
     {
         $typeClassName = $entry->typeClassName;
         if ($typeClassName === null) {
@@ -65,7 +65,7 @@ class GlobTypeMapperCache
         $this->mapNameToType[$entry->typeName] = $entry->sourceClass;
     }
 
-    private function addInputs(GlobAnnotationsCache $entry): void
+    private function addInputs(GlobAttributesCache $entry): void
     {
         $className = $entry->sourceClass;
 

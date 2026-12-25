@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * Use this attribute to tell GraphQLite to ignore a parameter and not expose it as an input parameter.
- * This is only possible if the parameter has a default value.
- */
-#[Attribute(Attribute::TARGET_PARAMETER)]
-class HideParameter
-{
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\HideParameter::class) && ! class_exists(HideParameter::class, false)) {
+    class_alias(Attributes\HideParameter::class, HideParameter::class);
 }
 
-class_alias(HideParameter::class, 'TheCodingMachine\GraphQLite\Attributes\HideParameter');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\HideParameter. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PARAMETER)]
+    class HideParameter extends Attributes\HideParameter
+    {
+    }
+}

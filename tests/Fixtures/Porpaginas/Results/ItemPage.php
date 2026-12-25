@@ -6,8 +6,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Porpaginas\Results;
 
 use Porpaginas\Arrays\ArrayPage;
 use Porpaginas\Result;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use Traversable;
 
 /**

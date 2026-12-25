@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use ArgumentCountError;
 use BadMethodCallException;
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MagicField;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
 
 class MagicFieldTest extends TestCase
 {
@@ -56,7 +56,7 @@ class MagicFieldTest extends TestCase
     public function testAParameterAttributeIsRefused(): void
     {
         $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('The attributes of #[MagicField(name: "test")] must be attributes of the field, and TheCodingMachine\GraphQLite\Annotations\HideParameter is for a parameter. A magic field has no parameters; remove it.');
+        $this->expectExceptionMessage('The attributes of #[MagicField(name: "test")] must be attributes of the field, and TheCodingMachine\GraphQLite\Attributes\HideParameter is for a parameter. A magic field has no parameters; remove it.');
         new MagicField(name: 'test', phpType: 'string', attributes: [new HideParameter()]);
     }
 }

@@ -132,7 +132,7 @@ class MutableObjectTypeTest extends TestCase
         ]);
         $type->freeze();
         $this->expectException(NoFieldsException::class);
-        $this->expectExceptionMessage('The GraphQL object type "TestObject" has no fields defined. Please check that some fields are defined (using the @Field annotation). If some fields are defined, please check that at least one is visible to the current user.');
+        $this->expectExceptionMessage('The GraphQL object type "TestObject" has no fields defined. Please check that some fields are defined (using the #[Field] attribute). If some fields are defined, please check that at least one is visible to the current user.');
         $type->getFields();
     }
 

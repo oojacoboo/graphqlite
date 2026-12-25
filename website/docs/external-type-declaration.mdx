@@ -19,8 +19,8 @@ GraphQLite allows you to use a *proxy* class thanks to the `#[Type]` attribute w
 ```php
 namespace App\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
 use App\Entities\Product;
 
 #[Type(class: Product::class)]
@@ -50,8 +50,8 @@ In methods with a `#[Field]` attribute, the first parameter is the *resolved obj
 If you don't want to rewrite all *getters* and public properties of your base class, you may use the `#[SourceField]` attribute:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use App\Entities\Product;
 
 #[Type(class: Product::class)]
@@ -99,8 +99,8 @@ The getter prefixes that are tried (`get`, `is` by default) are configurable thr
 If your object has no getters, but instead uses magic properties (using the magic `__get` method), you should use the `#[MagicField]` attribute:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use App\Entities\Product;
 
 #[Type]
@@ -127,11 +127,11 @@ of each property manually.
 You may also check for logged users or users with a specific right using the "attributes" argument.
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\FailWith;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\FailWith;
 use App\Entities\Product;
 
 #[Type(class: Product::class)]

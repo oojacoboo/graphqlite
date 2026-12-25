@@ -89,7 +89,7 @@ use function substr;
  */
 class SchemaFactory
 {
-    /** What has the same name in the Annotations and the Attributes namespace */
+    /** What has the same name in the Attributes and the old Annotations namespace */
     private const ATTRIBUTES = [
         'AbstractGraphQLElement',
         'Autowire',
@@ -180,30 +180,30 @@ class SchemaFactory
         private readonly CacheInterface $cache,
         private readonly ContainerInterface $container,
     ) {
-        self::declareNewNames();
+        self::declareOldNames();
     }
 
-    /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
-    private static function declareNewNames(): void
+    /** opcache preloading can declare a class without running its file, which is what gives the class its old name */
+    private static function declareOldNames(): void
     {
         if (! get_cfg_var('opcache.preload')) {
             return;
         }
 
         $names = [
-            'MissingAttributeException' => 'MissingAnnotationException',
-            'Attributes\TooManyAttributesException' => 'Annotations\TooManyAnnotationsException',
+            'MissingAnnotationException' => 'MissingAttributeException',
+            'Annotations\TooManyAnnotationsException' => 'Attributes\TooManyAttributesException',
         ];
         foreach (self::ATTRIBUTES as $name) {
-            $names['Attributes\\' . $name] = 'Annotations\\' . $name;
+            $names['Annotations\\' . $name] = 'Attributes\\' . $name;
         }
 
-        foreach ($names as $newName => $oldName) {
-            if (! class_exists(__NAMESPACE__ . '\\' . $oldName, false) || class_exists(__NAMESPACE__ . '\\' . $newName, false)) {
+        foreach ($names as $oldName => $newName) {
+            if (! class_exists(__NAMESPACE__ . '\\' . $newName, false) || class_exists(__NAMESPACE__ . '\\' . $oldName, false)) {
                 continue;
             }
 
-            class_alias(__NAMESPACE__ . '\\' . $oldName, __NAMESPACE__ . '\\' . $newName);
+            class_alias(__NAMESPACE__ . '\\' . $newName, __NAMESPACE__ . '\\' . $oldName);
         }
     }
 
@@ -389,7 +389,7 @@ class SchemaFactory
     }
 
     /**
-     * Registers a field middleware (used to parse custom annotations that modify the GraphQLite behaviour in Fields/Queries/Mutations.
+     * Registers a field middleware (used to parse custom attributes that modify the GraphQLite behaviour in Fields/Queries/Mutations.
      */
     public function addFieldMiddleware(FieldMiddlewareInterface $fieldMiddleware): self
     {
@@ -399,7 +399,7 @@ class SchemaFactory
     }
 
     /**
-     * Registers a input field middleware (used to parse custom annotations that modify the GraphQLite behaviour in Fields/Queries/Mutations.
+     * Registers a input field middleware (used to parse custom attributes that modify the GraphQLite behaviour in Fields/Queries/Mutations.
      */
     public function addInputFieldMiddleware(InputFieldMiddlewareInterface $inputFieldMiddleware): self
     {

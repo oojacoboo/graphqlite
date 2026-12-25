@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/** Refused where it is used: PHP ignores an attribute whose class is gone, and would publish the field without a word. */
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class HideIfUnauthorized
-{
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\HideIfUnauthorized::class) && ! class_exists(HideIfUnauthorized::class, false)) {
+    class_alias(Attributes\HideIfUnauthorized::class, HideIfUnauthorized::class);
 }
 
-class_alias(HideIfUnauthorized::class, 'TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+    class HideIfUnauthorized extends Attributes\HideIfUnauthorized
+    {
+    }
+}

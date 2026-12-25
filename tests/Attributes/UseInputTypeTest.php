@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use ArgumentCountError;
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 
 class UseInputTypeTest extends TestCase
 {

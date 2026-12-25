@@ -216,7 +216,7 @@ class SchemaFactoryTest extends TestCase
         );
         $factory->setAuthenticationService(new VoidAuthenticationService())
                 ->setAuthorizationService(new VoidAuthorizationService())
-                ->setFinder(new RecursiveFinder(__DIR__ . '/Annotations'))
+                ->setFinder(new RecursiveFinder(__DIR__ . '/Attributes'))
                 ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration');
 
         $this->doTestSchemaWithError($factory->createSchema());

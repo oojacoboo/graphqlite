@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
+use TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Subscription;
 
 /** The operation type a root field belongs to */
 enum Operation: string

@@ -5,31 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Attributes;
 
-use function array_keys;
 use function class_alias;
-use function is_array;
+use function class_exists;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class FailWith
-{
-    /** @param mixed $value Returned when the right is not enforced */
-    public function __construct(private readonly mixed $value)
-    {
-        // Version 8 read the fallback from this key; taken as the value, the array itself would be the answer
-        if (is_array($value) && array_keys($value) === ['value']) {
-            throw new BadMethodCallException('#[FailWith] takes the value itself: write #[FailWith(null)], not #[FailWith([\'value\' => null])].');
-        }
-    }
-
-    /**
-     * Returns the default value to use if the right is not enforced.
-     */
-    public function getValue(): mixed
-    {
-        return $this->value;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\FailWith::class) && ! class_exists(FailWith::class, false)) {
+    class_alias(Attributes\FailWith::class, FailWith::class);
 }
 
-class_alias(FailWith::class, 'TheCodingMachine\GraphQLite\Attributes\FailWith');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\FailWith. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+    class FailWith extends Attributes\FailWith
+    {
+    }
+}

@@ -17,13 +17,12 @@ use ReflectionParameter;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Annotations\Cost;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\Security;
-use TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -32,7 +31,6 @@ use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
-
 use function serialize;
 use function unserialize;
 
@@ -104,7 +102,7 @@ final class AttributeBagTest extends TestCase
             $bag->get(Unmarked::class);
             $this->fail('Expected an exception.');
         } catch (TooManyAttributesException $exception) {
-            $this->assertInstanceOf(TooManyAnnotationsException::class, $exception);
+            $this->assertInstanceOf(TooManyAttributesException::class, $exception);
         }
     }
 

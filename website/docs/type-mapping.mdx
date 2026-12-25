@@ -20,7 +20,7 @@ For instance:
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class MyController
 {
@@ -80,8 +80,8 @@ When returning a PHP class in a query, you must annotate this class using `#[Typ
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product
@@ -281,8 +281,8 @@ You can mark a field as deprecated in your GraphQL Schema by just annotating it 
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product

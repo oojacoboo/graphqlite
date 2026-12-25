@@ -32,7 +32,7 @@ class FieldNotFoundException extends RuntimeException
     public static function wrapWithCallerInfo(self $e, string $className): self
     {
         return new self(sprintf(
-            'There is an issue with a @SourceField annotation in class "%s": %s',
+            'There is an issue with a #[SourceField] attribute in class "%s": %s',
             $className,
             $e->getMessage(),
         ), 0, $e);

@@ -5,50 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * The Input attribute must be put in a GraphQL input type class docblock and is used to map to the underlying PHP class
- * this is exposed via this input type.
- */
-#[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-class Input
-{
-    private readonly bool $default;
-
-    /** @param bool|null $default Null for true unless the input has a name */
-    public function __construct(
-        private readonly string|null $name = null,
-        bool|null $default = null,
-        private readonly string|null $description = null,
-    ) {
-        $this->default = $default ?? $name === null;
-    }
-
-    /**
-     * Returns the GraphQL input name for this type.
-     */
-    public function getName(): string|null
-    {
-        return $this->name;
-    }
-
-    /**
-     * Returns true if this type should map the targeted class by default.
-     */
-    public function isDefault(): bool
-    {
-        return $this->default;
-    }
-
-    /**
-     * Returns description about this input type.
-     */
-    public function getDescription(): string|null
-    {
-        return $this->description;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Input::class) && ! class_exists(Input::class, false)) {
+    class_alias(Attributes\Input::class, Input::class);
 }
 
-class_alias(Input::class, 'TheCodingMachine\GraphQLite\Attributes\Input');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Input. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
+    class Input extends Attributes\Input
+    {
+    }
+}

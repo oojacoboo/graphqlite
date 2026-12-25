@@ -7,9 +7,9 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Controllers;
 use DateTimeInterface;
 use Porpaginas\Arrays\ArrayResult;
 use Porpaginas\Result;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Subscription;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Contact;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\User;
 

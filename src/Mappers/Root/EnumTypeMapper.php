@@ -17,9 +17,9 @@ use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Annotations\EnumValue;
-use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
@@ -127,17 +127,17 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         $reflectionEnum = new ReflectionEnum($enumClass);
 
-        $typeAnnotation = AttributeReader::first($reflectionEnum, TypeAnnotation::class);
-        $typeName = $typeAnnotation?->getName() ?? $reflectionEnum->getShortName();
+        $typeAttribute = AttributeReader::first($reflectionEnum, TypeAttribute::class);
+        $typeName = $typeAttribute?->getName() ?? $reflectionEnum->getShortName();
 
         // Expose values instead of names if specifically configured to and if enum is string-backed
-        $useValues = $typeAnnotation !== null
-            && $typeAnnotation->useEnumValues()
+        $useValues = $typeAttribute !== null
+            && $typeAttribute->useEnumValues()
             && $reflectionEnum->isBacked()
             && (string) $reflectionEnum->getBackingType() === 'string';
 
         $enumDescription = $this->descriptionResolver->resolve(
-            $typeAnnotation?->getDescription(),
+            $typeAttribute?->getDescription(),
             $this->descriptionResolver->isDocblockFallbackEnabled()
                 ? ($this->docBlockFactory->create($reflectionEnum)->getSummary() ?: null)
                 : null,
@@ -229,9 +229,9 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
     private function getTypeName(ReflectionClass $reflectionClass): string
     {
-        $typeAnnotation = AttributeReader::first($reflectionClass, TypeAnnotation::class);
+        $typeAttribute = AttributeReader::first($reflectionClass, TypeAttribute::class);
 
-        return $typeAnnotation?->getName() ?? $reflectionClass->getShortName();
+        return $typeAttribute?->getName() ?? $reflectionClass->getShortName();
     }
 
     /**

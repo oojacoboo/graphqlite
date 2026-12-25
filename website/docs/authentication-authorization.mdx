@@ -27,9 +27,9 @@ GraphQLite exposes two attributes (`#[Logged]` and `#[Right]`) that you can use 
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 class UserController
 {
@@ -101,8 +101,8 @@ Use the `#[InjectUser]` attribute to get an instance of the current user logged 
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 
 class ProductController
 {

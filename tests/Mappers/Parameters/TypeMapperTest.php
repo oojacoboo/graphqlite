@@ -15,7 +15,7 @@ use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\CannotHideParameterRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\UnionOutputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
@@ -361,7 +361,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $annotations = self::getParameterAttributes($refParameter);
 
         $this->expectException(CannotHideParameterRuntimeException::class);
-        $this->expectExceptionMessage('For parameter $foo of method TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\TypeMapperTest::withoutDefaultValue(), cannot use the @HideParameter annotation. The parameter needs to provide a default value.');
+        $this->expectExceptionMessage('For parameter $foo of method TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\TypeMapperTest::withoutDefaultValue(), cannot use the #[HideParameter] attribute. The parameter needs to provide a default value.');
 
         $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations);
     }

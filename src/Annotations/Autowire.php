@@ -5,23 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * Use this attribute to autowire a service from the container into a given parameter of a field/query/mutation.
- */
-#[Attribute(Attribute::TARGET_PARAMETER)]
-class Autowire
-{
-    public function __construct(private readonly string|null $identifier = null)
-    {
-    }
-
-    public function getIdentifier(): string|null
-    {
-        return $this->identifier;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Autowire::class) && ! class_exists(Autowire::class, false)) {
+    class_alias(Attributes\Autowire::class, Autowire::class);
 }
 
-class_alias(Autowire::class, 'TheCodingMachine\GraphQLite\Attributes\Autowire');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Autowire. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PARAMETER)]
+    class Autowire extends Attributes\Autowire
+    {
+    }
+}

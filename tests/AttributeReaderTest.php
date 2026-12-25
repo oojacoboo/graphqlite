@@ -12,11 +12,11 @@ use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Attributes;
+use TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 final class AttributeReaderTest extends TestCase
 {

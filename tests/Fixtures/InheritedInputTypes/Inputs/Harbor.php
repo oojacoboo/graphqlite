@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs;
 
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 
 /** Takes the field of its parent in its constructor. */
 #[Input]

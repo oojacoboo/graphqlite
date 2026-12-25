@@ -10,9 +10,9 @@ use Psr\Container\ContainerInterface;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\DuplicateDescriptionOnTypeException;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
@@ -64,7 +64,7 @@ class TypeGenerator
     }
 
     /**
-     * @param class-string<object> $annotatedObjectClassName The FQCN of an object with a Type annotation.
+     * @param class-string<object> $annotatedObjectClassName The FQCN of an object with a #[Type] attribute.
      *
      * @return MutableInterface&(MutableInterfaceType|MutableObjectType)
      *
@@ -74,10 +74,10 @@ class TypeGenerator
     {
         $refTypeClass = new ReflectionClass($annotatedObjectClassName);
 
-        $typeField = AttributeReader::first($refTypeClass, TypeAnnotation::class);
+        $typeField = AttributeReader::first($refTypeClass, TypeAttribute::class);
 
         if ($typeField === null) {
-            throw MissingAnnotationException::missingTypeException($annotatedObjectClassName);
+            throw MissingAttributeException::missingTypeException($annotatedObjectClassName);
         }
 
         $typeName = $this->namingStrategy->getOutputTypeName($refTypeClass->getName(), $typeField);
@@ -89,7 +89,7 @@ class TypeGenerator
         $className = $typeField->getClass() ?? $refTypeClass->getName();
         if (! $typeField->isSelfType()) {
             if (! $refTypeClass->isInstantiable()) {
-                throw new GraphQLRuntimeException('Class "' . $annotatedObjectClassName . '" annotated with @Type(class="' . $className . '") must be instantiable.');
+                throw new GraphQLRuntimeException('Class "' . $annotatedObjectClassName . '" annotated with #[Type(class: "' . $className . '")] must be instantiable.');
             }
             $annotatedObject = $this->container->get($annotatedObjectClassName);
             $isInterface = interface_exists($className);
@@ -118,7 +118,7 @@ class TypeGenerator
         }
 
         // Instantiating the annotated object via the container (above) can reentrantly resolve and
-        // register this very type — e.g. a dependency in the container graph references it. If so,
+        // register this very type, e.g. when a dependency in the container graph references it. If so,
         // reuse that instance rather than return the duplicate we just built, which would later trip
         // the registry identity check in RecursiveTypeMapper (the first-request crash in long-lived
         // workers). mapFactoryMethod() guards its own cache the same way after its container->get.
@@ -165,7 +165,7 @@ class TypeGenerator
                 }
 
                 // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
-                // FIXME: write tests for the order!!! => with 2 @ExtendType on the interface
+                // FIXME: write tests for the order!!! => with 2 #[ExtendType] on the interface
                 foreach (class_implements($className) as $interface) {
                     if ($this->recursiveTypeMapper->findClosestMatchingParent($interface) === null) {
                         continue;
@@ -219,7 +219,7 @@ class TypeGenerator
     }
 
     /**
-     * @param object $annotatedObject An object with a ExtendType annotation.
+     * @param object $annotatedObject An object with an #[ExtendType] attribute.
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
      *
      * @throws ReflectionException
@@ -228,15 +228,15 @@ class TypeGenerator
     {
         $refTypeClass = new ReflectionClass($annotatedObject);
 
-        $extendTypeAnnotation = AttributeReader::first($refTypeClass, ExtendType::class);
+        $extendType = AttributeReader::first($refTypeClass, ExtendType::class);
 
-        if ($extendTypeAnnotation === null) {
-            throw MissingAnnotationException::missingExtendTypeException();
+        if ($extendType === null) {
+            throw MissingAttributeException::missingExtendTypeException();
         }
 
         $typeName = $type->name;
 
-        $this->applyExtendTypeDescription($refTypeClass, $extendTypeAnnotation, $type, $typeName);
+        $this->applyExtendTypeDescription($refTypeClass, $extendType, $type, $typeName);
 
         $type->addFields(function () use ($annotatedObject, $typeName) {
             return $this->fieldsBuilder->getFields($annotatedObject, $typeName);
@@ -253,11 +253,11 @@ class TypeGenerator
      */
     private function applyExtendTypeDescription(
         ReflectionClass $refTypeClass,
-        ExtendType $extendTypeAnnotation,
+        ExtendType $extendType,
         MutableInterface $type,
         string $typeName,
     ): void {
-        $explicitDescription = $extendTypeAnnotation->getDescription();
+        $explicitDescription = $extendType->getDescription();
         if ($explicitDescription === null) {
             return;
         }
@@ -266,7 +266,7 @@ class TypeGenerator
 
         // The same extension comes back when extending the type failed the first time
         if (($this->explicitDescriptionSources[$typeName] ?? $sourceLabel) !== $sourceLabel) {
-            $targetClass = $extendTypeAnnotation->getClass() ?? $refTypeClass->getName();
+            $targetClass = $extendType->getClass() ?? $refTypeClass->getName();
             throw DuplicateDescriptionOnTypeException::forType(
                 $targetClass,
                 [$this->explicitDescriptionSources[$typeName], $sourceLabel],

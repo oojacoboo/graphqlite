@@ -3,9 +3,9 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes;
 
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
 
 #[SourceField(name: 'baz')]
 class ParentType {

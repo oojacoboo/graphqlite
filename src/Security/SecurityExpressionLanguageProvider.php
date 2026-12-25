@@ -10,7 +10,7 @@ use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 use function sprintf;
 
 /**
- * An expression language provider that adds functions used in the context of the "Security" annotation.
+ * An expression language provider that adds functions used in the context of the #[Security] attribute.
  */
 class SecurityExpressionLanguageProvider implements ExpressionFunctionProviderInterface
 {

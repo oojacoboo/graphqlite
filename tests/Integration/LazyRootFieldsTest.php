@@ -525,7 +525,7 @@ class LazyRootFieldsTest extends TestCase
         $write = static function (string $class, string $body) use ($directory, &$modified): void {
             file_put_contents(
                 $directory . '/src/' . $class . '.php',
-                '<?php namespace LazyDevMode; use TheCodingMachine\GraphQLite\Annotations\Query; class ' . $class . ' { ' . $body . ' }',
+                '<?php namespace LazyDevMode; use TheCodingMachine\GraphQLite\Attributes\Query; class ' . $class . ' { ' . $body . ' }',
             );
             // filemtime() has a resolution of one second.
             touch($directory . '/src/' . $class . '.php', $modified++);

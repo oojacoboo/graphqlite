@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\Decorate;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\Decorate;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Filter;
 
 class FilterDecorator

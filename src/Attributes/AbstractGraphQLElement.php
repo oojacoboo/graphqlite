@@ -4,19 +4,52 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Attributes;
 
-use TheCodingMachine\GraphQLite\Annotations;
-
 use function class_alias;
-use function class_exists;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\AbstractGraphQLElement::class) && ! class_exists(AbstractGraphQLElement::class, false)) {
-    class_alias(Annotations\AbstractGraphQLElement::class, AbstractGraphQLElement::class);
-}
+/**
+ * Shared base for every attribute that declares an invokable GraphQL schema element with a
+ * return type: {@see Query}, {@see Mutation}, {@see Subscription}, and {@see Field}. Each of
+ * those attributes inherits a GraphQL-level name, an explicit return type override, and a
+ * schema description from this class.
+ */
+abstract class AbstractGraphQLElement
+{
+    public function __construct(
+        private readonly string|null $name = null,
+        private readonly string|null $outputType = null,
+        private readonly string|null $description = null,
+    ) {
+    }
 
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    abstract class AbstractGraphQLElement extends Annotations\AbstractGraphQLElement
+    /**
+     * Returns the GraphQL return type for this schema element (as a string).
+     * The string can represent the FQCN of the type or an entry in the container resolving to the GraphQL type.
+     */
+    public function getOutputType(): string|null
     {
+        return $this->outputType;
+    }
+
+    /**
+     * Returns the GraphQL name of the query/mutation/subscription/field.
+     * If not specified, the name of the PHP method is used instead.
+     */
+    public function getName(): string|null
+    {
+        return $this->name;
+    }
+
+    /**
+     * Returns the explicit description for this schema element, or null if none was provided.
+     *
+     * A null return means "no explicit description" and the schema builder may fall back to the
+     * docblock summary (if docblock descriptions are enabled on the SchemaFactory). An explicit
+     * empty string blocks the docblock fallback and produces an empty description.
+     */
+    public function getDescription(): string|null
+    {
+        return $this->description;
     }
 }
+
+class_alias(AbstractGraphQLElement::class, 'TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement');

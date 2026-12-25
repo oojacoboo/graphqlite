@@ -17,7 +17,7 @@ use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
 use RuntimeException;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
 use TheCodingMachine\GraphQLite\Parameters\ExpandsInputTypeParameters;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
@@ -50,7 +50,7 @@ class InputTypeUtils
         $fqsen = ltrim((string) $this->validateReturnType($method), '\\');
         $factory = AttributeReader::first($method, Factory::class);
         if ($factory === null) {
-            throw new RuntimeException($method->getDeclaringClass()->getName() . '::' . $method->getName() . ' has no @Factory annotation.');
+            throw new RuntimeException($method->getDeclaringClass()->getName() . '::' . $method->getName() . ' has no #[Factory] attribute.');
         }
 
         return [$this->namingStrategy->getInputTypeName($fqsen, $factory), $fqsen];

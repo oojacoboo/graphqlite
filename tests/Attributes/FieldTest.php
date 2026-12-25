@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use Error;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Attributes\Field;
 
 final class FieldTest extends TestCase
 {

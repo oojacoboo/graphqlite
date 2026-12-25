@@ -2,7 +2,7 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Controllers;
 
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Preferences;
 
 class PreferencesController

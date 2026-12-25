@@ -14,8 +14,8 @@ an explicit argument on the PHP attribute, or a PHP docblock summary used as a f
 Every schema-defining attribute accepts a `description` argument:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type(description: 'A library book available for checkout.')]
 class Book
@@ -119,8 +119,8 @@ cases both to attach per-case metadata (description, deprecation reason) and to 
 cases appear in the schema:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\EnumValue;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 enum Genre: string
@@ -176,6 +176,6 @@ given type is declared in exactly one place. Valid configurations:
 
 If a `description` is declared on both the `#[Type]` and any `#[ExtendType]`, or on more than one
 `#[ExtendType]` targeting the same class, building the type fails with a
-`TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException` (see
+`TheCodingMachine\GraphQLite\Attributes\Exceptions\DuplicateDescriptionOnTypeException` (see
 [Checking the whole schema](internals.md#checking-the-whole-schema)). The exception message names
 every offending source so the conflict can be resolved without guesswork.

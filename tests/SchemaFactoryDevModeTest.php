@@ -547,7 +547,7 @@ class SchemaFactoryDevModeTest extends TestCase
     private function writeQuery(string $directory, string $query, string $namespace = '', string|null $class = null): void
     {
         $this->write($directory, $class ?? ucfirst($query), sprintf(
-            '#[\TheCodingMachine\GraphQLite\Annotations\Query] public function %s(): string { return ""; }',
+            '#[\TheCodingMachine\GraphQLite\Attributes\Query] public function %s(): string { return ""; }',
             $query,
         ), implode('\\', array_filter([$this->namespace, $namespace])));
     }
@@ -557,7 +557,7 @@ class SchemaFactoryDevModeTest extends TestCase
     {
         $this->write('src', 'Items', <<<'PHP'
             /** @return Item[] */
-            #[\TheCodingMachine\GraphQLite\Annotations\Query]
+            #[\TheCodingMachine\GraphQLite\Attributes\Query]
             public function items(): array { return []; }
             PHP, $this->namespace, sprintf('use %s as Item;', $import));
     }

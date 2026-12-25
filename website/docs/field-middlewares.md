@@ -88,7 +88,7 @@ return $field->withResolver(static function (object|null $source, mixed ...$argu
 });
 ```
 
-### Supporting GraphQLite 9
+### Supporting GraphQLite 8 and 9
 
 In GraphQLite 8 a middleware has a `process()` method instead, which gets a handler and returns the built field. A package that
 supports `^8.6 || ^9.0` can have both methods in one class. Put your code in `processField()`, and let `process()` call it:
@@ -102,9 +102,9 @@ public function process(QueryFieldDescriptor $descriptor, FieldHandlerInterface 
 }
 ```
 
-GraphQLite 9 never calls `process()`, and the class loads without `FieldHandlerInterface`, which only GraphQLite 8 has. An input
+Version 9 never calls `process()`, and the class loads without `FieldHandlerInterface`, which only GraphQLite 8 has. An input
 field middleware does the same with `processInputField()` and `InputFieldHandlerInterface`. `withComplexity()` and `withAstNode()`
-exist in GraphQLite 9 only.
+exist in version 9 only.
 
 ### Descriptions and hidden fields
 

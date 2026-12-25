@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use BadMethodCallException;
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 class SecurityTest extends TestCase

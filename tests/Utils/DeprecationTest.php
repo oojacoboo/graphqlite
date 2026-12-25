@@ -13,12 +13,12 @@ final class DeprecationTest extends TestCase
 {
     use CollectsDeprecations;
 
-    public function testEachTextIsRaisedOnce(): void
+    public function testEachSubjectIsRaisedOnce(): void
     {
         $raise = static function (): void {
-            Deprecation::once('First');
-            Deprecation::once('Second');
-            Deprecation::once('First');
+            Deprecation::once('First', 'a');
+            Deprecation::once('Second', 'b');
+            Deprecation::once('Another text', 'a');
         };
 
         $this->assertSame(['First', 'Second'], $this->collectDeprecations($raise));
@@ -34,7 +34,7 @@ final class DeprecationTest extends TestCase
 
         $this->assertSame(
             ['class@anonymous::products() and stdClass@anonymous.'],
-            $this->collectDeprecations(static fn () => Deprecation::once($plain::class . '::products() and ' . $child::class . '.')),
+            $this->collectDeprecations(static fn () => Deprecation::once($plain::class . '::products() and ' . $child::class . '.', 'a')),
         );
     }
 
@@ -49,7 +49,7 @@ final class DeprecationTest extends TestCase
             ['class@anonymous is not protected', 'class@anonymous is not protected'],
             $this->collectDeprecations(static function () use ($first, $second): void {
                 foreach ([$first, $second, $first] as $controller) {
-                    Deprecation::once($controller::class . ' is not protected');
+                    Deprecation::once($controller::class . ' is not protected', $controller::class);
                 }
             }),
         );

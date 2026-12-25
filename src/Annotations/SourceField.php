@@ -5,145 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use BadMethodCallException;
-use TheCodingMachine\GraphQLite\AttributeReader;
-use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
-use function get_debug_type;
-use function is_object;
-use function sprintf;
+use function class_exists;
 
-/**
- * A field read from a method or a property of the source object
- */
-#[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-class SourceField
-{
-    private readonly AttributeBag $attributes;
-
-    /**
-     * @param list<object> $attributes Read by the field middlewares, as if they were on the field
-     * @param array<string, list<object>> $parameterAttributes Key: the name of the parameter
-     */
-    public function __construct(
-        private readonly string $name,
-        private readonly string|null $outputType = null,
-        private readonly string|null $phpType = null,
-        private readonly string|null $description = null,
-        private readonly string|null $sourceName = null,
-        array $attributes = [],
-        private array $parameterAttributes = [],
-    ) {
-        if ($outputType && $phpType) {
-            throw new BadMethodCallException('In a #[SourceField] attribute, you cannot use the outputType and the phpType at the same time. For instance: "#[SourceField(name: \'phone\', outputType: \'String!\')]" or "#[SourceField(name: \'phone\', phpType: \'string\')]"');
-        }
-
-        $isMagic = $this instanceof MagicField;
-        $holder = sprintf('#[%s(name: "%s")]', $isMagic ? 'MagicField' : 'SourceField', $name);
-        $attributes = self::expectObjects($attributes, 'The attributes of ' . $holder);
-        foreach ($attributes as $attribute) {
-            // Its middleware would never see it, and the argument it hides or fills would be published
-            if (AttributeReader::isOnlyForParameters($attribute::class)) {
-                throw new BadMethodCallException(sprintf(
-                    'The attributes of %s must be attributes of the field, and %s is for a parameter. %s',
-                    $holder,
-                    $attribute::class,
-                    $isMagic ? 'A magic field has no parameters; remove it.' : 'Pass it as parameterAttributes: ["parameterName" => [...]].',
-                ));
-            }
-        }
-
-        $this->attributes = new AttributeBag($attributes);
-
-        foreach ($parameterAttributes as $parameter => $attributesOfParameter) {
-            $this->parameterAttributes[$parameter] = self::expectObjects(
-                $attributesOfParameter,
-                sprintf('The attributes of parameter "%s" in %s', $parameter, $holder),
-            );
-        }
-    }
-
-    /**
-     * Returns the name of the GraphQL query/mutation/field.
-     */
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    /**
-     * Returns the GraphQL return type of the field (as a string).
-     * The string is the GraphQL output type name.
-     */
-    public function getOutputType(): string|null
-    {
-        return $this->outputType;
-    }
-
-    /**
-     * Returns the PHP return type of the field (as a string).
-     * The string is the PHPDoc for the PHP type.
-     */
-    public function getPhpType(): string|null
-    {
-        return $this->phpType;
-    }
-
-    /**
-     * Returns the description of the GraphQL query/mutation/field.
-     */
-    public function getDescription(): string|null
-    {
-        return $this->description;
-    }
-
-    /**
-     * Returns the property name in the source class
-     */
-    public function getSourceName(): string|null
-    {
-        return $this->sourceName;
-    }
-
-    public function getAttributes(): AttributeBag
-    {
-        return $this->attributes;
-    }
-
-    /** @return array<string, list<object>> Key: the name of the parameter */
-    public function getParameterAttributes(): array
-    {
-        return $this->parameterAttributes;
-    }
-
-    /** Whether the field is read through __get(); it then needs an output type or a PHP type */
-    public function shouldFetchFromMagicProperty(): bool
-    {
-        return false;
-    }
-
-    /**
-     * @param mixed[] $attributes
-     *
-     * @return list<object>
-     */
-    private static function expectObjects(array $attributes, string $subject): array
-    {
-        $objects = [];
-        foreach ($attributes as $attribute) {
-            if (! is_object($attribute)) {
-                throw new BadMethodCallException(sprintf(
-                    '%s must be objects, such as new Logged(); %s given.',
-                    $subject,
-                    get_debug_type($attribute),
-                ));
-            }
-            $objects[] = $attribute;
-        }
-
-        return $objects;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\SourceField::class) && ! class_exists(SourceField::class, false)) {
+    class_alias(Attributes\SourceField::class, SourceField::class);
 }
 
-class_alias(SourceField::class, 'TheCodingMachine\GraphQLite\Attributes\SourceField');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\SourceField. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
+    class SourceField extends Attributes\SourceField
+    {
+    }
+}

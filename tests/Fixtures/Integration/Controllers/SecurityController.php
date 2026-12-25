@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Controllers;
 
 use stdClass;
-use TheCodingMachine\GraphQLite\Annotations\FailWith;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Attributes\FailWith;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PageSizeWithin;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\SecretIs;
 use TheCodingMachine\GraphQLite\Security\SecurityRuleContext;

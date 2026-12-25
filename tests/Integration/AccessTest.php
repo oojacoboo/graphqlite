@@ -13,9 +13,10 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\MisplacedAccessAttributeException;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Annotations;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\MisplacedAccessAttributeException;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
@@ -25,6 +26,7 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\BrokenController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenInput;
@@ -55,6 +57,8 @@ use function array_map;
  */
 final class AccessTest extends TestCase
 {
+    use CollectsDeprecations;
+
     private const VALUE = ['value' => 'secret'];
     private const NULL = ['value' => null];
     private const NOT_LOGGED = [MissingAuthorizationException::class, 'You need to be logged to access this field', 401];
@@ -271,7 +275,6 @@ final class AccessTest extends TestCase
     #[TestWith(['{ logged }', 'Field "logged" (' . HiddenController::class . '::logged())'])]
     #[TestWith(['{ security }', 'Field "security" (' . HiddenController::class . '::security())'])]
     #[TestWith(['{ alone }', 'Field "alone" (' . HiddenController::class . '::alone())'])]
-    #[TestWith(['{ newName }', 'Field "newName" (' . HiddenController::class . '::newName())'])]
     #[TestWith(['{ sourceField { secret } }', 'Field "secret" (' . SourceFieldType::class . '::getSecret())'])]
     #[TestWith(['{ write(input: {secret: "a"}) }', 'Field "secret" (' . HiddenInput::class . '::secret)'])]
     public function testHideIfUnauthorizedIsRefused(string $query, string $message): void
@@ -286,6 +289,19 @@ final class AccessTest extends TestCase
         $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query));
         $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query), 'second request');
         $this->assertSame(['open' => 'open'], GraphQL::executeQuery($schema, '{ open }')->toArray()['data']);
+    }
+
+    public function testHideIfUnauthorizedIsRefusedUnderItsOldName(): void
+    {
+        $message = 'Field "oldName" (' . HiddenController::class . '::oldName()) has #[HideIfUnauthorized], which no longer exists.';
+        $schema = $this->createSchema(true, true, [HiddenController::class]);
+
+        $notices = $this->collectDeprecations(function () use ($message, $schema): void {
+            $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, '{ oldName }'));
+            $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, '{ oldName }'), 'second request');
+        });
+        $this->assertCount(1, $notices);
+        $this->assertStringStartsWith('#[' . Annotations\HideIfUnauthorized::class . '] on ', $notices[0]);
     }
 
     private function assertRefused(string $message, callable $execute, string $request = 'first request'): void

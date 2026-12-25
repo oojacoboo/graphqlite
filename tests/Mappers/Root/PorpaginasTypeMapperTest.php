@@ -176,7 +176,7 @@ final class PorpaginasTypeMapperTest extends TestCase
         $this->assertSame(['words' => ['count' => 2]], $this->query($schema, '{ words { count } }')['data']);
 
         $this->expectException(CannotMapTypeException::class);
-        $this->expectExceptionMessage('For @ExtendType(name="PorpaginasResult_String") annotation declared in class "' . WordExtension::class . '", the pointed at GraphQL type cannot be extended.');
+        $this->expectExceptionMessage('For #[ExtendType(name: "PorpaginasResult_String")] attribute declared in class "' . WordExtension::class . '", the pointed at GraphQL type cannot be extended.');
         $schema->assertValid();
     }
 

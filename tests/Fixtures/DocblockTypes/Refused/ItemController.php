@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DocblockTypes\Refused;
 
 use ArrayObject;
 use Closure;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DocblockTypes\Models\Box;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DocblockTypes\Models\Catalog;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DocblockTypes\Models\Feed;

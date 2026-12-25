@@ -9,8 +9,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * An input object type built from the Factory annotation.
- * It can be later extended with the "Decorate" annotation
+ * An input object type built from the #[Factory] attribute.
+ * It can be later extended with the #[Decorate] attribute
  *
  * @phpstan-import-type InputObjectConfig from InputObjectType
  */

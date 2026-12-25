@@ -15,7 +15,7 @@ use phpDocumentor\Reflection\Types\Mixed_;
 use phpDocumentor\Reflection\Types\Object_;
 use ReflectionMethod;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 use UnitEnum;
 
 use function array_map;
@@ -50,7 +50,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     /** @param class-string<object> $className */
     public static function createForInputType(string $className): self
     {
-        return new self('cannot map class "' . $className . '" to a known GraphQL input type. Are you missing a @Factory annotation? If you have a @Factory annotation, is it in a namespace analyzed by GraphQLite?');
+        return new self('cannot map class "' . $className . '" to a known GraphQL input type. Are you missing a #[Factory] attribute? If you have a #[Factory] attribute, is it in a namespace analyzed by GraphQLite?');
     }
 
     public static function createForName(string $name): self
@@ -113,7 +113,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     /** @param class-string<object> $className */
     public static function extendTypeWithBadTargetedClass(string $className, ExtendType $extendType): self
     {
-        return new self('For ' . self::extendTypeToString($extendType) . ' annotation declared in class "' . $className . '", the pointed at GraphQL type cannot be extended. You can only target types extending the MutableObjectType (like types created with the @Type annotation).');
+        return new self('For ' . self::extendTypeToString($extendType) . ' attribute declared in class "' . $className . '", the pointed at GraphQL type cannot be extended. You can only target types extending the MutableObjectType (like types created with the #[Type] attribute).');
     }
 
     /** @param Array_|Iterable_|Object_|Mixed_|Callable_             $type */

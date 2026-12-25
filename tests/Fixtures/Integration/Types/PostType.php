@@ -7,9 +7,9 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types;
 use Exception;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Prefetch;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Comment;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Post;
 

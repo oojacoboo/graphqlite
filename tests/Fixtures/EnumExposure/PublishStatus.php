@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure;
 
-use TheCodingMachine\GraphQLite\Annotations\EnumValue;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 /** Only the cases with #[EnumValue] reach the schema; the internal ones stay hidden. */
 #[Type]

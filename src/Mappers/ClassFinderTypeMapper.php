@@ -11,13 +11,13 @@ use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Annotations\Decorate;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
-use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\Decorate;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\ClassNotFoundException;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
+use TheCodingMachine\GraphQLite\Attributes\Input;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
@@ -37,7 +37,7 @@ use function class_exists;
 use function interface_exists;
 
 /**
- * Analyzes classes and uses the @Type annotation to find the types automatically.
+ * Analyzes classes and uses the #[Type] attribute to find the types automatically.
  */
 class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
@@ -65,13 +65,13 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         $this->globTypeMapperCache ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
             'classToTypesAndInputs',
-            function (ReflectionClass $refClass): GlobAnnotationsCache|null {
+            function (ReflectionClass $refClass): GlobAttributesCache|null {
                 if ($refClass->isEnum()) {
                     return null;
                 }
 
                 $className = $refClass->getName();
-                $type = AttributeReader::first($refClass, TypeAnnotation::class);
+                $type = AttributeReader::first($refClass, TypeAttribute::class);
                 $typeClassName = $type === null ? null : self::getTypeClass($type, $refClass);
                 $typeName = $type === null ? null : $this->namingStrategy->getOutputTypeName($className, $type);
 
@@ -113,7 +113,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                     return null;
                 }
 
-                return new GlobAnnotationsCache(
+                return new GlobAttributesCache(
                     sourceClass: $className,
                     typeClassName: $typeClassName,
                     typeName: $typeName,
@@ -123,7 +123,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                     inputs: $inputs,
                 );
             },
-            GlobTypeMapperCache::fromAnnotations(...),
+            GlobTypeMapperCache::fromAttributes(...),
         );
 
         return $this->globTypeMapperCache;
@@ -136,7 +136,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      *
      * @return class-string<object>
      */
-    private static function getTypeClass(TypeAnnotation $type, ReflectionClass $refClass): string
+    private static function getTypeClass(TypeAttribute $type, ReflectionClass $refClass): string
     {
         $className = $type->getClass();
         if ($className !== null) {
@@ -172,7 +172,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                 $this->classFinder,
                 // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
                 'typeExtensions',
-                static function (ReflectionClass $refClass): GlobExtendAnnotationsCache|null {
+                static function (ReflectionClass $refClass): GlobExtendAttributesCache|null {
                     // Enum's are not types
                     $extendType = $refClass->isEnum() ? null : AttributeReader::first($refClass, ExtendType::class);
                     if ($extendType === null) {
@@ -184,11 +184,11 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                         self::assertClassExists($className, 'ExtendType', $refClass);
                     }
 
-                    return new GlobExtendAnnotationsCache($refClass->getName(), $className, $extendType->getName());
+                    return new GlobExtendAttributesCache($refClass->getName(), $className, $extendType->getName());
                 },
                 function (array $entries): GlobExtendTypeMapperCache {
                     // Before the targets are checked, because mapping one of them asks for this list
-                    $typeExtensions = $this->typeExtensions = GlobExtendTypeMapperCache::fromAnnotations($entries);
+                    $typeExtensions = $this->typeExtensions = GlobExtendTypeMapperCache::fromAttributes($entries);
                     // Before the list is cached, because the next request would leave out a refused extension without a word
                     $this->assertTypesCanBeExtended($typeExtensions);
 

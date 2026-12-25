@@ -21,15 +21,15 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
-use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\Type as TypeAttribute;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\ClassNotFoundException;
+use TheCodingMachine\GraphQLite\Attributes\Input;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Annotations\ClassWithInvalidExtendTypeAnnotation;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes\ClassWithInvalidExtendType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType\BadExtendType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType2\BadExtendType2;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ClassFinderCustomTypeMapper\Types\TestCustomMapperObject;
@@ -144,8 +144,8 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             $this->assertContains(
                 $e->getMessage(),
                 [
-                    'The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the @Factory annotation to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\'',
-                    'The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the @Factory annotation to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\'',
+                    'The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the #[Factory] attribute to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\'',
+                    'The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the #[Factory] attribute to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\'',
                 ],
             );
             $caught = true;
@@ -166,7 +166,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes'), $typeGenerator, $this->getInputTypeGenerator(), $this->getInputTypeUtils(), $container, new NamingStrategy(), $this->getTypeMapper(), $this->getClassFinderComputedCache());
 
         //$this->expectException(DuplicateMappingException::class);
-        //$this->expectExceptionMessage('The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the @Factory annotation to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\'');
+        //$this->expectExceptionMessage('The class \'TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject\' should be mapped to only one GraphQL Input type. Two methods are pointing via the #[Factory] attribute to this class: \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory::myFactory\' and \'TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateInputTypes\TestFactory2::myFactory\'');
         $this->assertSame('TestObjectInput', $mapper->mapClassToInputType(TestObject::class)?->name);
     }
 
@@ -189,10 +189,10 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
 
     public function testExtendTypeOfAMissingClassIsRefused(): void
     {
-        $mapper = $this->createMapper(new StaticClassFinder([ClassWithInvalidExtendTypeAnnotation::class]), $this->getClassFinderComputedCache());
+        $mapper = $this->createMapper(new StaticClassFinder([ClassWithInvalidExtendType::class]), $this->getClassFinderComputedCache());
 
         $this->expectException(ClassNotFoundException::class);
-        $this->expectExceptionMessage("Could not autoload class 'foo' defined in #[ExtendType] attribute of class '" . ClassWithInvalidExtendTypeAnnotation::class . "'");
+        $this->expectExceptionMessage("Could not autoload class 'foo' defined in #[ExtendType] attribute of class '" . ClassWithInvalidExtendType::class . "'");
         $mapper->extendTypeForClass(TestObject::class, $this->getTestObjectType());
     }
 
@@ -439,7 +439,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         ]);
 
         $this->expectException(CannotMapTypeException::class);
-        $this->expectExceptionMessage('For @ExtendType(name="TestObjectInput") annotation declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType\BadExtendType", the pointed at GraphQL type cannot be extended. You can only target types extending the MutableObjectType (like types created with the @Type annotation).');
+        $this->expectExceptionMessage('For #[ExtendType(name: "TestObjectInput")] attribute declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType\BadExtendType", the pointed at GraphQL type cannot be extended. You can only target types extending the MutableObjectType (like types created with the #[Type] attribute).');
         $mapper->extendTypeForName('TestObject', $testObjectType);
     }
 
@@ -472,7 +472,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         ]);
 
         $this->expectException(CannotMapTypeException::class);
-        $this->expectExceptionMessage('For @ExtendType(class="Exception") annotation declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType2\BadExtendType2", cannot map class "Exception" to a known GraphQL type. Check your TypeMapper configuration.');
+        $this->expectExceptionMessage('For #[ExtendType(class: "Exception")] attribute declared in class "TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType2\BadExtendType2", cannot map class "Exception" to a known GraphQL type. Check your TypeMapper configuration.');
         $mapper->extendTypeForName('TestObject', $testObjectType);
     }
 
@@ -492,7 +492,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableType'), $typeGenerator, $inputTypeGenerator, $this->getInputTypeUtils(), $container, new NamingStrategy(), $this->getTypeMapper(), $classFinderComputedCache);
 
         $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage('Class "TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableType\AbstractFooType" annotated with @Type(class="TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject") must be instantiable.');
+        $this->expectExceptionMessage('Class "TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableType\AbstractFooType" annotated with #[Type(class: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject")] must be instantiable.');
         $mapper->mapClassToType(TestObject::class);
     }
 
@@ -507,7 +507,7 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
         $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableInput'), $typeGenerator, $inputTypeGenerator, $this->getInputTypeUtils(), $container, new NamingStrategy(), $this->getTypeMapper(), $classFinderComputedCache);
 
         $this->expectException(FailedResolvingInputType::class);
-        $this->expectExceptionMessage("Class 'TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableInput\AbstractFoo' annotated with @Input must be instantiable.");
+        $this->expectExceptionMessage("Class 'TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableInput\AbstractFoo' annotated with #[Input] must be instantiable.");
         $mapper->mapClassToInputType(AbstractFoo::class);
     }
 

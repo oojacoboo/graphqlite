@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Middlewares;
 
-use TheCodingMachine\GraphQLite\Annotations\Cost;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 use function implode;

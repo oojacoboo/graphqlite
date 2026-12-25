@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Attributes\Exceptions;
 
-use TheCodingMachine\GraphQLite\Annotations;
+use InvalidArgumentException;
 
 use function class_alias;
-use function class_exists;
+use function sprintf;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\Exceptions\ClassNotFoundException::class) && ! class_exists(ClassNotFoundException::class, false)) {
-    class_alias(Annotations\Exceptions\ClassNotFoundException::class, ClassNotFoundException::class);
-}
-
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    class ClassNotFoundException extends Annotations\Exceptions\ClassNotFoundException
+class ClassNotFoundException extends InvalidArgumentException
+{
+    public static function inAttribute(string $className, string $attribute, string $declaringClass): self
     {
+        return new self(sprintf("Could not autoload class '%s' defined in #[%s] attribute of class '%s'", $className, $attribute, $declaringClass));
     }
 }
+
+class_alias(ClassNotFoundException::class, 'TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException');

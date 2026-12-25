@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use BadMethodCallException;
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 
 class ExtendTypeTest extends TestCase
 {

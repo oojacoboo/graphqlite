@@ -5,38 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Field extends AbstractGraphQLElement
-{
-    /** @var string[]|null */
-    private readonly array|null $for;
-
-    /** @param string|string[]|null $for The names of the output and input types that get this field; null for all of them */
-    public function __construct(
-        string|null $name = null,
-        string|null $outputType = null,
-        string|array|null $for = null,
-        string|null $description = null,
-        private readonly string|null $inputType = null,
-    ) {
-        parent::__construct($name, $outputType, $description);
-
-        $this->for = $for ? (array) $for : null;
-    }
-
-    /** @return string[]|null */
-    public function getFor(): array|null
-    {
-        return $this->for;
-    }
-
-    public function getInputType(): string|null
-    {
-        return $this->inputType;
-    }
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\Field::class) && ! class_exists(Field::class, false)) {
+    class_alias(Attributes\Field::class, Field::class);
 }
 
-class_alias(Field::class, 'TheCodingMachine\GraphQLite\Attributes\Field');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\Field. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
+    class Field extends Attributes\Field
+    {
+    }
+}

@@ -17,7 +17,7 @@ use ReflectionProperty;
  * Maps a method return type or argument to a GraphQL Type.
  *
  * Unlike TypeMapperInterface that maps a class to a GraphQL object, RootTypeMapperInterface has access to
- * the "context" (i.e. the function signature, the annotations...). Also, it can map to any types (not only objects,
+ * the "context" (i.e. the function signature, the attributes...). Also, it can map to any types (not only objects,
  * but also scalar types...)
  *
  * We call it "RootTypeMapper" because it is the first type mapper to be called. It will call the recursive type

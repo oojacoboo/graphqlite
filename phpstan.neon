@@ -34,7 +34,7 @@ parameters:
         -
            identifier: if.alwaysFalse
            paths:
-               - src/Attributes/*
-               - src/MissingAttributeException.php
+               - src/Annotations/*
+               - src/MissingAnnotationException.php
         -
            identifier: missingType.generics

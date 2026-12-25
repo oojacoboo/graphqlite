@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Annotations\Exceptions;
+namespace TheCodingMachine\GraphQLite\Attributes\Exceptions;
 
 use LogicException;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;

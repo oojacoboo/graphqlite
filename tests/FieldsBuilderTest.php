@@ -31,23 +31,23 @@ use TheCodingMachine\GraphQLite\FieldNotFoundException;
 use TheCodingMachine\GraphQLite\FromSourceFieldsInterface;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
-use TheCodingMachine\GraphQLite\MissingAnnotationException;
+use TheCodingMachine\GraphQLite\MissingAttributeException;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
-use TheCodingMachine\GraphQLite\Annotations\Autowire;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\InjectUser;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MagicField;
-use TheCodingMachine\GraphQLite\Annotations\Prefetch;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\SourceField;
-use TheCodingMachine\GraphQLite\Annotations\Type;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\Autowire;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\InvalidParameterException;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\InjectUser;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
+use TheCodingMachine\GraphQLite\Attributes\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Attributes\TestType as AttributesTestType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
@@ -422,7 +422,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $queryProvider = $this->getFieldsBuilder();
 
-        $this->expectException(MissingAnnotationException::class);
+        $this->expectException(MissingAttributeException::class);
         $queryProvider->getFields(new TestTypeMissingAnnotation());
     }
 
@@ -431,7 +431,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(FieldNotFoundException::class);
-        $this->expectExceptionMessage('There is an issue with a @SourceField annotation in class "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeMissingField": Could not find a public method, getter or property for field "notExists". Looked for: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::notExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::getNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::isNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::$notExists"');
+        $this->expectExceptionMessage('There is an issue with a #[SourceField] attribute in class "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeMissingField": Could not find a public method, getter or property for field "notExists". Looked for: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::notExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::getNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::isNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::$notExists"');
         $queryProvider->getFields(new TestTypeMissingField());
     }
 
@@ -603,7 +603,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
-        $this->expectExceptionMessage('For parameter $foo, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidInputType::test, cannot map class "Throwable" to a known GraphQL input type. Are you missing a @Factory annotation? If you have a @Factory annotation, is it in a namespace analyzed by GraphQLite?');
+        $this->expectExceptionMessage('For parameter $foo, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidInputType::test, cannot map class "Throwable" to a known GraphQL input type. Are you missing a #[Factory] attribute? If you have a #[Factory] attribute, is it in a namespace analyzed by GraphQLite?');
         $queryProvider->getOperations($controller, Operation::Query);
     }
 
@@ -708,7 +708,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
-        $this->expectExceptionMessage('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType", Unknown type "NotExists"');
+        $this->expectExceptionMessage('For #[SourceField] "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType", Unknown type "NotExists"');
         $queryProvider->getFields(new TestSourceFieldBadOutputType());
     }
 
@@ -716,7 +716,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
-        $this->expectExceptionMessage('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType2", Syntax Error: Expected ], found <EOF>');
+        $this->expectExceptionMessage('For #[SourceField] "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType2", Syntax Error: Expected ], found <EOF>');
         $queryProvider->getFields(new TestSourceFieldBadOutputType2());
     }
 
@@ -890,14 +890,14 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(InvalidParameterException::class);
-        $this->expectExceptionMessage('Could not find parameter "id" declared in annotation "TheCodingMachine\\GraphQLite\\Annotations\\HideParameter". This annotation is itself declared in a SourceField attribute targeting resolver "TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestObject::getSibling()".');
+        $this->expectExceptionMessage('Could not find parameter "id" declared in attribute "TheCodingMachine\\GraphQLite\\Attributes\\HideParameter". This attribute is itself declared in a SourceField attribute targeting resolver "TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestObject::getSibling()".');
         $fields = $queryProvider->getFields($controller);
     }
 
     public function testParameterAttributesOnNonExistingParameterInSourceField(): void
     {
         $this->expectException(InvalidParameterException::class);
-        $this->expectExceptionMessage('This annotation is itself declared in a SourceField attribute targeting resolver "' . TestObject::class . '::getSibling()"');
+        $this->expectExceptionMessage('This attribute is itself declared in a SourceField attribute targeting resolver "' . TestObject::class . '::getSibling()"');
         // An attribute without a library interface is no exception
         $this->getFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'sibling', parameterAttributes: ['id' => [new stdClass()]])] class {
         });
@@ -906,7 +906,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     public function testParameterAttributesOfASourceFieldWithoutParameters(): void
     {
         $this->expectException(InvalidParameterException::class);
-        $this->expectExceptionMessage('Could not find parameter "id" declared in annotation "' . HideParameter::class . '"');
+        $this->expectExceptionMessage('Could not find parameter "id" declared in attribute "' . HideParameter::class . '"');
         $this->getFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'test', parameterAttributes: ['id' => [new HideParameter()]])] class {
         });
     }
@@ -974,7 +974,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertSame('foo', $result);
 
         $this->expectException(MissingMagicGetException::class);
-        $this->expectExceptionMessage('You cannot use a @MagicField annotation on an object that does not implement the __get() magic method. The class stdClass must implement a __get() method.');
+        $this->expectExceptionMessage('You cannot use a #[MagicField] attribute on an object that does not implement the __get() magic method. The class stdClass must implement a __get() method.');
         $result = $resolve(new stdClass(), [], null, $this->createMock(ResolveInfo::class));
     }
 

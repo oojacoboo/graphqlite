@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
+use TheCodingMachine\GraphQLite\Attributes;
 
 use function class_alias;
+use function class_exists;
 
-/**
- * Use this attribute to tell GraphQLite to inject the current logged user as an input parameter.
- * If the parameter is not nullable, the user MUST be logged to access the resource.
- */
-#[Attribute(Attribute::TARGET_PARAMETER)]
-class InjectUser
-{
+// Loading the class declares this name, unless opcache preloaded the class without running its file
+if (class_exists(Attributes\InjectUser::class) && ! class_exists(InjectUser::class, false)) {
+    class_alias(Attributes\InjectUser::class, InjectUser::class);
 }
 
-class_alias(InjectUser::class, 'TheCodingMachine\GraphQLite\Attributes\InjectUser');
+if (false) {
+    /** @deprecated Use TheCodingMachine\GraphQLite\Attributes\InjectUser. Removed in GraphQLite 10. */
+    #[Attribute(Attribute::TARGET_PARAMETER)]
+    class InjectUser extends Attributes\InjectUser
+    {
+    }
+}

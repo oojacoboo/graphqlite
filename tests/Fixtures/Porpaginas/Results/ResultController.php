@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Porpaginas\Results;
 
 use Porpaginas\Arrays\ArrayResult;
 use Porpaginas\Result;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class ResultController
 {

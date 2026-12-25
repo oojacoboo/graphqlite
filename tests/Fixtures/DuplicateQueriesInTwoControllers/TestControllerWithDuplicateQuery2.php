@@ -3,7 +3,7 @@
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateQueriesInTwoControllers;
 
 use ArrayObject;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class TestControllerWithDuplicateQuery2
 {

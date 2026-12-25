@@ -10,7 +10,7 @@ use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
-use TheCodingMachine\GraphQLite\MissingAnnotationException;
+use TheCodingMachine\GraphQLite\MissingAttributeException;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface;
@@ -54,7 +54,7 @@ class TypeGeneratorTest extends AbstractQueryProvider
     {
         $typeGenerator = $this->getTypeGenerator();
 
-        $this->expectException(MissingAnnotationException::class);
+        $this->expectException(MissingAttributeException::class);
         $typeGenerator->mapAnnotatedObject(stdClass::class, $this->getTypeMapper(), $this->container);
     }
 
@@ -67,7 +67,7 @@ class TypeGeneratorTest extends AbstractQueryProvider
             'fields' => []
         ]);
 
-        $this->expectException(MissingAnnotationException::class);
+        $this->expectException(MissingAttributeException::class);
         $typeGenerator->extendAnnotatedObject(new stdClass(), $type);
     }
 

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Annotations;
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
 use ArgumentCountError;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 
 class RightTest extends TestCase
 {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Models;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\AuditDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\TaggedDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\UppercaseDirective;

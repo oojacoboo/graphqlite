@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 
 #[Attribute(Attribute::TARGET_CLASS)]
 final class FailingExtendType extends ExtendType

@@ -18,8 +18,8 @@ GraphQLite ships with bindings for the built-in GraphQL directives, and lets you
 the `@deprecated` directive of the GraphQL specification.
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 
 #[Type]
@@ -82,8 +82,8 @@ the client must provide exactly one of its fields, and that field must not be `n
 `@oneOf` directive.
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 
 #[Input]

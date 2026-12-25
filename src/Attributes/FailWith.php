@@ -5,20 +5,31 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations;
+use BadMethodCallException;
 
+use function array_keys;
 use function class_alias;
-use function class_exists;
+use function is_array;
 
-// Loading the class declares this name, unless opcache preloaded the class without running its file
-if (class_exists(Annotations\FailWith::class) && ! class_exists(FailWith::class, false)) {
-    class_alias(Annotations\FailWith::class, FailWith::class);
-}
-
-if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
-    #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-    class FailWith extends Annotations\FailWith
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+class FailWith
+{
+    /** @param mixed $value Returned when the right is not enforced */
+    public function __construct(private readonly mixed $value)
     {
+        // Version 8 read the fallback from this key; taken as the value, the array itself would be the answer
+        if (is_array($value) && array_keys($value) === ['value']) {
+            throw new BadMethodCallException('#[FailWith] takes the value itself: write #[FailWith(null)], not #[FailWith([\'value\' => null])].');
+        }
+    }
+
+    /**
+     * Returns the default value to use if the right is not enforced.
+     */
+    public function getValue(): mixed
+    {
+        return $this->value;
     }
 }
+
+class_alias(FailWith::class, 'TheCodingMachine\GraphQLite\Annotations\FailWith');

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\Security;
+use TheCodingMachine\GraphQLite\Attributes\Security;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 final class FailingSecurity extends Security
