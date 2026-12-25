@@ -7,11 +7,8 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
-use function array_map;
 use function class_alias;
-use function is_array;
 use function sprintf;
 
 /**
@@ -28,16 +25,9 @@ class MagicField implements SourceFieldInterface
     private string|null $description;
     private string|null $sourceName;
 
-    private MiddlewareAnnotations $middlewareAnnotations;
+    private AttributeBag $attributes;
 
-    /** @var array<string, ParameterAnnotations> */
-    private array $parameterAnnotations;
-
-    /**
-     * @param mixed[] $attributes The attributes of the field, as a list of objects
-     * @param array<MiddlewareAnnotationInterface|ParameterAnnotationInterface> $annotations Deprecated: use $attributes.
-     * Removed in GraphQLite 9.
-     */
+    /** @param mixed[] $attributes The attributes of the field, as a list of objects */
     public function __construct(
         array $attributes = [],
         string|null $name = null,
@@ -45,7 +35,6 @@ class MagicField implements SourceFieldInterface
         string|null $phpType = null,
         string|null $description = null,
         string|null $sourceName = null,
-        array $annotations = [],
     ) {
         $name = $attributes['name'] ?? $name;
         if (! $name) {
@@ -74,42 +63,12 @@ class MagicField implements SourceFieldInterface
                 or #[MagicField(name: 'phone', phpType: 'string')]",
             );
         }
-        $middlewareAnnotations = self::listedAttributes(
+        $this->attributes = new AttributeBag(self::listedAttributes(
             $attributes,
             sprintf('#[MagicField(name: "%s")]', $this->name),
             'A magic field has no parameters; remove it.',
-        );
-        $parameterAnnotations = [];
-        $annotations = $annotations ?: $attributes['annotations'] ?? [];
-        if (! is_array($annotations)) {
-            $annotations = [$annotations];
-        }
-        foreach ($annotations as $annotation) {
-            if ($annotation instanceof MiddlewareAnnotationInterface) {
-                $middlewareAnnotations[] = $annotation;
-            } elseif ($annotation instanceof ParameterAnnotationInterface) {
-                $parameterAnnotations[$annotation->getTarget()][] = $annotation;
-            } else {
-                throw new BadMethodCallException(
-                    "The #[MagicField] attribute's 'annotation' attribute must be passed an array
-                    of annotations implementing either MiddlewareAnnotationInterface or
-                    ParameterAnnotationInterface.",
-                );
-            }
-        }
-        if ($annotations !== []) {
-            Deprecation::once(sprintf(
-                '#[MagicField(name: "%s", annotations: [...])] is deprecated and refused in GraphQLite 9. Pass field attributes '
-                . 'as attributes: [...].',
-                $this->name,
-            ));
-        }
+        ));
         self::deprecateArrayArgument('MagicField', $this->name, $attributes);
-        $this->middlewareAnnotations = new MiddlewareAnnotations($middlewareAnnotations);
-        $this->parameterAnnotations = array_map(
-            static fn (array $parameterAnnotationsForAttribute): ParameterAnnotations => new ParameterAnnotations($parameterAnnotationsForAttribute),
-            $parameterAnnotations,
-        );
     }
 
     /**
@@ -156,23 +115,13 @@ class MagicField implements SourceFieldInterface
 
     public function getAttributes(): AttributeBag
     {
-        return $this->middlewareAnnotations;
+        return $this->attributes;
     }
 
-    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations
+    /** @return array{} A magic field has no parameters */
+    public function getParameterAttributes(): array
     {
-        return $this->middlewareAnnotations;
-    }
-
-    /**
-     * @deprecated A magic field has no parameters. Removed in GraphQLite 9.
-     *
-     * @return array<string, ParameterAnnotations> Key: the name of the attribute
-     */
-    public function getParameterAnnotations(): array
-    {
-        return $this->parameterAnnotations;
+        return [];
     }
 
     public function shouldFetchFromMagicProperty(): bool

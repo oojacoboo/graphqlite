@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations\Exceptions;
 
 use BadMethodCallException;
+use ReflectionClass;
 use ReflectionMethod;
 
 use function class_alias;
@@ -12,9 +13,15 @@ use function sprintf;
 
 class InvalidParameterException extends BadMethodCallException
 {
-    public static function parameterNotFound(string $parameter, string $annotationClass, ReflectionMethod $reflectionMethod): self
+    /** @param class-string $attribute */
+    public static function attributeOnMethod(string $attribute, ReflectionMethod $method): self
     {
-        return new self(sprintf('Parameter "%s" declared in annotation "%s" of method "%s::%s()" does not exist.', $parameter, $annotationClass, $reflectionMethod->getDeclaringClass()->getName(), $reflectionMethod->getName()));
+        return new self(sprintf(
+            '#[%s] is on %s::%s(). Put it on the parameter it is for.',
+            (new ReflectionClass($attribute))->getShortName(),
+            $method->getDeclaringClass()->getName(),
+            $method->getName(),
+        ));
     }
 
     public static function parameterNotFoundFromSourceField(string $parameter, string $annotationClass, ReflectionMethod $reflectionMethod): self

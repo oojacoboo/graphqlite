@@ -35,8 +35,8 @@ use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
@@ -164,10 +164,10 @@ class TypeHandler implements ParameterHandlerInterface
         ReflectionParameter $parameter,
         DocBlock $docBlock,
         Type|null $paramTagType,
-        ParameterAnnotations $parameterAnnotations,
+        AttributeBag $attributes,
     ): ParameterInterface
     {
-        $hideParameter = $parameterAnnotations->getAnnotationByType(HideParameter::class);
+        $hideParameter = $attributes->get(HideParameter::class);
         if ($hideParameter) {
             if ($parameter->isDefaultValueAvailable() === false) {
                 throw CannotHideParameterRuntimeException::needDefaultValue($parameter);
@@ -178,7 +178,7 @@ class TypeHandler implements ParameterHandlerInterface
 
         $phpdocType = $this->getNativeType($parameter);
 
-        $useInputType = $parameterAnnotations->getAnnotationByType(UseInputType::class);
+        $useInputType = $attributes->get(UseInputType::class);
         if ($useInputType !== null) {
             try {
                 $type = $this->typeResolver->mapNameToInputType($useInputType->getInputType());

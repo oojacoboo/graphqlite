@@ -9,13 +9,13 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionNamedType;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\ResolveInfoParameter;
 
 class ResolveInfoParameterHandler implements ParameterMiddlewareInterface
 {
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $parameterMapper): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $parameterMapper): ParameterInterface
     {
         $type = $parameter->getType();
 
@@ -23,6 +23,6 @@ class ResolveInfoParameterHandler implements ParameterMiddlewareInterface
             return new ResolveInfoParameter();
         }
 
-        return $parameterMapper->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+        return $parameterMapper->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
     }
 }

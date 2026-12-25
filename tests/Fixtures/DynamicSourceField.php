@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 
 class DynamicSourceField implements SourceFieldInterface
 {
@@ -38,12 +38,12 @@ class DynamicSourceField implements SourceFieldInterface
         return null;
     }
 
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations
+    public function getAttributes(): AttributeBag
     {
-        return new MiddlewareAnnotations([]);
+        return new AttributeBag();
     }
 
-    public function getParameterAnnotations(): array
+    public function getParameterAttributes(): array
     {
         return [];
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
@@ -27,7 +26,7 @@ abstract class FieldDescriptor
         callable $resolver,
         private array $parameters,
         private string|null $description,
-        private MiddlewareAnnotations $middlewareAnnotations,
+        private AttributeBag $attributes,
         private array $descriptionItems,
     ) {
         $this->resolver = $resolver;
@@ -110,23 +109,15 @@ abstract class FieldDescriptor
         return $clone;
     }
 
-    /** The attributes of the field, with or without a library interface */
     public function getAttributes(): AttributeBag
     {
-        return $this->middlewareAnnotations;
+        return $this->attributes;
     }
 
-    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations
-    {
-        return $this->middlewareAnnotations;
-    }
-
-    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): static
+    public function withAttributes(AttributeBag $attributes): static
     {
         $clone = clone $this;
-        $clone->middlewareAnnotations = $middlewareAnnotations;
+        $clone->attributes = $attributes;
 
         return $clone;
     }

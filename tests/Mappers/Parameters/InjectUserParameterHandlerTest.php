@@ -28,7 +28,7 @@ class InjectUserParameterHandlerTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            self::getParameterAnnotations($parameter),
+            self::getParameterAttributes($parameter),
             $this->createMock(ParameterHandlerInterface::class),
         );
 

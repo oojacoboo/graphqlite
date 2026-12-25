@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use Attribute;
 use DateTimeImmutable;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\Argument;
@@ -20,6 +21,8 @@ use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\StringType;
 use GraphQL\Type\Definition\UnionType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use ReflectionClass;
 use ReflectionMethod;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -33,11 +36,14 @@ use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
+use TheCodingMachine\GraphQLite\Annotations\Autowire;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Annotations\InjectUser;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
+use TheCodingMachine\GraphQLite\Annotations\Prefetch;
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
@@ -92,7 +98,10 @@ use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
+use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
+use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
+use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
@@ -104,6 +113,7 @@ use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use function array_keys;
 use function array_map;
 use function reset;
+use function sprintf;
 use function str_contains;
 
 class FieldsBuilderTest extends AbstractQueryProvider
@@ -890,7 +900,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(InvalidParameterException::class);
-        $this->expectExceptionMessage('Could not find parameter "foo" declared in annotation "TheCodingMachine\\GraphQLite\\Annotations\\HideParameter". This annotation is itself declared in a SourceField attribute targeting resolver "TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestObject::getSibling()".');
+        $this->expectExceptionMessage('Could not find parameter "id" declared in annotation "TheCodingMachine\\GraphQLite\\Annotations\\HideParameter". This annotation is itself declared in a SourceField attribute targeting resolver "TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestObject::getSibling()".');
         $fields = $queryProvider->getFields($controller);
     }
 
@@ -903,14 +913,44 @@ class FieldsBuilderTest extends AbstractQueryProvider
         });
     }
 
-    public function testSourceFieldTakesParameterAttributesInEitherForm(): void
+    public function testParameterAttributesOfASourceFieldWithoutParameters(): void
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('Could not find parameter "id" declared in annotation "' . HideParameter::class . '"');
+        $this->getFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'test', parameterAttributes: ['id' => [new HideParameter()]])] class {
+        });
+    }
+
+    /** @param class-string $attribute */
+    #[TestWith(['autowire', Autowire::class])]
+    #[TestWith(['hideParameter', HideParameter::class])]
+    #[TestWith(['injectUser', InjectUser::class])]
+    #[TestWith(['prefetch', Prefetch::class])]
+    #[TestWith(['useInputType', UseInputType::class])]
+    #[TestWith(['ofAnotherPackage', ForParameter::class])]
+    #[TestWith(['withoutTargets', HideParameterWithoutTargets::class])]
+    public function testAParameterAttributeOnAMethodIsRefused(string $method, string $attribute): void
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage(sprintf('#[%s] is on %s::%s(). Put it on the parameter it is for.', (new ReflectionClass($attribute))->getShortName(), ParameterAttributesOnMethods::class, $method));
+        $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
+    }
+
+    /** It may be meant for the method, so GraphQLite cannot tell; it is no longer read for the parameters */
+    public function testAnAttributeForMethodsAndParametersIsReadWhereItIs(): void
+    {
+        $getParameter = fn (string $method): ParameterInterface => $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method))['email'];
+
+        $this->assertInstanceOf(InputTypeParameter::class, $getParameter('forBothOnMethod'));
+        $this->assertInstanceOf(DefaultValueParameter::class, $getParameter('forBothOnParameter'));
+    }
+
+    public function testSourceFieldTakesParameterAttributes(): void
     {
         $arguments = [];
         foreach (
             [
                 new #[Type(class: SourceWithParameters::class), SourceField(name: 'text')] class {
-                },
-                new #[Type(class: SourceWithParameters::class), SourceField(name: 'text', annotations: [new HideParameter(for: 'length'), new UseInputType(for: 'mark', inputType: 'ID')])] class {
                 },
                 new #[Type(class: SourceWithParameters::class), SourceField(name: 'text', parameterAttributes: ['length' => [new HideParameter()], 'mark' => [new UseInputType('ID')]])] class {
                 },
@@ -922,7 +962,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
             );
         }
 
-        $this->assertSame([['length: Int!', 'mark: String!'], ['mark: ID'], ['mark: ID']], $arguments);
+        $this->assertSame([['length: Int!', 'mark: String!'], ['mark: ID']], $arguments);
     }
 
     public function testMagicField(): void
@@ -1174,6 +1214,67 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->assertSame(['text', 'length'], array_keys($fields));
         $this->assertSame('ID!', $fields['length']->getArg('of')?->getType()->toString());
+    }
+}
+
+#[Attribute(Attribute::TARGET_PARAMETER)]
+class ForParameter
+{
+}
+
+#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
+class ForMethodAndParameter extends HideParameter
+{
+}
+
+class HideParameterWithoutTargets extends HideParameter
+{
+}
+
+class ParameterAttributesOnMethods
+{
+    #[Autowire]
+    public function autowire(string $email = ''): void
+    {
+    }
+
+    #[HideParameter]
+    public function hideParameter(string $email = ''): void
+    {
+    }
+
+    #[InjectUser]
+    public function injectUser(string $email = ''): void
+    {
+    }
+
+    #[Prefetch('load')]
+    public function prefetch(string $email = ''): void
+    {
+    }
+
+    #[UseInputType('ID')]
+    public function useInputType(string $email = ''): void
+    {
+    }
+
+    #[ForParameter]
+    public function ofAnotherPackage(string $email = ''): void
+    {
+    }
+
+    #[HideParameterWithoutTargets]
+    public function withoutTargets(string $email = ''): void
+    {
+    }
+
+    #[ForMethodAndParameter]
+    public function forBothOnMethod(string $email = ''): void
+    {
+    }
+
+    public function forBothOnParameter(#[ForMethodAndParameter] string $email = ''): void
+    {
     }
 }
 

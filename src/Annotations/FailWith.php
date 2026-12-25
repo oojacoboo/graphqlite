@@ -14,7 +14,7 @@ use function class_alias;
 use function is_array;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class FailWith implements MiddlewareAnnotationInterface
+class FailWith
 {
     /**
      * The default value to use if the right is not enforced.

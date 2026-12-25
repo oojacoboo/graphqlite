@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Annotations;
 
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+
 /**
  * SourceFields are fields that are directly source from the base object into GraphQL.
  *
@@ -38,15 +40,11 @@ interface SourceFieldInterface
      */
     public function getSourceName(): string|null;
 
-    /** @deprecated Use getAttributes() on SourceField and MagicField. Removed in GraphQLite 9. */
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations;
+    /** The attributes of the field */
+    public function getAttributes(): AttributeBag;
 
-    /**
-     * @deprecated Use getParameterAttributes() on SourceField. Removed in GraphQLite 9.
-     *
-     * @return array<string, ParameterAnnotations> Key: the name of the attribute
-     */
-    public function getParameterAnnotations(): array;
+    /** @return array<string, list<object>> Key: the name of the parameter */
+    public function getParameterAttributes(): array;
 
     /**
      * If true, this source field should be fetched from a magic property (rather than from a getter)

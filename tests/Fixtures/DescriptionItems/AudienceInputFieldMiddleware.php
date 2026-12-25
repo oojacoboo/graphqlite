@@ -11,7 +11,7 @@ class AudienceInputFieldMiddleware implements InputFieldMiddlewareInterface
 {
     public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor
     {
-        foreach ($field->getMiddlewareAnnotations()->getAnnotationsByType(Audience::class) as $audience) {
+        foreach ($field->getAttributes()->all(Audience::class) as $audience) {
             $field = $field->withAddedDescriptionItem('Audience: ' . $audience->name);
         }
 

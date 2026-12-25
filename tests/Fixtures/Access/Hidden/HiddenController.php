@@ -56,12 +56,6 @@ class HiddenController
     }
 
     #[Query]
-    public function oldSourceField(): OldSourceFieldType
-    {
-        return new OldSourceFieldType();
-    }
-
-    #[Query]
     public function write(HiddenInput $input): string
     {
         return $input->secret;

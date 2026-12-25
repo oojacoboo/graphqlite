@@ -8,7 +8,7 @@ use Closure;
 use GraphQL\Language\AST\FieldDefinitionNode;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\MagicPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
@@ -31,12 +31,12 @@ class QueryFieldDescriptor extends FieldDescriptor
         array $parameters = [],
         string|null $description = null,
         private string|null $deprecationReason = null,
-        MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
+        AttributeBag $attributes = new AttributeBag(),
         array $descriptionItems = [],
         private Closure|null $complexity = null,
         private FieldDefinitionNode|null $astNode = null,
     ) {
-        parent::__construct($name, $resolver, $parameters, $description, $middlewareAnnotations, $descriptionItems);
+        parent::__construct($name, $resolver, $parameters, $description, $attributes, $descriptionItems);
     }
 
     public function getType(): OutputType&Type

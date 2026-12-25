@@ -12,7 +12,7 @@ use function class_alias;
 use function is_string;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Right implements MiddlewareAnnotationInterface
+class Right
 {
     private string $name;
 

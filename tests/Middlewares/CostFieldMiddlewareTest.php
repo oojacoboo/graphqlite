@@ -8,8 +8,7 @@ use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Annotations\Cost;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 class CostFieldMiddlewareTest extends TestCase
@@ -102,7 +101,7 @@ class CostFieldMiddlewareTest extends TestCase
     }
 
     /**
-     * @param MiddlewareAnnotationInterface[] $annotations
+     * @param list<object> $annotations
      */
     private function stubDescriptor(array $annotations): QueryFieldDescriptor
     {
@@ -113,7 +112,7 @@ class CostFieldMiddlewareTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: new ServiceResolver($resolver),
-            middlewareAnnotations: new MiddlewareAnnotations($annotations),
+            attributes: new AttributeBag($annotations),
         );
     }
 }

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
 use function array_filter;
 use function array_flip;
 use function array_is_list;
+use function array_key_exists;
 use function array_keys;
 use function array_values;
 use function count;
@@ -36,7 +38,11 @@ trait ListsAttributes
      */
     private static function ignoredByOldArray(array $attributes): array|null
     {
-        $others = array_diff_key($attributes, array_flip([...self::OLD_ARGUMENTS, 'annotations']));
+        if (array_key_exists('annotations', $attributes)) {
+            throw new BadMethodCallException('"annotations" was removed from #[SourceField] and #[MagicField] in GraphQLite 9. Pass field attributes as attributes: [...] and parameter attributes as parameterAttributes: ["parameterName" => [...]].');
+        }
+
+        $others = array_diff_key($attributes, array_flip(self::OLD_ARGUMENTS));
 
         return count($others) < count($attributes) ? $others : null;
     }
@@ -54,9 +60,9 @@ trait ListsAttributes
         ));
     }
 
-    private static function isForParameter(mixed $attribute): bool
+    private static function isForParameter(object $attribute): bool
     {
-        return $attribute instanceof ParameterAnnotationInterface && ! ($attribute instanceof MiddlewareAnnotationInterface);
+        return AttributeReader::isOnlyForParameters($attribute::class);
     }
 
     /**
@@ -98,11 +104,9 @@ trait ListsAttributes
     {
         $ignored = self::ignoredByOldArray($attributes);
         if ($ignored !== null) {
-            // An empty list of annotations raises no notice of its own.
-            $refused = empty($attributes['annotations']) ? [] : ['annotations'];
             // What is ignored may be a guard, so every field with ignored keys gets a notice.
             $field = $ignored === [] ? $attribute : sprintf('%s(name: "%s")', $attribute, $name);
-            Deprecation::arrayArgument($field, $attributes, self::OLD_ARGUMENTS, refused: $refused, ignored: array_keys($ignored));
+            Deprecation::arrayArgument($field, $attributes, self::OLD_ARGUMENTS, ignored: array_keys($ignored));
 
             return;
         }

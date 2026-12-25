@@ -14,7 +14,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Annotations\Prefetch;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestType;
@@ -42,7 +42,7 @@ class PrefetchParameterMiddlewareTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            new ParameterAnnotations([]),
+            new AttributeBag(),
             $next,
         );
 
@@ -70,7 +70,7 @@ class PrefetchParameterMiddlewareTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            new ParameterAnnotations([
+            new AttributeBag([
                 new Prefetch('dummy'),
             ]),
             $this->createMock(ParameterHandlerInterface::class),
@@ -100,7 +100,7 @@ class PrefetchParameterMiddlewareTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            new ParameterAnnotations([
+            new AttributeBag([
                 new Prefetch([TestType::class, 'notExists']),
             ]),
             $this->createMock(ParameterHandlerInterface::class),

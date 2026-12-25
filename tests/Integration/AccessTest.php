@@ -28,7 +28,6 @@ use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\BrokenController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenInput;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\OldSourceFieldType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\SourceFieldType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\MalformedInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\ArchiveController;
@@ -125,6 +124,14 @@ final class AccessTest extends TestCase
                 [MissingAuthorizationException::class, 'First', 401],
                 [MissingAuthorizationException::class, 'Second', 404],
                 self::VALUE,
+            ],
+        ],
+        'loggedRuleExpression' => [
+            'String!',
+            [
+                self::NOT_LOGGED,
+                [MissingAuthorizationException::class, 'Rule', 403],
+                [MissingAuthorizationException::class, 'Expression', 404],
             ],
         ],
         'secondOwnNull' => ['String', [self::DENIED, self::NULL, self::VALUE], [self::DENIED, self::DENIED, self::VALUE]],
@@ -266,7 +273,6 @@ final class AccessTest extends TestCase
     #[TestWith(['{ alone }', 'Field "alone" (' . HiddenController::class . '::alone())'])]
     #[TestWith(['{ newName }', 'Field "newName" (' . HiddenController::class . '::newName())'])]
     #[TestWith(['{ sourceField { secret } }', 'Field "secret" (' . SourceFieldType::class . '::getSecret())'])]
-    #[TestWith(['{ oldSourceField { secret } }', 'Field "secret" (' . OldSourceFieldType::class . '::getSecret())'])]
     #[TestWith(['{ write(input: {secret: "a"}) }', 'Field "secret" (' . HiddenInput::class . '::secret)'])]
     public function testHideIfUnauthorizedIsRefused(string $query, string $message): void
     {
@@ -274,7 +280,6 @@ final class AccessTest extends TestCase
         $schema = $this->createSchema(true, true, [
             HiddenController::class,
             HiddenInput::class,
-            OldSourceFieldType::class,
             SourceFieldType::class,
         ]);
 

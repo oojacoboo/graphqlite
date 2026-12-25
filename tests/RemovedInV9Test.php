@@ -7,13 +7,10 @@ namespace TheCodingMachine\GraphQLite\Tests;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use ReflectionProperty;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
@@ -66,20 +63,6 @@ final class RemovedInV9Test extends TestCase
         });
 
         $this->assertSame([], $notices);
-    }
-
-    /** An extension cannot be written on 8.6 without these, so static analysis would report what nobody can change */
-    public function testTypesThatExtensionsMustNameAreNotTagged(): void
-    {
-        $types = [
-            MiddlewareAnnotations::class,
-            ParameterAnnotations::class,
-        ];
-        foreach ($types as $type) {
-            $docComment = (string) (new ReflectionClass($type))->getDocComment();
-            $this->assertStringContainsString('GraphQLite 9', $docComment, $type);
-            $this->assertStringNotContainsString('@deprecated', $docComment, $type);
-        }
     }
 
     /** @param class-string $exception */

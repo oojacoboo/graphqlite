@@ -135,21 +135,15 @@ final class AttributeNamesTest extends AbstractQueryProvider
 
     public function testAttributesAreFoundByTheNewNameOfAClassLoadedWithoutItsFile(): void
     {
-        $this->assertSame(['1', '1', '1', '1'], $this->runInNewProcess(<<<'PHP'
+        $this->assertSame(['1', '1'], $this->runInNewProcess(<<<'PHP'
             use TheCodingMachine\GraphQLite\{Annotations, Attributes};
 
             eval('namespace TheCodingMachine\GraphQLite\Annotations;
                 #[\Attribute] class Cost {}
-                #[\Attribute] class Logged {}
-                #[\Attribute] class Right implements MiddlewareAnnotationInterface {}
-                #[\Attribute] class HideParameter implements ParameterAnnotationInterface {
-                    public function getTarget(): string { return ""; }
-                }');
+                #[\Attribute] class Logged {}');
             $element = new class { #[Annotations\Cost] public function field() {} };
             echo count((new Attributes\AttributeBag([], new ReflectionMethod($element, 'field')))->all(Attributes\Cost::class)), "\n";
             echo count((new Attributes\AttributeBag([new Annotations\Logged()]))->all(Attributes\Logged::class)), "\n";
-            echo count((new Annotations\MiddlewareAnnotations([new Annotations\Right()]))->getAnnotationsByType(Attributes\Right::class)), "\n";
-            echo count((new Annotations\ParameterAnnotations([new Annotations\HideParameter()]))->getAnnotationsByType(Attributes\HideParameter::class)), "\n";
             PHP));
     }
 

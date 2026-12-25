@@ -584,7 +584,7 @@ class LazyRootFieldsTest extends TestCase
                     return null;
                 }
 
-                $renameTo = $field->getMiddlewareAnnotations()->getAnnotationByType(RenameTo::class);
+                $renameTo = $field->getAttributes()->get(RenameTo::class);
 
                 return $renameTo ? $field->withName($renameTo->name) : $field;
             }

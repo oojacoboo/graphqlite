@@ -13,7 +13,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 class ContainerParameterMapperTest extends AbstractQueryProvider
@@ -31,9 +31,9 @@ class ContainerParameterMapperTest extends AbstractQueryProvider
             $parameter,
             new DocBlock(),
             null,
-            self::getParameterAnnotations($parameter),
+            self::getParameterAttributes($parameter),
             new class implements ParameterHandlerInterface {
-                public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations): ParameterInterface
+                public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes): ParameterInterface
                 {
                 }
             },

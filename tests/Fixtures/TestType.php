@@ -12,8 +12,8 @@ use TheCodingMachine\GraphQLite\Annotations\Type;
 
 #[Type(class: TestObject::class)]
 #[SourceField(name: 'test')]
-#[SourceField(name: 'testBool', annotations: [new Logged()])]
-#[SourceField(name: 'testRight', annotations: [new Right('FOOBAR')])]
+#[SourceField(name: 'testBool', attributes: [new Logged()])]
+#[SourceField(name: 'testRight', attributes: [new Right('FOOBAR')])]
 #[SourceField(name: 'sibling', description: 'Test SourceField description')]
 class TestType
 {

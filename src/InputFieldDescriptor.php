@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
@@ -28,14 +28,14 @@ class InputFieldDescriptor extends FieldDescriptor
         private SourceInputPropertyResolver|SourceConstructorParameterResolver|SourceMethodResolver|ServiceResolver $originalResolver,
         array $parameters = [],
         string|null $description = null,
-        MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
+        AttributeBag $attributes = new AttributeBag(),
         private bool $hasDefaultValue = false,
         private mixed $defaultValue = null,
         private bool $undefinedWhenOmitted = false,
         array $descriptionItems = [],
         private InputValueDefinitionNode|null $astNode = null,
     ) {
-        parent::__construct($name, $resolver, $parameters, $description, $middlewareAnnotations, $descriptionItems);
+        parent::__construct($name, $resolver, $parameters, $description, $attributes, $descriptionItems);
     }
 
     public function getType(): InputType&Type

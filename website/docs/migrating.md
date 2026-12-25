@@ -384,7 +384,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | A subclass of `#[UseInputType]` that names a non-null type on a setter parameter with a default: the field is optional | In 9 the field is required. Name the type without `!`. [Not every one is reported](#subclasses-of-the-attributes). |
 | none | `new Type(class: 'Missing')` throws `ClassNotFoundException` | In 9 the class scan throws it. Check `class_exists()` yourself. Its three factory methods are removed. |
 | new | `class Audit implements MiddlewareAnnotationInterface` | `class Audit`, read with `getAttributes()`. A parameter attribute also drops `getTarget()` and `TARGET_METHOD`. |
-| new | `$annotations->getAnnotationsByType(X::class)`, `getAnnotationByType(X::class)` | `$attributes->all(X::class)`, `$attributes->get(X::class)`. `getAllAnnotations()` and `merge()` are removed; build a bag with `new AttributeBag([...])`. After `unserialize()`, only attributes with an interface of GraphQLite are found. |
+| new | `$annotations->getAnnotationsByType(X::class)`, `getAnnotationByType(X::class)` | `$attributes->all(X::class)`, `$attributes->get(X::class)`. `getAllAnnotations()` and `merge()` are removed; build a bag with `new AttributeBag([...])`. |
 | new | `$descriptor->getMiddlewareAnnotations()` | `$descriptor->getAttributes()`. `withMiddlewareAnnotations()` is `withAttributes()`, in 9 only. |
 | new | `mapParameter(..., ParameterAnnotations $annotations, $next)` | `mapParameter(..., AttributeBag $attributes, $next)` |
 | none | A wrong argument in an attribute that nobody reads makes the schema build fail | In 9 the attribute is never built. Register the middleware that reads it, or build it in a test. |

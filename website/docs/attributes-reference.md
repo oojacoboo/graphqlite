@@ -19,7 +19,6 @@ The `#[Assertion]` attribute  is available in the *thecodingmachine/graphqlite-s
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-for            | *no*       | string | Names the parameter when the attribute is on the method, which is deprecated. Put the attribute on the parameter instead.
 *constraint*   | *yes*      | attribute | One (or many) Symfony validation attributes.
 
 ## #[Autowire]
@@ -28,11 +27,10 @@ for            | *no*       | string | Names the parameter when the attribute is
 
 Useful to inject services directly into `#[Field]` method arguments.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 *identifier*   | *no*       | string | The identifier of the service to fetch. This is optional. Please avoid using this attribute as this leads to a "service locator" anti-pattern.
 
 ## #[Cost]
@@ -150,10 +148,6 @@ Remove it: `#[Logged]`, `#[Right]` and `#[Security]` then refuse the request wit
 
 Removes [an argument from the GraphQL schema](input-types.mdx#ignoring-some-parameters).
 
-Attribute      | Compulsory | Type | Definition
----------------|------------|------|--------
-for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
-
 ## #[InjectUser]
 
 Use the `#[InjectUser]` attribute to inject an instance of the current user logged in into a parameter of your
@@ -161,11 +155,7 @@ query/mutation/subscription/field.
 
 See [the authentication and authorization page](authentication-authorization.mdx) for more details.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
-
-Attribute      | Compulsory | Type   | Definition
----------------|------------|--------|--------
-for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
 
 ## #[Input]
 
@@ -319,9 +309,8 @@ description    | *no*       | string | Description of the GraphQL type in the sc
 
 Used to override the GraphQL input type of a PHP parameter.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-for            | *no*       | string | Deprecated, and refused in GraphQLite 9. Put the attribute on the parameter instead.
 *inputType*    | *yes*      | string | The GraphQL input type to force for this input field

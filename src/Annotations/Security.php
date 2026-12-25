@@ -14,7 +14,7 @@ use function class_alias;
 use function is_string;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Security implements MiddlewareAnnotationInterface
+class Security
 {
     private string|null $expression = null;
 

@@ -10,15 +10,13 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function class_alias;
 use function is_string;
-use function ltrim;
 
 /**
  * Use this attribute to force using a specific input type for an input argument.
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class UseInputType implements ParameterAnnotationInterface
+class UseInputType
 {
-    private string|null $for = null;
     private string $inputType;
 
     /**
@@ -26,35 +24,19 @@ class UseInputType implements ParameterAnnotationInterface
      *
      * @throws BadMethodCallException
      */
-    public function __construct(array|string $inputType = [], string|null $for = null)
+    public function __construct(array|string $inputType = [])
     {
-        $values = $inputType;
-        if (is_string($values)) {
-            $values = ['inputType' => $values];
-        } else {
-            Deprecation::arrayArgument('UseInputType', $values, ['inputType']);
-        }
-        if (is_string($for) && $for !== '') {
-            $values['for'] = $for;
-        }
-        if (! isset($values['inputType'])) {
-            throw new BadMethodCallException('The #[UseInputType] attribute must be passed an input type. For instance: #[UseInputType("MyInputType")]');
-        }
-        $this->inputType = $values['inputType'];
-        if (! isset($values['for'])) {
+        if (is_string($inputType)) {
+            $this->inputType = $inputType;
+
             return;
         }
 
-        $this->for = ltrim($values['for'], '$');
-        Deprecation::forArgument('UseInputType', $this->for);
-    }
-
-    public function getTarget(): string
-    {
-        if ($this->for === null) {
-            throw new BadMethodCallException('The #[UseInputType] attribute must be passed a target and an input type. For instance: #[UseInputType("MyInputType")]');
+        Deprecation::arrayArgument('UseInputType', $inputType, ['inputType']);
+        if (! isset($inputType['inputType'])) {
+            throw new BadMethodCallException('The #[UseInputType] attribute must be passed an input type. For instance: #[UseInputType("MyInputType")]');
         }
-        return $this->for;
+        $this->inputType = $inputType['inputType'];
     }
 
     public function getInputType(): string

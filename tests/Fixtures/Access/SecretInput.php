@@ -194,6 +194,15 @@ class SecretInput
     }
 
     #[Field]
+    #[Logged]
+    #[Security(rule: [AccessRules::class, 'canRead'], message: 'Rule')]
+    #[Security("is_granted('NEVER')", message: 'Expression', statusCode: 404)]
+    public function setLoggedRuleExpression(string|null $loggedRuleExpression): void
+    {
+        $this->secret = $loggedRuleExpression;
+    }
+
+    #[Field]
     #[Security('is_logged()')]
     #[Security(rule: [AccessRules::class, 'canRead'], failWith: null)]
     public function setSecondOwnNull(string|null $secondOwnNull): void

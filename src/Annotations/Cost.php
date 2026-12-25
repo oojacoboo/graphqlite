@@ -9,7 +9,7 @@ use Attribute;
 use function class_alias;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class Cost implements MiddlewareAnnotationInterface
+class Cost
 {
     /**
      * @param int $complexity Complexity for that field

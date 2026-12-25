@@ -197,6 +197,15 @@ class SecretController
     }
 
     #[Query]
+    #[Logged]
+    #[Security(rule: [AccessRules::class, 'canRead'], message: 'Rule')]
+    #[Security("is_granted('NEVER')", message: 'Expression', statusCode: 404)]
+    public function loggedRuleExpression(): string
+    {
+        return 'secret';
+    }
+
+    #[Query]
     #[Security('is_logged()')]
     #[Security(rule: [AccessRules::class, 'canRead'], failWith: null)]
     public function secondOwnNull(): string

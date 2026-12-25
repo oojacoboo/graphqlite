@@ -10,7 +10,7 @@ use Psr\Container\ContainerInterface;
 use ReflectionNamedType;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Annotations\Autowire;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ContainerParameter;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
@@ -25,12 +25,12 @@ class ContainerParameterHandler implements ParameterMiddlewareInterface
     {
     }
 
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $next): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
-        $autowire = $parameterAnnotations->getAnnotationByType(Autowire::class);
+        $autowire = $attributes->get(Autowire::class);
 
         if ($autowire === null) {
-            return $next->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+            return $next->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
         }
 
         $id = $autowire->getIdentifier();

@@ -14,8 +14,7 @@ use ReflectionMethod;
 use stdClass;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\CallableResolver;
@@ -46,7 +45,7 @@ final class AccessCheckTest extends TestCase
         $this->assertNull($this->createCheck()->forField($this->createInputField([])));
     }
 
-    /** @param list<MiddlewareAnnotationInterface> $attributes */
+    /** @param list<object> $attributes */
     #[DataProvider('provideRefusals')]
     public function testTheAttributeThatRefusesIsReturned(array $attributes, int|null $expected): void
     {
@@ -55,7 +54,7 @@ final class AccessCheckTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{list<MiddlewareAnnotationInterface>, int|null}> The position of the one that refuses */
+    /** @return iterable<string, array{list<object>, int|null}> The position of the one that refuses */
     public static function provideRefusals(): iterable
     {
         $allow = static fn (): bool => true;
@@ -234,7 +233,7 @@ final class AccessCheckTest extends TestCase
         );
     }
 
-    /** @param list<MiddlewareAnnotationInterface> $attributes */
+    /** @param list<object> $attributes */
     private function createField(array $attributes, bool $passesSource = false): QueryFieldDescriptor
     {
         $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
@@ -244,11 +243,11 @@ final class AccessCheckTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: $resolver,
-            middlewareAnnotations: new MiddlewareAnnotations($attributes),
+            attributes: new AttributeBag($attributes),
         );
     }
 
-    /** @param list<MiddlewareAnnotationInterface> $attributes */
+    /** @param list<object> $attributes */
     private function createInputField(array $attributes, bool $passesSource = false): InputFieldDescriptor
     {
         $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
@@ -258,7 +257,7 @@ final class AccessCheckTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: $resolver,
-            middlewareAnnotations: new MiddlewareAnnotations($attributes),
+            attributes: new AttributeBag($attributes),
         );
     }
 }

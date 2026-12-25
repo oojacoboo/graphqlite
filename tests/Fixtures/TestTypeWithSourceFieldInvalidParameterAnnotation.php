@@ -9,7 +9,7 @@ use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 
 #[Type(class: TestObject::class)]
-#[SourceField(name: 'sibling', annotations: [new HideParameter(for: 'id')])]
+#[SourceField(name: 'sibling', parameterAttributes: ['id' => [new HideParameter()]])]
 class TestTypeWithSourceFieldInvalidParameterAnnotation
 {
 }

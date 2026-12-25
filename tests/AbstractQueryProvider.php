@@ -15,8 +15,7 @@ use ReflectionParameter;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
@@ -149,9 +148,9 @@ abstract class AbstractQueryProvider extends TestCase
     }
 
     /** What FieldsBuilder gives to a parameter middleware for this parameter */
-    protected static function getParameterAnnotations(ReflectionParameter $parameter): ParameterAnnotations
+    protected static function getParameterAttributes(ReflectionParameter $parameter): AttributeBag
     {
-        return new ParameterAnnotations(AttributeReader::all($parameter, ParameterAnnotationInterface::class), $parameter);
+        return new AttributeBag([], $parameter);
     }
 
     protected function getParameterMiddlewarePipe(): ParameterMiddlewarePipe

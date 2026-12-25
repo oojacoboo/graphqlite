@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
@@ -68,10 +68,10 @@ final class FieldDescriptorTest extends TestCase
     private static function withers(): array
     {
         $resolver = new ServiceResolver(static fn (): string => 'original');
-        $attributes = new MiddlewareAnnotations([]);
+        $attributes = new AttributeBag();
         $newParameters = ['argument' => new DefaultValueParameter(1)];
         $newResolver = static fn (): string => 'wrapped';
-        $newAttributes = new MiddlewareAnnotations([new Logged()]);
+        $newAttributes = new AttributeBag([new Logged()]);
         $complexity = static fn (int $childrenComplexity): int => $childrenComplexity + 1;
         $fieldNode = new FieldDefinitionNode([]);
         $inputFieldNode = new InputValueDefinitionNode([]);
@@ -83,10 +83,7 @@ final class FieldDescriptorTest extends TestCase
             'withResolver' => [$newResolver, ['getResolver' => $newResolver]],
             'withDescription' => ['New', ['getDescription' => 'New']],
             'withAddedDescriptionItem' => ['Second', ['getDescriptionItems' => ['First', 'Second']]],
-            'withMiddlewareAnnotations' => [
-                $newAttributes,
-                ['getAttributes' => $newAttributes, 'getMiddlewareAnnotations' => $newAttributes],
-            ],
+            'withAttributes' => [$newAttributes, ['getAttributes' => $newAttributes]],
         ];
 
         return [
@@ -97,7 +94,7 @@ final class FieldDescriptorTest extends TestCase
                     resolver: $resolver,
                     originalResolver: $resolver,
                     description: 'Old',
-                    middlewareAnnotations: $attributes,
+                    attributes: $attributes,
                     descriptionItems: ['First'],
                 ),
                 [
@@ -114,7 +111,7 @@ final class FieldDescriptorTest extends TestCase
                     resolver: $resolver,
                     originalResolver: $resolver,
                     description: 'Old',
-                    middlewareAnnotations: $attributes,
+                    attributes: $attributes,
                     descriptionItems: ['First'],
                 ),
                 [

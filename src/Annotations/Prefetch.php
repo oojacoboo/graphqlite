@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 use function class_alias;
 
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class Prefetch implements ParameterAnnotationInterface
+class Prefetch
 {
     /**
      * @param string|(callable&array{class-string, string})|object $callable The prefetch method: a bare method name on
@@ -23,12 +22,6 @@ class Prefetch implements ParameterAnnotationInterface
      */
     public function __construct(public readonly string|array|object $callable)
     {
-    }
-
-    public function getTarget(): string
-    {
-        // This is only needed for using #[Prefetch] as a Doctrine attribute, which it doesn't support.
-        throw new GraphQLRuntimeException();
     }
 }
 

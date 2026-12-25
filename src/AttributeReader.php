@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use Attribute;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionClassConstant;
@@ -12,6 +13,7 @@ use ReflectionParameter;
 use ReflectionProperty;
 
 use function array_map;
+use function class_exists;
 
 /** Reads PHP attributes, matching subclasses and aliased names */
 final class AttributeReader
@@ -53,5 +55,25 @@ final class AttributeReader
         $attribute = $element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
 
         return $attribute?->newInstance();
+    }
+
+    /**
+     * Whether PHP allows the attribute on a parameter but not on a method, going by the nearest class that names its targets
+     *
+     * @internal
+     */
+    public static function isOnlyForParameters(string $attributeClass): bool
+    {
+        $class = class_exists($attributeClass) ? new ReflectionClass($attributeClass) : false;
+        while ($class !== false) {
+            $declaration = self::first($class, Attribute::class);
+            if ($declaration !== null) {
+                return ($declaration->flags & (Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD)) === Attribute::TARGET_PARAMETER;
+            }
+
+            $class = $class->getParentClass();
+        }
+
+        return false;
     }
 }

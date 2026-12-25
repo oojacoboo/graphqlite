@@ -29,16 +29,13 @@ use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Input;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
@@ -68,10 +65,10 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
 
+use function array_column;
 use function array_diff_key;
 use function array_filter;
 use function array_key_exists;
-use function array_key_first;
 use function array_shift;
 use function array_slice;
 use function assert;
@@ -275,7 +272,7 @@ class FieldsBuilder
 
         $parameters = array_slice($refMethod->getParameters(), $skip);
 
-        return $this->mapParameters($parameters, $docBlockObj);
+        return $this->mapParameters($refMethod, $parameters, $docBlockObj);
     }
 
     /**
@@ -473,7 +470,7 @@ class FieldsBuilder
             }
 
             $descriptor = $this->describeField($member, $annotation, $name, $type, is_string($controller) ? null : $controller, $passesSource);
-            $field = $this->buildField($descriptor, $this->getMiddlewareAnnotations($member));
+            $field = $this->buildField($descriptor, new AttributeBag([], $member));
             if ($field === null) {
                 continue;
             }
@@ -530,7 +527,7 @@ class FieldsBuilder
                 array_shift($refParameters);
             }
 
-            $parameters = $this->mapParameters($refParameters, $docBlock, $annotation instanceof SourceFieldInterface ? $annotation : null);
+            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $annotation instanceof SourceFieldInterface ? $annotation : null);
             $resolver = $originalResolver = $service === null
                 ? new SourceMethodResolver($member)
                 /** @phpstan-ignore argument.type */
@@ -620,7 +617,7 @@ class FieldsBuilder
                 );
             }
 
-            $field = $this->buildField($descriptor, $sourceField->getMiddlewareAnnotations());
+            $field = $this->buildField($descriptor, $sourceField->getAttributes());
             if ($field === null) {
                 continue;
             }
@@ -776,24 +773,31 @@ class FieldsBuilder
     }
 
     /**
-     * @param ReflectionParameter[] $refParameters
+     * @param ReflectionParameter[] $refParameters Those of the method, without the ones that a caller of it fills itself
      *
      * @return array<string, ParameterInterface>
      *
      * @throws InvalidParameterException
      */
     private function mapParameters(
+        ReflectionMethod $refMethod,
         array $refParameters,
         DocBlock $docBlock,
         SourceFieldInterface|null $sourceField = null,
     ): array
     {
+        $attributesOfSourceField = $sourceField?->getParameterAttributes() ?? [];
+        foreach (array_diff_key($attributesOfSourceField, array_column($refParameters, null, 'name')) as $name => $attributes) {
+            if ($attributes !== []) {
+                throw InvalidParameterException::parameterNotFoundFromSourceField((string) $name, $attributes[0]::class, $refMethod);
+            }
+        }
+
         if (empty($refParameters)) {
             return [];
         }
-        $args = [];
 
-        $additionalParameterAnnotations = $sourceField?->getParameterAnnotations() ?? [];
+        $this->refuseParameterAttributesOnMethod($refMethod);
 
         /** @var DocBlock\Tags\Param[] $paramTags */
         $paramTags = $docBlock->getTagsByName('param');
@@ -809,98 +813,33 @@ class FieldsBuilder
             $docBlockTypes[$variableName] = $paramTag->getType();
         }
 
-        $parameterAnnotationsPerParameter = $this->getParameterAnnotationsPerParameter($refParameters);
-
+        $args = [];
         foreach ($refParameters as $parameter) {
-            $parameterAnnotations = $parameterAnnotationsPerParameter[$parameter->getName()];
-
-            if (! empty($additionalParameterAnnotations[$parameter->getName()])) {
-                $parameterAnnotations->merge($additionalParameterAnnotations[$parameter->getName()]);
-                unset($additionalParameterAnnotations[$parameter->getName()]);
-            }
-
-            $parameterObj = $this->parameterMapper->mapParameter(
+            $name = $parameter->getName();
+            $args[$name] = $this->parameterMapper->mapParameter(
                 $parameter,
                 $docBlock,
-                $docBlockTypes[$parameter->getName()] ?? null,
-                $parameterAnnotations,
+                $docBlockTypes[$name] ?? null,
+                new AttributeBag($attributesOfSourceField[$name] ?? [], $parameter),
                 $this->typeMapper,
             );
-
-            $args[$parameter->getName()] = $parameterObj;
-        }
-
-        // Sanity check, are the parameters declared in $additionalParameterAnnotations available
-        // in $refParameters?
-        if (! empty($additionalParameterAnnotations)) {
-            $refParameter = reset($refParameters);
-            foreach ($additionalParameterAnnotations as $parameterName => $parameterAnnotations) {
-                $annotation = $parameterAnnotations->firstGiven();
-                if ($annotation === null) {
-                    continue;
-                }
-
-                $refMethod = $refParameter->getDeclaringFunction();
-                assert($refMethod instanceof ReflectionMethod);
-                throw InvalidParameterException::parameterNotFoundFromSourceField(
-                    $refParameter->getName(),
-                    $annotation::class,
-                    $refMethod,
-                );
-            }
         }
 
         return $args;
     }
 
-    private function getMiddlewareAnnotations(ReflectionMethod|ReflectionProperty $member): MiddlewareAnnotations
-    {
-        return new MiddlewareAnnotations(AttributeReader::all($member, MiddlewareAnnotationInterface::class), $member);
-    }
-
     /**
-     * The attributes of each parameter, first those that the method carries for it
-     *
-     * @param non-empty-array<ReflectionParameter> $refParameters
-     *
-     * @return array<string, ParameterAnnotations>
+     * PHP refuses such an attribute only when it is built, which nothing does, and the argument it hides or fills would be published
      *
      * @throws InvalidParameterException
      */
-    private function getParameterAnnotationsPerParameter(array $refParameters): array
+    private function refuseParameterAttributesOnMethod(ReflectionMethod $refMethod): void
     {
-        $method = reset($refParameters)->getDeclaringFunction();
-        assert($method instanceof ReflectionMethod);
-
-        /** @var array<string, non-empty-list<ParameterAnnotationInterface>> $onMethod */
-        $onMethod = [];
-        foreach (AttributeReader::all($method, ParameterAnnotationInterface::class) as $annotation) {
-            Deprecation::once(
-                "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. " .
-                "Found attribute '" . $annotation::class .
-                "' over '" . $method->getDeclaringClass()->getName() . ':' . $method->getName() . "'. " .
-                "Please target annotation to the parameter '$" . $annotation->getTarget() . "' instead. " .
-                'GraphQLite 9 no longer reads it there, so a validation or default it adds would stop working.',
-            );
-
-            $onMethod[$annotation->getTarget()][] = $annotation;
+        foreach ($refMethod->getAttributes() as $attribute) {
+            if (AttributeReader::isOnlyForParameters($attribute->getName())) {
+                throw InvalidParameterException::attributeOnMethod($attribute->getName(), $refMethod);
+            }
         }
-
-        $annotationsPerParameter = [];
-        foreach ($refParameters as $refParameter) {
-            $name = $refParameter->getName();
-            $annotationsPerParameter[$name] = new ParameterAnnotations(
-                [...$onMethod[$name] ?? [], ...AttributeReader::all($refParameter, ParameterAnnotationInterface::class)],
-                $refParameter,
-            );
-        }
-
-        $unknownName = array_key_first(array_diff_key($onMethod, $annotationsPerParameter));
-        if ($unknownName !== null) {
-            throw InvalidParameterException::parameterNotFound($unknownName, $onMethod[$unknownName][0]::class, $method);
-        }
-
-        return $annotationsPerParameter;
     }
 
     private static function getDocBlockDescription(DocBlock $docBlock): string
@@ -949,7 +888,7 @@ class FieldsBuilder
                 continue;
             }
 
-            $field = $this->buildInputField($descriptor, $this->getMiddlewareAnnotations($member));
+            $field = $this->buildInputField($descriptor, new AttributeBag([], $member));
             if ($field === null) {
                 continue;
             }
@@ -968,7 +907,7 @@ class FieldsBuilder
 
         $refParameters = $refMethod->getParameters();
         /** @var array<string, InputTypeParameterInterface> $parameters */
-        $parameters = $this->mapParameters($refParameters, $docBlock);
+        $parameters = $this->mapParameters($refMethod, $refParameters, $docBlock);
 
         $inputType = $annotation->getInputType();
         if ($inputType) {
@@ -1059,9 +998,9 @@ class FieldsBuilder
     }
 
     /** The published field, or null when a middleware leaves it out */
-    private function buildField(QueryFieldDescriptor $field, MiddlewareAnnotations $annotations): QueryField|null
+    private function buildField(QueryFieldDescriptor $field, AttributeBag $attributes): QueryField|null
     {
-        $field = $field->withMiddlewareAnnotations($annotations);
+        $field = $field->withAttributes($attributes);
         foreach ($this->fieldMiddlewares as $middleware) {
             $field = $middleware->processField($field);
             if ($field === null) {
@@ -1073,9 +1012,9 @@ class FieldsBuilder
     }
 
     /** The published input field, or null when a middleware leaves it out */
-    private function buildInputField(InputFieldDescriptor $field, MiddlewareAnnotations $annotations): InputField|null
+    private function buildInputField(InputFieldDescriptor $field, AttributeBag $attributes): InputField|null
     {
-        $field = $field->withMiddlewareAnnotations($annotations);
+        $field = $field->withAttributes($attributes);
         foreach ($this->inputFieldMiddlewares as $middleware) {
             $field = $middleware->processInputField($field);
             if ($field === null) {

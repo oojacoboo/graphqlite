@@ -8,8 +8,8 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionMethod;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\InvalidCallableRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
 use TheCodingMachine\GraphQLite\ParameterizedCallableResolver;
@@ -29,12 +29,12 @@ class PrefetchParameterMiddleware implements ParameterMiddlewareInterface
     {
     }
 
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations, ParameterHandlerInterface $next): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
-        $prefetch = $parameterAnnotations->getAnnotationByType(Prefetch::class);
+        $prefetch = $attributes->get(Prefetch::class);
 
         if ($prefetch === null) {
-            return $next->mapParameter($parameter, $docBlock, $paramTagType, $parameterAnnotations);
+            return $next->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
         }
 
         $method = $parameter->getDeclaringFunction();

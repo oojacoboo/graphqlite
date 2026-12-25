@@ -11,7 +11,7 @@ class AudienceFieldMiddleware implements FieldMiddlewareInterface
 {
     public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor
     {
-        foreach ($field->getMiddlewareAnnotations()->getAnnotationsByType(Audience::class) as $audience) {
+        foreach ($field->getAttributes()->all(Audience::class) as $audience) {
             $field = $field->withAddedDescriptionItem('Audience: ' . $audience->name);
         }
 
