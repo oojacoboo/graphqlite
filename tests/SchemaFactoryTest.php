@@ -84,7 +84,9 @@ use TheCodingMachine\GraphQLite\Tests\Mappers\Root\VoidRootTypeMapperFactory;
 
 use function array_filter;
 use function array_keys;
+use function array_map;
 use function file_get_contents;
+use function in_array;
 use function md5;
 use function preg_grep;
 use function str_starts_with;
@@ -576,6 +578,26 @@ class SchemaFactoryTest extends TestCase
         $this->assertNull($config->getTypeLoader());
         $this->assertTrue($firstSchema->getConfig()->getAssumeValid());
         $this->assertNotNull($firstSchema->getConfig()->getQuery());
+    }
+
+    public function testNestedAggregateQueryProviderIsReadAgainForEachSchema(): void
+    {
+        $queryProvider = $this->createStub(QueryProviderInterface::class);
+        $queryProvider->method('getFields')->willReturnCallback(static function (Operation $operation) use (&$names): array {
+            return $operation === Operation::Query
+                ? array_map(static fn (string $name) => new FieldDefinition(['name' => $name, 'type' => Type::string()]), $names)
+                : [];
+        });
+        $factory = $this->createFactory()
+            ->addTypeMapper(new StaticTypeMapper())
+            ->addQueryProvider(new AggregateQueryProvider([new AggregateQueryProvider([$queryProvider])]));
+
+        foreach ([['always', 'sometimes'], ['always']] as $names) {
+            $schema = $factory->createSchema();
+
+            $this->assertSame(in_array('sometimes', $names, true), $schema->getQueryType()->hasField('sometimes'));
+            $this->assertSame($names, $schema->getQueryType()->getFieldNames());
+        }
     }
 
     /** A package that supports 8.6 and 9 with one class for each extension point */

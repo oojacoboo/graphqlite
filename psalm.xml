@@ -22,12 +22,6 @@
                 <referencedClass name="phpDocumentor\Reflection\Types\Collection"/>
             </errorLevel>
         </UndefinedClass>
-        <!-- Docblock says array, native type is iterable. -->
-        <NoValue>
-            <errorLevel type="suppress">
-                <file name="src/AggregateQueryProvider.php"/>
-            </errorLevel>
-        </NoValue>
         <!-- It inherits private properties of webonyx's ObjectType, which webonyx sets on first use. Elsewhere the issue stays a note. -->
         <PropertyNotSetInConstructor errorLevel="info">
             <errorLevel type="suppress">

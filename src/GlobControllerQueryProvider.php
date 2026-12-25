@@ -61,7 +61,7 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
             $this->classFinder,
             'globQueryProvider.operations',
             function (ReflectionClass $classReflection): array|null {
-                if (! $classReflection->isInstantiable()) {
+                if (! $classReflection->isInstantiable() || ! $this->container->has($classReflection->getName())) {
                     return null;
                 }
 
@@ -70,7 +70,7 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
                     $fieldNames[$operation->value] = $this->fieldsBuilder->getOperationNames($classReflection, $operation);
                 }
 
-                if (array_filter($fieldNames) === [] || ! $this->container->has($classReflection->getName())) {
+                if (array_filter($fieldNames) === []) {
                     return null;
                 }
 

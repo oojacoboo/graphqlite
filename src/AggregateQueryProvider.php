@@ -9,10 +9,8 @@ use GraphQL\Type\Definition\FieldDefinition;
 use function array_keys;
 use function array_map;
 use function array_merge;
+use function array_push;
 use function array_reverse;
-use function array_values;
-use function is_array;
-use function iterator_to_array;
 
 /**
  * A query provider that aggregates several query providers together; the last one wins when two have a field of one name.
@@ -28,9 +26,12 @@ final class AggregateQueryProvider implements LazyQueryProviderInterface
     /** @param iterable<QueryProviderInterface> $queryProviders */
     public function __construct(iterable $queryProviders)
     {
-        $this->queryProviders = is_array($queryProviders)
-            ? array_values($queryProviders)
-            : iterator_to_array($queryProviders, false);
+        $flattened = [];
+        foreach ($queryProviders as $queryProvider) {
+            // A nested aggregate may serve several schemas, so the lists it remembers are not used
+            array_push($flattened, ...($queryProvider instanceof self ? $queryProvider->queryProviders : [$queryProvider]));
+        }
+        $this->queryProviders = $flattened;
     }
 
     /** @return array<string, FieldDefinition> */

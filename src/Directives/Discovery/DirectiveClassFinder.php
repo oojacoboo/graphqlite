@@ -29,7 +29,8 @@ final class DirectiveClassFinder
     /** @return list<class-string<TypeSystemDirective>> */
     public function findDirectives(): array
     {
-        return $this->classFinderComputedCache->compute(
+        /** @var list<class-string<TypeSystemDirective>> $directives */
+        $directives = $this->classFinderComputedCache->compute(
             $this->classFinder,
             'directives',
             static function (ReflectionClass $refClass): string|null {
@@ -48,5 +49,7 @@ final class DirectiveClassFinder
             },
             static fn (array $entries): array => array_values(array_filter($entries)),
         );
+
+        return $directives;
     }
 }
