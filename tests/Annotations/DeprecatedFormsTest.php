@@ -39,7 +39,6 @@ final class DeprecatedFormsTest extends TestCase
 {
     use CollectsDeprecations;
 
-    private const PREFETCH = '#[Field(prefetchMethod: "prefetchTags")] is deprecated and refused in GraphQLite 9. Put #[Prefetch("prefetchTags")] on the parameter that receives the prefetched data, and make prefetchTags() public, and static unless the container has its class.';
     private const EXTERNAL = '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it names a class.';
     private const EXTERNAL_FALSE = '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type that names no class is its own class.';
 
@@ -226,19 +225,6 @@ final class DeprecatedFormsTest extends TestCase
     /** @return iterable<string, array{Closure(): object, list<string>}> */
     public static function provideRefusedArguments(): iterable
     {
-        yield 'prefetchMethod' => [static fn () => new Field(prefetchMethod: 'prefetchTags'), [self::PREFETCH]];
-        yield 'prefetchMethod with for' => [
-            static fn () => new Field(prefetchMethod: 'prefetchTags', for: 'Post'),
-            [self::PREFETCH],
-        ];
-        yield 'prefetchMethod in the array' => [
-            static fn () => new Field(['prefetchMethod' => 'prefetchTags']),
-            [self::PREFETCH],
-        ];
-        yield 'prefetchMethod in the array with a name' => [
-            static fn () => new Field(['name' => 'tags', 'prefetchMethod' => 'prefetchTags']),
-            [self::arrayNotice('Field', 'name: ...'), self::PREFETCH],
-        ];
         yield 'external' => [static fn () => new Type(class: stdClass::class, external: true), [self::EXTERNAL]];
         yield 'external in the array' => [static fn () => new Type(['external' => false]), [self::EXTERNAL]];
         yield 'external in the array with a class' => [

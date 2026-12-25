@@ -53,7 +53,6 @@ use TheCodingMachine\GraphQLite\Middlewares\SourcePropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\PrefetchDataParameter;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
@@ -480,7 +479,6 @@ class FieldsBuilder
             if ($reflector instanceof ReflectionMethod) {
                 $fields = $this->getFieldsByMethodAnnotations(
                     $controller,
-                    $refClass,
                     $reflector,
                     $annotationName,
                     $injectSource,
@@ -575,7 +573,6 @@ class FieldsBuilder
      */
     private function getFieldsByMethodAnnotations(
         string|object $controller,
-        ReflectionClass $refClass,
         ReflectionMethod $refMethod,
         string $annotationName,
         bool $injectSource,
@@ -626,19 +623,7 @@ class FieldsBuilder
                 // TODO: check that $first_parameter type is correct.
             }
 
-            // TODO: remove once support for deprecated prefetchMethod on Field is removed.
-            $prefetchDataParameter = $this->getPrefetchParameter($name, $refClass, $refMethod, $queryAnnotation);
-
-            if ($prefetchDataParameter) {
-                array_shift($parameters);
-            }
-
             $args = $this->mapParameters($parameters, $docBlockObj);
-
-            // TODO: remove once support for deprecated prefetchMethod on Field is removed.
-            if ($prefetchDataParameter) {
-                $args = ['__graphqlite_prefectData' => $prefetchDataParameter, ...$args];
-            }
 
             $resolver = is_string($controller)
                 ? new SourceMethodResolver($refMethod)
@@ -1092,55 +1077,6 @@ class FieldsBuilder
         $deprecated = $docBlockObj->getTagsByName('deprecated');
         if (count($deprecated) >= 1) {
             return trim((string) $deprecated[0]);
-        }
-
-        return null;
-    }
-
-    /**
-     * Extracts prefetch method info from annotation.
-     *
-     * TODO: remove once support for deprecated prefetchMethod on Field is removed.
-     *
-     * @throws InvalidArgumentException
-     */
-    private function getPrefetchParameter(
-        string $fieldName,
-        ReflectionClass $refClass,
-        ReflectionMethod|ReflectionProperty $reflector,
-        object $annotation,
-    ): PrefetchDataParameter|null
-    {
-        if ($annotation instanceof Field) {
-            $prefetchMethodName = $annotation->getPrefetchMethod();
-            if ($prefetchMethodName !== null) {
-                try {
-                    $prefetchRefMethod = $refClass->getMethod($prefetchMethodName);
-                } catch (ReflectionException $e) {
-                    throw InvalidPrefetchMethodRuntimeException::methodNotFound(
-                        $reflector,
-                        $refClass,
-                        $prefetchMethodName,
-                        $e,
-                    );
-                }
-
-                $prefetchParameters = $prefetchRefMethod->getParameters();
-                array_shift($prefetchParameters);
-
-                $prefetchDocBlockObj = $this->docBlockFactory->create($prefetchRefMethod);
-                $prefetchArgs = $this->mapParameters($prefetchParameters, $prefetchDocBlockObj);
-
-                return new PrefetchDataParameter(
-                    fieldName: $fieldName,
-                    resolver: static function (array $sources, ...$args) use ($prefetchMethodName) {
-                        $source = $sources[0];
-
-                        return $source->{$prefetchMethodName}($sources, ...$args);
-                    },
-                    parameters: $prefetchArgs,
-                );
-            }
         }
 
         return null;

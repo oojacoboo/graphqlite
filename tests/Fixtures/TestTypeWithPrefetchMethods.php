@@ -11,9 +11,10 @@ use TheCodingMachine\GraphQLite\Annotations\Type;
 #[Type(class: TestObject::class)]
 class TestTypeWithPrefetchMethods
 {
-    #[Field(prefetchMethod: 'prefetch1')]
+    #[Field]
     public function test(
         TestObject $testObject,
+        #[Prefetch('prefetch1')]
         $prefetchedData1,
         #[Prefetch('prefetch2')]
         $prefetchedData2,
@@ -25,7 +26,7 @@ class TestTypeWithPrefetchMethods
         return $prefetchedData1[0] . $arg3;
     }
 
-    public function prefetch1(iterable $testObjects, string $arg1)
+    public static function prefetch1(iterable $testObjects, string $arg1)
     {
         return [$arg1];
     }

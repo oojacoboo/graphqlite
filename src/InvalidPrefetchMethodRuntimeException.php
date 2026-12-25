@@ -4,19 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use ReflectionClass;
-use ReflectionException;
 use ReflectionMethod;
-use ReflectionProperty;
 
 class InvalidPrefetchMethodRuntimeException extends GraphQLRuntimeException
 {
-    /** @deprecated Use {@see fromInvalidCallable()}, or an exception of your own. Removed in GraphQLite 9. */
-    public static function methodNotFound(ReflectionMethod|ReflectionProperty $reflector, ReflectionClass $reflectionClass, string $methodName, ReflectionException $previous): self
-    {
-        throw new self('The @Field annotation in ' . $reflector->getDeclaringClass()->getName() . '::' . $reflector->getName() . ' specifies a "prefetch method" that could not be found. Unable to find method ' . $reflectionClass->getName() . '::' . $methodName . '.', 0, $previous);
-    }
-
     public static function fromInvalidCallable(
         ReflectionMethod $reflector,
         string $parameterName,

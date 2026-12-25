@@ -43,7 +43,6 @@ abstract class AbstractGraphQLElement
             $this instanceof Field
                 ? ['name', 'outputType', 'for', 'description', 'inputType']
                 : ['name', 'outputType', 'description'],
-            refused: $this instanceof Field ? ['prefetchMethod'] : [],
         );
     }
 

@@ -119,3 +119,53 @@ class PostType {
     }
 }
 ```
+
+## Moving from `prefetchMethod`
+
+GraphQLite 9 removed the `prefetchMethod` argument of `#[Field]`. Put `#[Prefetch]` on the parameter that receives the
+data instead:
+
+```php
+// Before
+#[Type]
+class Post {
+    #[Field(prefetchMethod: 'prefetchTags')]
+    public function getTags(array $tags): array
+    {
+        return $tags[$this->id];
+    }
+
+    public function prefetchTags(iterable $posts): array
+    {
+        // ...
+    }
+}
+
+// After
+#[Type]
+class Post {
+    #[Field]
+    public function getTags(#[Prefetch('prefetchTags')] array $tags): array
+    {
+        return $tags[$this->id];
+    }
+
+    public static function prefetchTags(iterable $posts): array
+    {
+        // ...
+    }
+}
+```
+
+`prefetchMethod` called the method on the first object of the list, so it could be an instance method of a model, such as
+a Doctrine entity. `#[Prefetch]` never calls it on one of your objects. An instance method on a model has to change:
+
+- If it does not use `$this`, make it `static`, as above. A static method can still receive services, as parameters with
+  the [`#[Autowire]`](autowiring.mdx) attribute.
+- Otherwise move it to a service, and name the service: `#[Prefetch([TagLoader::class, 'prefetchTags'])]`. The service
+  comes from the container.
+
+If you leave it as an instance method on the model, the schema builds, but the field asks the container for the model when
+it is queried. A type class that the container has, such as `PostType`, can keep its instance method.
+
+The method must be public. Its arguments after the list are still arguments of the field.
