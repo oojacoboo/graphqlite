@@ -21,6 +21,8 @@ use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\PlainController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
+use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
+use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
 use function array_diff_key;
 use function array_keys;
@@ -90,6 +92,8 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
             $this->getParameterMiddlewarePipe(),
             new FieldMiddlewarePipe(),
             new InputFieldMiddlewarePipe(),
+            new DescriptionResolver(true),
+            new FieldAccessorPrefixes(),
         ) extends FieldsBuilder {
             public function getQueries(object $controller): array
             {

@@ -8,19 +8,21 @@ use Psr\Container\ContainerInterface;
 
 use function class_exists;
 
-/** Builds any class without constructor arguments; the containers of the library are deprecated. */
+/** Holds the services it is given and builds any class without constructor arguments. */
 final class AutowiringContainer implements ContainerInterface
 {
-    /** @var array<string, object> */
-    private array $services = [];
+    /** @param array<string, mixed> $services */
+    public function __construct(private array $services = [])
+    {
+    }
 
-    public function get(string $id): object
+    public function get(string $id): mixed
     {
         return $this->services[$id] ??= new $id();
     }
 
     public function has(string $id): bool
     {
-        return class_exists($id);
+        return isset($this->services[$id]) || class_exists($id);
     }
 }

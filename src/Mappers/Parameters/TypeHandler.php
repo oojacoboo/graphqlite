@@ -70,16 +70,13 @@ class TypeHandler implements ParameterHandlerInterface
 {
     private PhpDocumentorTypeResolver $phpDocumentorTypeResolver;
 
-    /**
-     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
-     * them is optional.
-     */
+    /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
     public function __construct(
         private readonly ArgumentResolver $argumentResolver,
         private readonly RootTypeMapperInterface $rootTypeMapper,
         private readonly TypeResolver $typeResolver,
         private readonly DocBlockFactory $docBlockFactory,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
+        private readonly DescriptionResolver $descriptionResolver,
     )
     {
         $this->phpDocumentorTypeResolver = new PhpDocumentorTypeResolver();

@@ -10,8 +10,6 @@ use GraphQL\Type\Definition\UnionType;
 use phpDocumentor\Reflection\DocBlock\Tags\Param;
 use ReflectionMethod;
 use ReflectionProperty;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\CannotHideParameterRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
@@ -22,6 +20,7 @@ use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\NullArgumentException;
 use TheCodingMachine\GraphQLite\Undefined;
+use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function assert;
 use function count;
@@ -47,6 +46,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'dummy');
@@ -66,6 +66,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod(UnionOutputType::class, 'objectUnion');
@@ -91,6 +92,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod(UnionOutputType::class, 'nullableObjectUnion');
@@ -116,6 +118,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withUndefinedList');
@@ -146,6 +149,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withUndefined');
@@ -176,6 +180,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $resolveInfo = $this->createMock(ResolveInfo::class);
@@ -203,6 +208,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $resolveInfo = $this->createMock(ResolveInfo::class);
@@ -229,6 +235,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDocBlockUndefined');
@@ -254,6 +261,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDefaultValues');
@@ -295,6 +303,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDefaultValue');
@@ -319,6 +328,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withParamDescription');
@@ -340,6 +350,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withoutDefaultValue');

@@ -46,7 +46,7 @@ class TypeGenerator
      */
     private array $explicitDescriptionSources = [];
 
-    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
+    /** Built by {@see SchemaFactory}. */
     public function __construct(
         private AnnotationReader $annotationReader,
         private NamingStrategyInterface $namingStrategy,
@@ -54,10 +54,10 @@ class TypeGenerator
         private ContainerInterface $container,
         private RecursiveTypeMapperInterface $recursiveTypeMapper,
         private FieldsBuilder $fieldsBuilder,
-        private DocBlockFactory|null $docBlockFactory = null,
-        private DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private ObjectTypeMiddlewareInterface|null $objectTypeMiddleware = null,
-        private DirectiveRegistry|null $directiveRegistry = null,
+        private DocBlockFactory $docBlockFactory,
+        private DescriptionResolver $descriptionResolver,
+        private ObjectTypeMiddlewareInterface $objectTypeMiddleware,
+        private DirectiveRegistry $directiveRegistry,
     )
     {
     }
@@ -159,7 +159,7 @@ class TypeGenerator
             }
         }
 
-        if ($type instanceof MutableObjectType && $this->objectTypeMiddleware !== null && $this->directiveRegistry !== null) {
+        if ($type instanceof MutableObjectType) {
             $directives = $this->directiveRegistry->objectTypeDirectives($refTypeClass);
             if ($directives !== []) {
                 $descriptor = new ObjectTypeDescriptor($refTypeClass, $type, $directives);
@@ -238,16 +238,13 @@ class TypeGenerator
     }
 
     /**
-     * Returns the docblock summary for a class, or null when:
-     *   - docblock fallback is disabled on the resolver,
-     *   - no DocBlockFactory was injected,
-     *   - the class has no docblock summary.
+     * Returns the docblock summary for a class, or null when docblock fallback is disabled or there is none.
      *
      * @param ReflectionClass<object> $refTypeClass
      */
     private function extractClassDocblockSummary(ReflectionClass $refTypeClass): string|null
     {
-        if (! $this->descriptionResolver->isDocblockFallbackEnabled() || $this->docBlockFactory === null) {
+        if (! $this->descriptionResolver->isDocblockFallbackEnabled()) {
             return null;
         }
 

@@ -96,7 +96,7 @@ class FieldsBuilder
     /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
     private array $checkedForAccessAttributes = [];
 
-    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
+    /** Built by {@see SchemaFactory}. */
     public function __construct(
         private readonly AnnotationReader $annotationReader,
         private readonly RecursiveTypeMapperInterface $recursiveTypeMapper,
@@ -108,8 +108,8 @@ class FieldsBuilder
         private readonly ParameterMiddlewareInterface $parameterMapper,
         private readonly FieldMiddlewareInterface $fieldMiddleware,
         private readonly InputFieldMiddlewareInterface $inputFieldMiddleware,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private readonly FieldAccessorPrefixes $fieldAccessorPrefixes = new FieldAccessorPrefixes(),
+        private readonly DescriptionResolver $descriptionResolver,
+        private readonly FieldAccessorPrefixes $fieldAccessorPrefixes,
     )
     {
         $this->typeMapper = new TypeHandler(

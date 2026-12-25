@@ -7,14 +7,12 @@ use GraphQL\GraphQL;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\QueryComplexity;
 use PHPUnit\Framework\Attributes\DataProvider;
-use TheCodingMachine\GraphQLite\Schema;
 
 class QueryComplexityTest extends IntegrationTestCase
 {
     public function testDoesNotExceedMaxQueryComplexity(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery(
             $schema,
@@ -38,8 +36,7 @@ class QueryComplexityTest extends IntegrationTestCase
 
     public function testExceedsAllowedQueryComplexity(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery(
             $schema,
@@ -61,8 +58,7 @@ class QueryComplexityTest extends IntegrationTestCase
 
     public function testInvalidVariableIsRefusedWithItsLocation(): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery(
             $schema,
@@ -90,8 +86,7 @@ class QueryComplexityTest extends IntegrationTestCase
     #[DataProvider('calculatesCorrectQueryCostProvider')]
     public function testCalculatesCorrectQueryCost(int $expectedCost, string $query): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery(
             $schema,
@@ -175,8 +170,7 @@ class QueryComplexityTest extends IntegrationTestCase
     #[DataProvider('reportsQueryCostInIntrospectionProvider')]
     public function testReportsQueryCostInIntrospection(string|null $expectedDescription, string $typeName, string $fieldName): void
     {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery(
             $schema,

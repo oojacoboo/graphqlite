@@ -8,8 +8,8 @@ use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
@@ -18,14 +18,10 @@ use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Containers\LazyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassC;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\Types\ClassAType;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\Types\ClassBType;
 use TheCodingMachine\GraphQLite\NamingStrategy;
-use TheCodingMachine\GraphQLite\TypeGenerator;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputObjectType;
 
@@ -113,37 +109,11 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
         $recursiveTypeMapper->mapClassToInputType(ClassC::class);
     }
 
-    protected $typeMapper;
+    private FactoryContext|null $interfacesContext = null;
 
-    protected function getTypeMapper(): RecursiveTypeMapper
+    protected function getFactoryContext(): FactoryContext
     {
-        if ($this->typeMapper === null) {
-            $container = new LazyContainer([
-                ClassAType::class => static function () {
-                    return new ClassAType();
-                },
-                ClassBType::class => static function () {
-                    return new ClassBType();
-                },
-            ]);
-
-            $namingStrategy = new NamingStrategy();
-
-            $compositeMapper = new CompositeTypeMapper();
-            $this->typeMapper = new RecursiveTypeMapper(
-                $compositeMapper,
-                new NamingStrategy(),
-                new Psr16Cache(new ArrayAdapter()),
-                $this->getTypeRegistry(),
-                $this->getAnnotationReader(),
-            );
-
-            $typeGenerator = new TypeGenerator($this->getAnnotationReader(), $namingStrategy, $this->getTypeRegistry(), $this->getRegistry(), $this->typeMapper, $this->getFieldsBuilder());
-
-            $mapper = new ClassFinderTypeMapper($this->getClassFinder('TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\Types'), $typeGenerator, $this->getInputTypeGenerator(), $this->getInputTypeUtils(), $container, new \TheCodingMachine\GraphQLite\AnnotationReader(), $namingStrategy, $this->typeMapper, $this->getClassFinderComputedCache());
-            $compositeMapper->addTypeMapper($mapper);
-        }
-        return $this->typeMapper;
+        return $this->interfacesContext ??= $this->createFactoryContext(namespaces: ['TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\Types']);
     }
 
     public function testMapClassToInterfaceOrType(): void

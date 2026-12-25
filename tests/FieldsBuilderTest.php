@@ -20,16 +20,12 @@ use GraphQL\Type\Definition\StringType;
 use GraphQL\Type\Definition\UnionType;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\FieldNotFoundException;
-use TheCodingMachine\GraphQLite\FieldsBuilder;
 use TheCodingMachine\GraphQLite\FromSourceFieldsInterface;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
-use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Annotations\HideParameter;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
@@ -60,7 +56,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\TestEnum;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadOutputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObjectWithDeprecatedField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestSelfType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType2;
@@ -82,16 +77,11 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeWithSourceFieldInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeWithSourceFieldInvalidParameterAnnotation;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
-use TheCodingMachine\GraphQLite\Middlewares\AuthorizationFieldMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Reflection\DocBlock\CachedDocBlockFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
-use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
-use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
@@ -108,7 +98,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -168,7 +158,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $mutations = $queryProvider->getMutations($controller);
 
@@ -196,7 +186,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $subscriptions = $queryProvider->getSubscriptions($controller);
 
@@ -219,7 +209,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
             }
         };
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $queryProvider->getQueries($controller);
@@ -235,7 +225,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
             }
         };
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $queries = $queryProvider->getQueries($controller);
 
         $this->assertCount(1, $queries);
@@ -253,7 +243,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
      */
     public function testTypeMissingForPropertyPromotionWithoutGenericDoc(): void
     {
-        $fieldsBuilder = $this->buildFieldsBuilder();
+        $fieldsBuilder = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
 
@@ -269,7 +259,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
      */
     public function testTypeInDocBlockWithPropertyPromotion(): void
     {
-        $fieldsBuilder = $this->buildFieldsBuilder();
+        $fieldsBuilder = $this->getFieldsBuilder();
 
         // Techncially at this point, we already know it's working, since an exception would have been
         // thrown otherwise, requiring the generic type to be specified.
@@ -287,7 +277,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -301,7 +291,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -318,7 +308,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -331,7 +321,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
 
@@ -350,7 +340,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testSourceFieldOnSelfType(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getSelfFields(TestSelfType::class);
 
@@ -375,21 +365,10 @@ class FieldsBuilderTest extends AbstractQueryProvider
                 return new stdClass();
             }
         };
-        $queryProvider = new FieldsBuilder(
-            $this->getAnnotationReader(),
-            $this->getTypeMapper(),
-            $this->getArgumentResolver(),
-            $this->getTypeResolver(),
-            $this->getDocBlockFactory(),
-            new NamingStrategy(),
-            $this->getRootTypeMapper(),
-            $this->getParameterMiddlewarePipe(),
-            new AuthorizationFieldMiddleware(
-                $authenticationService,
-                new VoidAuthorizationService(),
-            ),
-            new InputFieldMiddlewarePipe(),
-        );
+        $queryProvider = $this->createFactoryContext(
+            $this->getTestObjectTypeMapper(),
+            authenticationService: $authenticationService,
+        )->fieldsBuilder;
 
         $fields = $queryProvider->getFields(new TestType());
         $this->assertCount(4, $fields);
@@ -406,21 +385,10 @@ class FieldsBuilderTest extends AbstractQueryProvider
             }
         };
 
-        $queryProvider = new FieldsBuilder(
-            $this->getAnnotationReader(),
-            $this->getTypeMapper(),
-            $this->getArgumentResolver(),
-            $this->getTypeResolver(),
-            $this->getDocBlockFactory(),
-            new NamingStrategy(),
-            $this->getRootTypeMapper(),
-            $this->getParameterMiddlewarePipe(),
-            new AuthorizationFieldMiddleware(
-                new VoidAuthenticationService(),
-                $authorizationService,
-            ),
-            new InputFieldMiddlewarePipe(),
-        );
+        $queryProvider = $this->createFactoryContext(
+            $this->getTestObjectTypeMapper(),
+            authorizationService: $authorizationService,
+        )->fieldsBuilder;
 
         $fields = $queryProvider->getFields(new TestType());
         $this->assertCount(4, $fields);
@@ -430,7 +398,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testMissingTypeAnnotation(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(MissingAnnotationException::class);
         $queryProvider->getFields(new TestTypeMissingAnnotation());
@@ -438,7 +406,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testSourceFieldDoesNotExists(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(FieldNotFoundException::class);
         $this->expectExceptionMessage('There is an issue with a @SourceField annotation in class "TheCodingMachine\GraphQLite\Tests\Fixtures\TestTypeMissingField": Could not find a getter or a isser for field "notExists". Looked for: "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::notExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::getNotExists()", "TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject::isNotExists()');
@@ -447,7 +415,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testSourceFieldHasMissingReturnType(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestObjectMissingReturnType::getTest, a type-hint is missing (or PHPDoc specifies a "mixed" type-hint). Please provide a better type-hint.');
@@ -456,7 +424,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testSourceFieldIsId(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $fields = $queryProvider->getFields(new TestTypeId());
         $this->assertCount(1, $fields);
 
@@ -467,7 +435,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testFieldWithSetPrefixPresence(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $fields = $queryProvider->getFields(new TestTypeWithSetPrefix());
         $this->assertCount(2, $fields);
 
@@ -477,21 +445,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testFromSourceFieldsInterface(): void
     {
-        $queryProvider = new FieldsBuilder(
-            $this->getAnnotationReader(),
-            $this->getTypeMapper(),
-            $this->getArgumentResolver(),
-            $this->getTypeResolver(),
-            $this->getDocBlockFactory(),
-            new NamingStrategy(),
-            $this->getRootTypeMapper(),
-            $this->getParameterMiddlewarePipe(),
-            new AuthorizationFieldMiddleware(
-                new VoidAuthenticationService(),
-                new VoidAuthorizationService(),
-            ),
-            new InputFieldMiddlewarePipe(),
-        );
+        $queryProvider = $this->getFieldsBuilder();
         $fields = $queryProvider->getFields(new TestTypeWithSourceFieldInterface());
         $this->assertCount(1, $fields);
 
@@ -500,7 +454,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testDynamicSourceFieldOfAnotherClassIsDeprecated(): void
     {
-        $fieldsBuilder = $this->buildFieldsBuilder();
+        $fieldsBuilder = $this->getFieldsBuilder();
         $getFields = static fn (SourceFieldInterface $sourceField): array => $fieldsBuilder->getFields(
             new #[Type(class: TestObject::class)] class ($sourceField) implements FromSourceFieldsInterface {
                 public function __construct(private readonly SourceFieldInterface $sourceField)
@@ -531,7 +485,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -550,7 +504,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -567,7 +521,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testQueryProviderWithIterable(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries(new TestController());
 
@@ -584,7 +538,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testQueryProviderWithIterableGeneric(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries(new TestController());
 
@@ -601,7 +555,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testNoReturnTypeError(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerNoReturnType::test, a type-hint is missing (or PHPDoc specifies a "mixed" type-hint). Please provide a better type-hint.');
         $queryProvider->getQueries(new TestControllerNoReturnType());
@@ -611,7 +565,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -630,7 +584,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithInvalidInputType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $foo, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidInputType::test, cannot map class "Throwable" to a known GraphQL input type. Are you missing a @Factory annotation? If you have a @Factory annotation, is it in a namespace analyzed by GraphQLite?');
@@ -641,7 +595,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithInvalidReturnType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidReturnType::test, cannot map class "Exception" to a known GraphQL type. Check your TypeMapper configuration.');
@@ -652,7 +606,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithIterableReturnType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithIterableReturnType::test, "\ArrayObject" is iterable. Please provide a more specific type. For instance: \ArrayObject|User[].');
@@ -663,7 +617,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithArrayReturnType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithArrayReturnType::test, please provide an additional @return in the PHPDoc block to further specify the return type of array. For instance: @return string[]');
@@ -674,7 +628,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithArrayParam();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $params, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithArrayParam::test, please provide an additional @param in the PHPDoc block to further specify the type of the iterable. For instance: @param string[] $params.');
@@ -686,7 +640,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithIterableParam();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $params, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithIterableParam::test, "\ArrayObject" is iterable. Please provide a more specific type. For instance: \ArrayObject|User[].');
@@ -697,7 +651,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithFailWith();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -717,7 +671,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithFailWith();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
 
@@ -736,15 +690,15 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testSourceFieldBadOutputTypeException(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
-        $this->expectExceptionMessage('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType", cannot find GraphQL type "[NotExists]". Check your TypeMapper configuration.');
+        $this->expectExceptionMessage('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType", Unknown type "NotExists"');
         $queryProvider->getFields(new TestSourceFieldBadOutputType());
     }
 
     public function testSourceFieldBadOutputType2Exception(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
         $this->expectExceptionMessage('For @SourceField "test" declared in "TheCodingMachine\GraphQLite\Tests\Fixtures\TestSourceFieldBadOutputType2", Syntax Error: Expected ], found <EOF>');
         $queryProvider->getFields(new TestSourceFieldBadOutputType2());
@@ -752,23 +706,23 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testBadOutputTypeException(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
-        $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadOutputType::test, cannot find GraphQL type "[NotExists]". Check your TypeMapper configuration.');
+        $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadOutputType::test, Unknown type "NotExists"');
         $queryProvider->getFields(new TestFieldBadOutputType());
     }
 
     public function testBadInputTypeException(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeExceptionInterface::class);
-        $this->expectExceptionMessage('For parameter $input, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadInputType::testInput, cannot find GraphQL type "[NotExists]". Check your TypeMapper configuration.');
+        $this->expectExceptionMessage('For parameter $input, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestFieldBadInputType::testInput, Unknown type "NotExists"');
         $queryProvider->getFields(new TestFieldBadInputType());
     }
 
     public function testDoubleReturnException(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $this->expectException(InvalidDocBlockRuntimeException::class);
         $this->expectExceptionMessage('Method TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestDoubleReturnTag::test has several @return annotations.');
         $queryProvider->getFields(new TestDoubleReturnTag());
@@ -778,7 +732,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestController();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -796,7 +750,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testEmptyParametersForDecorator(): void
     {
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         // Let's test that a decorator with no parameter is working.
         $this->assertSame([], $queryProvider->getParametersForDecorator(new ReflectionMethod(SchemaFactory::class, 'devMode')));
     }
@@ -805,7 +759,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithInvalidPrefetchMethod();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(InvalidPrefetchMethodRuntimeException::class);
         $this->expectExceptionMessage('#[Prefetch] attribute on parameter $data in TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestTypeWithInvalidPrefetchMethod::test specifies a callable that is invalid: Method TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestTypeWithInvalidPrefetchMethod::notExists wasn\'t found or isn\'t accessible.');
@@ -819,7 +773,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $controller = new TestTypeWithPrefetchMethods();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
         $testField = $fields['test'];
@@ -837,7 +791,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithDescriptions();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
         $testField = $fields['customField'];
@@ -855,7 +809,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithBadSecurity();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(BadExpressionInSecurityException::class);
         $this->expectExceptionMessage('The expression in the #[Security] attribute of "TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithBadSecurity::testBadSecurity()" is not valid: Unexpected token "name" of value "is" around position 6 for expression `this is not valid expression language`. Expression: "this is not valid expression language".');
@@ -867,7 +821,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithNullableArray();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $queries = $queryProvider->getQueries($controller);
 
@@ -887,7 +841,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithParamDateTime();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $dateTime, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithParamDateTime::test, type-hinting against DateTime is not allowed. Please use the DateTimeImmutable type instead.');
@@ -898,7 +852,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithReturnDateTime();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithReturnDateTime::test, type-hinting against DateTime is not allowed. Please use the DateTimeImmutable type instead.');
@@ -909,7 +863,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestControllerWithUnionInputParam();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $testObject, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithUnionInputParam::test, parameter is type-hinted to "\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject|\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2". Type-hinting a parameter to a union type is forbidden in GraphQL. Only return types can be union types.');
@@ -920,7 +874,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithSourceFieldInvalidParameterAnnotation();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(InvalidParameterException::class);
         $this->expectExceptionMessage('Could not find parameter "foo" declared in annotation "TheCodingMachine\\GraphQLite\\Annotations\\HideParameter". This annotation is itself declared in a SourceField attribute targeting resolver "TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\TestObject::getSibling()".');
@@ -932,7 +886,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->expectException(InvalidParameterException::class);
         $this->expectExceptionMessage('This annotation is itself declared in a SourceField attribute targeting resolver "' . TestObject::class . '::getSibling()"');
         // An attribute without a library interface is no exception
-        $this->buildFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'sibling', parameterAttributes: ['id' => [new stdClass()]])] class {
+        $this->getFieldsBuilder()->getFields(new #[Type(class: TestObject::class), SourceField(name: 'sibling', parameterAttributes: ['id' => [new stdClass()]])] class {
         });
     }
 
@@ -951,7 +905,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         ) {
             $arguments[] = array_map(
                 static fn (Argument $argument): string => $argument->name . ': ' . $argument->getType(),
-                $this->buildFieldsBuilder()->getFields($controller)['text']->args,
+                $this->getFieldsBuilder()->getFields($controller)['text']->args,
             );
         }
 
@@ -962,7 +916,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithMagicProperty();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
 
@@ -985,7 +939,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $controller = new TestTypeWithMagicPropertyType();
 
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
 
         $fields = $queryProvider->getFields($controller);
 
@@ -1001,7 +955,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     public function testSourceNameInSourceAndMagicFields(): void
     {
         $controller = new TestSourceNameType();
-        $queryProvider = $this->buildFieldsBuilder();
+        $queryProvider = $this->getFieldsBuilder();
         $fields = $queryProvider->getFields($controller);
         $source = new TestSourceName('foo value', 'bar value');
 
@@ -1022,7 +976,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
     public function testDeprecationInDocblock(): void
     {
-        $fieldsBuilder = $this->buildFieldsBuilder();
+        $fieldsBuilder = $this->getFieldsBuilder();
         $inputFields = $fieldsBuilder->getFields(
             new TestDeprecatedField(),
             'Test',

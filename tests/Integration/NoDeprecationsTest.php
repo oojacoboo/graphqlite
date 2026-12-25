@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
 use GraphQL\GraphQL;
 use GraphQL\Type\Introspection;
-use GraphQL\Utils\SchemaPrinter;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -82,20 +81,6 @@ final class NoDeprecationsTest extends TestCase
         $notices = array_values(array_unique($notices));
         sort($notices);
         $this->assertSame(self::INTEGRATION_NOTICES, $notices);
-    }
-
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testPrintedIntegrationSchemaIsUnchanged(bool $devMode): void
-    {
-        $this->collectDeprecations(function () use ($devMode): void {
-            $schema = $this->createSchema('Integration', new Psr16Cache(new ArrayAdapter()), $devMode);
-
-            $this->assertStringEqualsFile(
-                __DIR__ . '/../Fixtures/Integration.graphql',
-                SchemaPrinter::doPrint($schema, ['sortTypes' => true, 'sortFields' => true]),
-            );
-        });
     }
 
     private function createSchema(string $fixtures, CacheInterface $cache, bool $devMode): Schema

@@ -34,16 +34,16 @@ class InputTypeGenerator
     /** @var array<string, InputType> */
     private array $inputCache = [];
 
-    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
+    /** Built by {@see SchemaFactory}. */
     public function __construct(
         private InputTypeUtils $inputTypeUtils,
         private FieldsBuilder $fieldsBuilder,
-        private InputTypeValidatorInterface|null $inputTypeValidator = null,
-        private AnnotationReader|null $annotationReader = null,
-        private DocBlockFactory|null $docBlockFactory = null,
-        private DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private InputObjectTypeMiddlewareInterface|null $inputObjectTypeMiddleware = null,
-        private DirectiveRegistry|null $directiveRegistry = null,
+        private InputTypeValidatorInterface|null $inputTypeValidator,
+        private AnnotationReader $annotationReader,
+        private DocBlockFactory $docBlockFactory,
+        private DescriptionResolver $descriptionResolver,
+        private InputObjectTypeMiddlewareInterface $inputObjectTypeMiddleware,
+        private DirectiveRegistry $directiveRegistry,
     ) {
     }
 
@@ -91,15 +91,11 @@ class InputTypeGenerator
      */
     private function resolveFactoryDescription(ReflectionMethod $method): string|null
     {
-        if ($this->annotationReader === null) {
-            return null;
-        }
-
         $factoryAnnotation = $this->annotationReader->getFactoryAnnotation($method);
         $explicit = $factoryAnnotation?->getDescription();
 
         $docblockDerived = null;
-        if ($this->docBlockFactory !== null && $this->descriptionResolver->isDocblockFallbackEnabled()) {
+        if ($this->descriptionResolver->isDocblockFallbackEnabled()) {
             $summary = $this->docBlockFactory->create($method)->getSummary();
             $docblockDerived = $summary === '' ? null : $summary;
         }
@@ -134,10 +130,6 @@ class InputTypeGenerator
     /** @param ReflectionClass<object> $refClass */
     private function runInputObjectMiddleware(ReflectionClass $refClass, MutableInputObjectType $type): MutableInputObjectType
     {
-        if ($this->inputObjectTypeMiddleware === null || $this->directiveRegistry === null) {
-            return $type;
-        }
-
         $directives = $this->directiveRegistry->inputObjectTypeDirectives($refClass);
         if ($directives === []) {
             return $type;

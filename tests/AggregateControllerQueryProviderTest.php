@@ -15,6 +15,8 @@ use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestController;
+use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
+use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
 use function array_keys;
 use function get_debug_type;
@@ -122,6 +124,8 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
             $this->getParameterMiddlewarePipe(),
             new FieldMiddlewarePipe(),
             new InputFieldMiddlewarePipe(),
+            new DescriptionResolver(true),
+            new FieldAccessorPrefixes(),
         ];
         $forBothVersions = new class (...$arguments) extends FieldsBuilder {
             public function getOperations(object $controller, Operation $operation): array

@@ -13,6 +13,7 @@ use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
+use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar;
@@ -179,12 +180,18 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testResolvesCorrectlyWithConstructorPromotedProperties(): void
     {
+        $authorizationService = new class implements AuthorizationServiceInterface {
+            public function isAllowed(string $right, mixed $subject = null): bool
+            {
+                return $right === 'FOOOOO';
+            }
+        };
         $input = new InputType(
             TestConstructorPromotedProperties::class,
             'TestConstructorPromotedPropertiesInput',
             null,
             false,
-            $this->getFieldsBuilder(),
+            $this->createFactoryContext($this->getTestObjectTypeMapper(), authorizationService: $authorizationService)->fieldsBuilder,
         );
         $input->freeze();
         $fields = $input->getFields();

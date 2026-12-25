@@ -53,19 +53,16 @@ class EnumTypeMapper implements RootTypeMapperInterface
     /** @var array<string, class-string<UnitEnum>> */
     private array $nameToClassMapping;
 
-    /**
-     * Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. The arguments change in GraphQLite 9, where none of
-     * them is optional.
-     */
+    /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
     public function __construct(
         private readonly RootTypeMapperInterface $next,
         private readonly AnnotationReader $annotationReader,
         private readonly DocBlockFactory $docBlockFactory,
         private readonly ClassFinder $classFinder,
         private readonly ClassFinderComputedCache $classFinderComputedCache,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private readonly DirectiveRegistry|null $directiveRegistry = null,
-        private readonly DirectiveAstBuilder|null $directiveAstBuilder = null,
+        private readonly DescriptionResolver $descriptionResolver,
+        private readonly DirectiveRegistry $directiveRegistry,
+        private readonly DirectiveAstBuilder $directiveAstBuilder,
     ) {
     }
 
@@ -187,7 +184,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
             $exposedCase = new ExposedEnumCase($reflectionEnumCase->getValue(), $description, $deprecationReason);
 
             // Read for a hidden case too, so a directive misplaced on one is still refused.
-            $valueDirectives = $this->directiveRegistry?->enumValueDirectives($reflectionEnumCase) ?? [];
+            $valueDirectives = $this->directiveRegistry->enumValueDirectives($reflectionEnumCase);
 
             if ($attribute !== null) {
                 $annotatedCases[] = [$exposedCase, $valueDirectives];
@@ -220,7 +217,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
                 }
                 $exposedCase = $result;
             }
-            if ($valueDirectives !== [] && $this->directiveAstBuilder !== null) {
+            if ($valueDirectives !== []) {
                 $valueDirectiveNodes[$caseName] = $this->directiveAstBuilder->buildDirectiveNodes($valueDirectives);
             }
 
@@ -233,7 +230,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         $type = new EnumType($exposedCases, $typeName, $enumDescription, $useValues, $valueDirectiveNodes);
 
-        $typeDirectives = $this->directiveRegistry?->enumTypeDirectives($reflectionEnum) ?? [];
+        $typeDirectives = $this->directiveRegistry->enumTypeDirectives($reflectionEnum);
         foreach ($typeDirectives as $directive) {
             if (! $directive instanceof BehavioralEnumTypeDirective) {
                 continue;
@@ -244,7 +241,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
                 throw InvalidDirectiveException::renamedEnumType($directive::class, $typeName, $type->name);
             }
         }
-        if ($typeDirectives !== [] && $this->directiveAstBuilder !== null) {
+        if ($typeDirectives !== []) {
             $type->astNode = DirectiveAstBuilder::buildEnumTypeDefinitionNode(
                 $type->name,
                 $this->directiveAstBuilder->buildDirectiveNodes($typeDirectives),

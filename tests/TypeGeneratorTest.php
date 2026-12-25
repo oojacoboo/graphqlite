@@ -3,6 +3,10 @@
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use Psr\Container\ContainerInterface;
+use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
+use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
+use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeMiddlewarePipe;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\TypeGenerator;
@@ -10,6 +14,7 @@ use stdClass;
 use TheCodingMachine\GraphQLite\Containers\LazyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypeFoo;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
+use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 class TypeGeneratorTest extends AbstractQueryProvider
 {
@@ -82,6 +87,13 @@ class TypeGeneratorTest extends AbstractQueryProvider
             $container,
             $this->getTypeMapper(),
             $this->getFieldsBuilder(),
+            $this->getDocBlockFactory(),
+            new DescriptionResolver(true),
+            new ObjectTypeMiddlewarePipe(),
+            new DirectiveRegistry(
+                $this->getAnnotationReader(),
+                new DirectiveClassFinder(new StaticClassFinder([]), $this->getClassFinderComputedCache()),
+            ),
         );
 
         $this->assertSame($reentrantlyRegistered, $typeGenerator->mapAnnotatedObject(TypeFoo::class));
