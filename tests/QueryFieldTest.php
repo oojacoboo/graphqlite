@@ -32,7 +32,7 @@ class QueryFieldTest extends TestCase
                     throw new Error('boum');
                 }
             },
-        ], $sourceResolver, $sourceResolver, null, null, []);
+        ], $sourceResolver, $sourceResolver, null, null);
 
         $resolve = $queryField->resolveFn;
 
@@ -45,7 +45,7 @@ class QueryFieldTest extends TestCase
         $sourceResolver = new ServiceResolver(static fn () => null);
         $queryField = new QueryField('foo', Type::string(), [
              'arg' => new InputTypeParameter('arg', Type::string(), 'Foo argument', false, null, false, new ArgumentResolver()),
-        ], $sourceResolver, $sourceResolver, null, null, []);
+        ], $sourceResolver, $sourceResolver, null, null);
 
         $this->assertEquals('Foo argument', $queryField->args[0]->description);
     }
@@ -55,7 +55,7 @@ class QueryFieldTest extends TestCase
         $sourceResolver = new ServiceResolver(static fn () => function () {
             return 123;
         });
-        $queryField = new QueryField('foo', Type::string(), [], $sourceResolver, $sourceResolver, null, null, []);
+        $queryField = new QueryField('foo', Type::string(), [], $sourceResolver, $sourceResolver, null, null);
 
         $deferred = ($queryField->resolveFn)(null, [], null, $this->createStub(ResolveInfo::class));
 

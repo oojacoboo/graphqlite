@@ -45,31 +45,11 @@ class TypeAnnotatedInterfaceType extends MutableInterfaceType
                 // There is no need for an interface that extends another interface to get all its fields.
                 // Indeed, if the interface is used, the extended interfaces will be used too. Therefore, fetching the fields
                 // and putting them in the child interface is a waste of resources.
-                /*$interfaces = ReflectionInterfaceUtils::getDirectlyImplementedInterfaces(new ReflectionClass($className));
-
-                $fieldsArray = [];
-                foreach ($interfaces as $interfaceName => $interface) {
-                    if (! $recursiveTypeMapper->canMapClassToType($interfaceName)) {
-                        continue;
-                    }
-
-                    $interfaceType = $recursiveTypeMapper->mapClassToType($interfaceName, null);
-                    $fieldsArray[] = $interfaceType->getFields();
-                }
-
-                if (! empty($fieldsArray)) {
-                    $interfaceFields = array_merge(...$fieldsArray);
-                } else {
-                    $interfaceFields = [];
-                }*/
-
                 if ($annotatedObject !== null) {
                     $fields = $fieldsBuilder->getFields($annotatedObject, $typeName);
                 } else {
                     $fields = $fieldsBuilder->getSelfFields($className, $typeName);
                 }
-
-                //$fields += $interfaceFields;
 
                 return $fields;
             }

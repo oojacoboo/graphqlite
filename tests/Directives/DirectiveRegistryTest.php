@@ -54,7 +54,6 @@ final class DirectiveRegistryTest extends TestCase
         $registry = $this->registry();
 
         $this->assertSame([], $registry->webonyxDirectives());
-        $this->assertFalse($registry->hasAny());
     }
 
     public function testResolvesBuiltInArguments(): void
@@ -106,8 +105,6 @@ final class DirectiveRegistryTest extends TestCase
             RevisionInputObjectDirective::class,
         ]);
         $registry->discover();
-
-        $this->assertTrue($registry->hasAny());
 
         $webonyx = $registry->webonyxDirectives();
         $this->assertCount(3, $webonyx);
@@ -205,7 +202,6 @@ final class DirectiveRegistryTest extends TestCase
         $registry = self::buildRegistry([]);
         $registry->discover();
 
-        $this->assertFalse($registry->hasAny());
         $this->assertSame([], $registry->webonyxDirectives());
     }
 

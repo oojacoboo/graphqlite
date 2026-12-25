@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use Closure;
-use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,7 +15,6 @@ use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AnnotationReader;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\TypeInterface;
@@ -43,12 +41,8 @@ use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
-use TheCodingMachine\GraphQLite\Parameters\InputTypeProperty;
-use TheCodingMachine\GraphQLite\PrefetchBuffer;
-use TheCodingMachine\GraphQLite\Reflection\ReflectionInterfaceUtils;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\TypeRegistry;
-use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use Throwable;
 
 use function sort;
@@ -76,52 +70,6 @@ final class RemovedInV9Test extends TestCase
                 $test->assertFalse($empty->has('service'));
                 $test->assertInstanceOf(stdClass::class, (new BasicAutoWiringContainer($lazy))->get('service'));
             },
-        ];
-        yield 'InputTypeProperty::getPropertyName()' => [
-            ['InputTypeProperty::getPropertyName() is deprecated and removed in GraphQLite 9. Read the name of the ReflectionProperty you passed to mapInputProperty().'],
-            static function (self $test): void {
-                $property = new InputTypeProperty('title', 'name', Type::string(), '', false, null, false, new ArgumentResolver());
-                $test->assertSame('title', $property->getPropertyName());
-            },
-        ];
-        yield 'PrefetchBuffer::purgeResult()' => [
-            ['PrefetchBuffer::purgeResult() is deprecated and removed in GraphQLite 9. Use a new context for each operation.'],
-            static function (self $test): void {
-                $source = new stdClass();
-                $buffer = new PrefetchBuffer();
-                $buffer->storeResult($source, 1);
-                $buffer->purgeResult($source);
-                $test->assertFalse($buffer->hasResult($source));
-            },
-        ];
-        yield 'InputField, $additionalConfig' => [
-            ['The $additionalConfig argument of InputField::__construct() is deprecated and removed in GraphQLite 9. Set the values on the InputFieldDescriptor; an astNode goes on the field once it is built.'],
-            static function (self $test): void {
-                $descriptor = $test->inputFieldDescriptor();
-                $astNode = new InputValueDefinitionNode([]);
-                $field = new InputField('title', $descriptor->getType(), [], $descriptor->getOriginalResolver(), $descriptor->getResolver(), false, null, false, false, null, ['description' => 'Text', 'defaultValue' => 'None', 'astNode' => $astNode]);
-                $test->assertSame(['Text', 'None', $astNode], [$field->description, $field->defaultValue, $field->astNode]);
-            },
-        ];
-        yield 'ReflectionInterfaceUtils::getDirectlyImplementedInterfaces()' => [
-            ['ReflectionInterfaceUtils::getDirectlyImplementedInterfaces() is deprecated and removed in GraphQLite 9. Copy the method if you need it.'],
-            static fn (self $test) => $test->assertSame([], ReflectionInterfaceUtils::getDirectlyImplementedInterfaces(new ReflectionClass(stdClass::class))),
-        ];
-        yield 'IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()' => [
-            ['IncompatibleAnnotationsException::middlewareAnnotationsUnsupported() is deprecated and removed in GraphQLite 9. Throw an exception of your own.'],
-            static fn (self $test) => $test->assertStringContainsString('Middleware', IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()->getMessage()),
-        ];
-        yield 'DirectiveLocation::isTypeSystem()' => [
-            ['DirectiveLocation::isTypeSystem() is deprecated and removed in GraphQLite 9.'],
-            static fn (self $test) => $test->assertTrue(DirectiveLocation::OBJECT->isTypeSystem()),
-        ];
-        yield 'DirectiveRegistry::hasAny()' => [
-            ['DirectiveRegistry::hasAny() is deprecated and removed in GraphQLite 9. Use webonyxDirectives() !== [].'],
-            static fn (self $test) => $test->assertFalse($test->directiveRegistry()->hasAny()),
-        ];
-        yield 'RecursiveTypeMapper, $ttl' => [
-            ['The $ttl argument of RecursiveTypeMapper::__construct() is deprecated and removed in GraphQLite 9. Set the lifetime on the PSR-16 cache.'],
-            static fn (self $test) => $test->assertSame([], $test->recursiveTypeMapper(ttl: 2)->getOutputTypes()),
         ];
         yield 'RecursiveTypeMapper::canMapClassToInputType()' => [
             ['RecursiveTypeMapper::canMapClassToInputType() is deprecated and removed in GraphQLite 9. Call mapClassToInputType() and catch CannotMapTypeExceptionInterface.'],
@@ -274,7 +222,7 @@ final class RemovedInV9Test extends TestCase
         );
     }
 
-    private function recursiveTypeMapper(int|null $ttl = null): RecursiveTypeMapper
+    private function recursiveTypeMapper(): RecursiveTypeMapper
     {
         return new RecursiveTypeMapper(
             new CompositeTypeMapper(),
@@ -282,7 +230,6 @@ final class RemovedInV9Test extends TestCase
             new Psr16Cache(new ArrayAdapter()),
             new TypeRegistry(),
             new AnnotationReader(),
-            $ttl,
         );
     }
 }

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Directives;
 
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
-
 /**
  * GraphQL directive locations from the spec, both type-system and executable.
  *
@@ -72,13 +70,5 @@ enum DirectiveLocation: string
             self::VARIABLE_DEFINITION => true,
             default => false,
         };
-    }
-
-    /** @deprecated In GraphQLite 9 every location left in the enum is one, and this method is removed. */
-    public function isTypeSystem(): bool
-    {
-        Deprecation::removed('DirectiveLocation::isTypeSystem()');
-
-        return ! $this->isExecutable();
     }
 }

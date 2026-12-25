@@ -76,23 +76,13 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /** @var array<string, bool> Key: a PHP interface, value: whether a mapped class implements it */
     private array $mappedImplementations = [];
 
-    /** @param int|null $ttl Removed in GraphQLite 9; set the lifetime on the PSR-16 cache */
     public function __construct(
         private TypeMapperInterface $typeMapper,
         private NamingStrategyInterface $namingStrategy,
         private CacheInterface $cache,
         private TypeRegistry $typeRegistry,
         private AnnotationReader $annotationReader,
-        private int|null $ttl = null,
     ) {
-        if ($ttl === null) {
-            return;
-        }
-
-        Deprecation::removed(
-            'The $ttl argument of RecursiveTypeMapper::__construct()',
-            'Set the lifetime on the PSR-16 cache.',
-        );
     }
 
     /** @return array<class-string,MappedClass> */
@@ -258,9 +248,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
             $this->interfaceToClassNameMap = $this->cache->get($key);
             if ($this->interfaceToClassNameMap === null) {
                 $this->interfaceToClassNameMap = $this->buildInterfaceToClassNameMap();
-                // This is a very short lived cache. Useful to avoid overloading a server in case of heavy load.
-                // Defaults to 2 seconds.
-                $this->cache->set($key, $this->interfaceToClassNameMap, $this->ttl);
+                $this->cache->set($key, $this->interfaceToClassNameMap);
             }
         }
 

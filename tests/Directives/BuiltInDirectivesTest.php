@@ -40,7 +40,6 @@ final class BuiltInDirectivesTest extends TestCase
         $names = array_map(static fn (WebonyxDirective $d) => $d->name, $registry->webonyxDirectives());
 
         $this->assertSame([], $names);
-        $this->assertFalse($registry->hasAny());
     }
 
     public function testOneOfDefinitionMarksItselfAsBuiltIn(): void

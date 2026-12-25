@@ -30,21 +30,4 @@ final class DirectiveLocationTest extends TestCase
         $this->assertTrue(DirectiveLocation::INLINE_FRAGMENT->isExecutable());
         $this->assertTrue(DirectiveLocation::VARIABLE_DEFINITION->isExecutable());
     }
-
-    public function testIsTypeSystemClassifiesSchemaLocations(): void
-    {
-        $this->assertTrue(DirectiveLocation::FIELD_DEFINITION->isTypeSystem());
-        $this->assertTrue(DirectiveLocation::OBJECT->isTypeSystem());
-        $this->assertTrue(DirectiveLocation::INPUT_OBJECT->isTypeSystem());
-        $this->assertTrue(DirectiveLocation::INPUT_FIELD_DEFINITION->isTypeSystem());
-        $this->assertTrue(DirectiveLocation::ENUM->isTypeSystem());
-        $this->assertTrue(DirectiveLocation::SCHEMA->isTypeSystem());
-    }
-
-    public function testIsExecutableAndIsTypeSystemArePartitions(): void
-    {
-        foreach (DirectiveLocation::cases() as $location) {
-            $this->assertNotSame($location->isExecutable(), $location->isTypeSystem(), 'Location ' . $location->value . ' should be executable or type-system, not both.');
-        }
-    }
 }

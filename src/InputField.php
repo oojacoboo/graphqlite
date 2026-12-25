@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Error\ClientAware;
-use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\InputObjectField;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\ListOfType;
@@ -19,15 +18,11 @@ use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use Throwable;
 
 /**
  * A GraphQL input field that maps to a PHP method automatically.
- *
- * @phpstan-import-type InputObjectFieldConfig from InputObjectField
- * @phpstan-import-type ArgumentType from InputObjectField
  */
 final class InputField extends InputObjectField
 {
@@ -40,7 +35,6 @@ final class InputField extends InputObjectField
      * @param (Type&InputType) $type
      * @param array<string, ParameterInterface> $arguments Indexed by argument name.
      * @param mixed|null $defaultValue the default value set for this field
-     * @param array{defaultValue?: mixed,description?: string|null,astNode?: InputValueDefinitionNode|null}|null $additionalConfig
      */
     public function __construct(
         string $name,
@@ -53,7 +47,6 @@ final class InputField extends InputObjectField
         bool $isUpdate,
         bool $hasDefaultValue,
         mixed $defaultValue,
-        array|null $additionalConfig = null,
         private readonly bool $undefinedWhenOmitted = false,
     ) {
         $config = [
@@ -84,23 +77,6 @@ final class InputField extends InputObjectField
 
             return $result;
         };
-
-        if ($additionalConfig !== null) {
-            Deprecation::removed(
-                'The $additionalConfig argument of InputField::__construct()',
-                'Set the values on the InputFieldDescriptor; an astNode goes on the field once it is built.',
-            );
-
-            if (isset($additionalConfig['astNode'])) {
-                $config['astNode'] = $additionalConfig['astNode'];
-            }
-            if (isset($additionalConfig['defaultValue'])) {
-                $config['defaultValue'] = $additionalConfig['defaultValue'];
-            }
-            if (isset($additionalConfig['description'])) {
-                $config['description'] = $additionalConfig['description'];
-            }
-        }
 
         parent::__construct($config);
     }
@@ -169,23 +145,6 @@ final class InputField extends InputObjectField
         return $property->getValue($source) !== null;
     }
 
-    private static function fromDescriptor(InputFieldDescriptor $fieldDescriptor): self
-    {
-        return new self(
-            $fieldDescriptor->getName(),
-            $fieldDescriptor->getType(),
-            $fieldDescriptor->getParameters(),
-            $fieldDescriptor->getOriginalResolver(),
-            $fieldDescriptor->getResolver(),
-            $fieldDescriptor->isForConstructorHydration(),
-            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->isUpdate(),
-            $fieldDescriptor->hasDefaultValue(),
-            $fieldDescriptor->getDefaultValue(),
-            undefinedWhenOmitted: $fieldDescriptor->isUndefinedWhenOmitted(),
-        );
-    }
-
     /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new InputField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
     {
@@ -193,9 +152,20 @@ final class InputField extends InputObjectField
         if ($fieldDescriptor->isInjectSource() === true) {
             $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
         }
-        $fieldDescriptor = $fieldDescriptor->withParameters($arguments);
 
-        return self::fromDescriptor($fieldDescriptor);
+        return new self(
+            $fieldDescriptor->getName(),
+            $fieldDescriptor->getType(),
+            $arguments,
+            $fieldDescriptor->getOriginalResolver(),
+            $fieldDescriptor->getResolver(),
+            $fieldDescriptor->isForConstructorHydration(),
+            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
+            $fieldDescriptor->isUpdate(),
+            $fieldDescriptor->hasDefaultValue(),
+            $fieldDescriptor->getDefaultValue(),
+            $fieldDescriptor->isUndefinedWhenOmitted(),
+        );
     }
 
     /**

@@ -45,7 +45,6 @@ use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\UndefinedTypeMapper;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
-use TheCodingMachine\GraphQLite\Parameters\InputTypeProperty;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
@@ -357,7 +356,7 @@ class TypeHandler implements ParameterHandlerInterface
         bool|null $isNullable = null,
         bool $hasDefaultValue = false,
         bool|null $acceptsNull = null,
-    ): InputTypeProperty
+    ): InputTypeParameter
     {
         $docBlockDescription = $docBlock->getSummary() . PHP_EOL . $docBlock->getDescription()->render();
 
@@ -406,13 +405,10 @@ class TypeHandler implements ParameterHandlerInterface
             $defaultValue = null;
         }
 
-        $fieldName = $argumentName ?? $refProperty->getName();
-
         $resolvedDescription = $this->descriptionResolver->resolve(null, $docBlockDescription);
 
-        return new InputTypeProperty(
-            propertyName: $refProperty->getName(),
-            fieldName: $fieldName,
+        return new InputTypeParameter(
+            name: $argumentName ?? $refProperty->getName(),
             type: $inputType,
             description: $resolvedDescription !== null ? trim($resolvedDescription) : '',
             hasDefaultValue: $hasDefaultValue,

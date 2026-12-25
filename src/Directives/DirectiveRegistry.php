@@ -13,7 +13,6 @@ use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
 use function in_array;
@@ -100,20 +99,6 @@ final class DirectiveRegistry
     {
         foreach (self::BUILT_IN_ATTRIBUTES as $builtInClass) {
             if ($builtInClass::definition()->name === $name) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** @deprecated Use `webonyxDirectives() !== []`. Removed in GraphQLite 9. */
-    public function hasAny(): bool
-    {
-        Deprecation::removed('DirectiveRegistry::hasAny()', 'Use webonyxDirectives() !== [].');
-
-        foreach ($this->resolvedByClass as $resolved) {
-            if ($resolved->webonyxDirective !== null) {
                 return true;
             }
         }
