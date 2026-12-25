@@ -3,10 +3,13 @@
 namespace TheCodingMachine\GraphQLite\Tests\Types;
 
 use GraphQL\Type\Definition\Type;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
+
+use function array_keys;
 
 class MutableInputObjectTypeTest extends TestCase
 {
@@ -87,5 +90,75 @@ class MutableInputObjectTypeTest extends TestCase
         $this->expectException(NoFieldsException::class);
         $this->expectExceptionMessage('The GraphQL object type "TestObject" has no fields defined. Please check that some fields are defined (using the @Field annotation). If some fields are defined, please check that at least one is visible to the current user.');
         $type->getFields();
+    }
+
+    public function testTheLastOfTwoAddedFieldsWins(): void
+    {
+        $this->type->addFields(static fn () => ['added' => Type::int(), 'test' => Type::int()]);
+        $this->type->addFields(static fn () => ['added' => ['type' => Type::boolean()]]);
+        $this->type->freeze();
+
+        $this->assertSame(['test', 'added'], array_keys($this->type->getFields()));
+        $this->assertSame(Type::int(), $this->type->getField('test')->getType());
+        $this->assertSame(Type::boolean(), $this->type->getField('added')->getType());
+    }
+
+    public function testEveryLookupSeesAnAddedField(): void
+    {
+        $this->type->addFields(static fn () => ['added' => Type::int()]);
+        $this->type->freeze();
+
+        $this->assertTrue($this->type->hasField('added'));
+        $this->assertSame(Type::int(), $this->type->findField('added')?->getType());
+        $this->assertSame(Type::int(), $this->type->getField('added')->getType());
+    }
+
+    public function testHasFieldError(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->type->hasField('test');
+    }
+
+    public function testFindFieldError(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->type->findField('test');
+    }
+
+    public function testAOneOfInputHasNoDefaultValues(): void
+    {
+        $type = new MutableInputObjectType([
+            'name' => 'TestObject',
+            'isOneOf' => true,
+            'fields' => ['test' => ['type' => Type::string(), 'defaultValue' => null]],
+        ]);
+        $type->addFields(static fn () => ['added' => ['type' => Type::int(), 'defaultValue' => 5]]);
+        $type->freeze();
+
+        foreach ($type->getFields() as $field) {
+            $this->assertFalse($field->defaultValueExists());
+            $this->assertNull($field->defaultValue);
+        }
+
+        $type->assertValid();
+    }
+
+    public function testFieldsAreCompleteAfterAFailure(): void
+    {
+        $failures = 1;
+        $this->type->addFields(static fn () => ['added' => Type::int()]);
+        $this->type->addFields(static function () use (&$failures): array {
+            return $failures-- > 0 ? throw new LogicException('First time') : ['test' => Type::int()];
+        });
+        $this->type->freeze();
+
+        try {
+            $this->type->getFields();
+            $this->fail('The failure was swallowed');
+        } catch (LogicException) {
+        }
+
+        $this->assertSame(['test', 'added'], array_keys($this->type->getFields()));
+        $this->assertSame(Type::int(), $this->type->getField('test')->getType());
     }
 }

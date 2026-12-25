@@ -26,7 +26,6 @@ use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 use Throwable;
 
 use function array_key_first;
-use function array_reduce;
 use function assert;
 
 /**
@@ -64,62 +63,59 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                     return null;
                 }
 
-                $annotationsCache = new GlobAnnotationsCache(
-                    $className = $refClass->getName(),
-                );
-
-                $containsAnnotations = false;
-
+                $className = $refClass->getName();
                 $type = $this->annotationReader->getTypeAnnotation($refClass);
-                if ($type !== null) {
-                    $typeName = $this->namingStrategy->getOutputTypeName($className, $type);
-                    $annotationsCache = $annotationsCache->withType($type->getClass(), $typeName, $type->isDefault());
-                    $containsAnnotations = true;
-                }
+                $typeName = $type === null ? null : $this->namingStrategy->getOutputTypeName($className, $type);
 
-                $inputs = $this->annotationReader->getInputAnnotations($refClass);
-                foreach ($inputs as $input) {
+                $inputs = [];
+                foreach ($this->annotationReader->getInputAnnotations($refClass) as $input) {
                     $inputName = $this->namingStrategy->getInputTypeName($className, $input);
-                    $annotationsCache = $annotationsCache->registerInput($inputName, $className, $input);
-                    $containsAnnotations = true;
+                    if (isset($inputs[$inputName])) {
+                        throw DuplicateMappingException::createForTwoInputs($inputName, $className, $className);
+                    }
+
+                    $inputs[$inputName] = [$input->isDefault(), $input->getDescription()];
                 }
 
+                $factories = [];
+                $decorators = [];
                 $isAbstract = $refClass->isAbstract();
-
                 foreach ($refClass->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                     if ($isAbstract && ! $method->isStatic()) {
                         continue;
                     }
+
                     $factory = $this->annotationReader->getFactoryAnnotation($method);
-
                     if ($factory !== null) {
-                        [$inputName, $className] = $this->inputTypeUtils->getInputTypeNameAndClassName($method);
-
-                        $annotationsCache = $annotationsCache->registerFactory($method->getName(), $inputName, $className, $factory->isDefault(), $refClass->getName());
-                        $containsAnnotations = true;
+                        $factories[$method->getName()] = [
+                            ...$this->inputTypeUtils->getInputTypeNameAndClassName($method),
+                            $factory->isDefault(),
+                        ];
                     }
 
                     $decorator = $this->annotationReader->getDecorateAnnotation($method);
-
                     if ($decorator === null) {
                         continue;
                     }
 
-                    $annotationsCache = $annotationsCache->registerDecorator($method->getName(), $decorator->getInputTypeName(), $refClass->getName());
-                    $containsAnnotations = true;
+                    $decorators[$method->getName()] = $decorator->getInputTypeName();
                 }
 
-                return $containsAnnotations ? $annotationsCache : null;
+                if ($type === null && $inputs === [] && $factories === [] && $decorators === []) {
+                    return null;
+                }
+
+                return new GlobAnnotationsCache(
+                    sourceClass: $className,
+                    typeClassName: $type?->getClass(),
+                    typeName: $typeName,
+                    isDefaultType: $type?->isDefault() ?? false,
+                    factories: $factories,
+                    decorators: $decorators,
+                    inputs: $inputs,
+                );
             },
-            static fn (array $entries) => array_reduce($entries, static function (GlobTypeMapperCache $globTypeMapperCache, GlobAnnotationsCache|null $annotationsCache) {
-                if ($annotationsCache === null) {
-                    return $globTypeMapperCache;
-                }
-
-                $globTypeMapperCache->registerAnnotations($annotationsCache->sourceClass, $annotationsCache);
-
-                return $globTypeMapperCache;
-            }, new GlobTypeMapperCache()),
+            GlobTypeMapperCache::fromAnnotations(...),
         );
 
         return $this->globTypeMapperCache;
@@ -133,7 +129,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         }
 
         // Before the targets are checked, because mapping one of them asks for this list
-        $this->typeExtensions = $this->classFinderComputedCache->compute(
+        $typeExtensions = $this->typeExtensions = $this->classFinderComputedCache->compute(
             $this->classFinder,
             // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
             'typeExtensions',
@@ -145,19 +141,11 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
                     ? null
                     : new GlobExtendAnnotationsCache($refClass->getName(), $extendType->getClass(), $extendType->getName());
             },
-            static fn (array $entries) => array_reduce($entries, static function (GlobExtendTypeMapperCache $extensions, GlobExtendAnnotationsCache|null $entry) {
-                if ($entry === null) {
-                    return $extensions;
-                }
-
-                $extensions->registerAnnotations($entry->sourceClass, $entry);
-
-                return $extensions;
-            }, new GlobExtendTypeMapperCache()),
+            GlobExtendTypeMapperCache::fromAnnotations(...),
         );
 
         try {
-            $this->assertTypesCanBeExtended($this->typeExtensions);
+            $this->assertTypesCanBeExtended($typeExtensions);
         } catch (Throwable $e) {
             // The next request would leave out the extension without a word
             $this->typeExtensions = null;
@@ -165,7 +153,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
             throw $e;
         }
 
-        return $this->typeExtensions;
+        return $typeExtensions;
     }
 
     /** @throws CannotMapTypeExceptionInterface */

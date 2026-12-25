@@ -20,6 +20,10 @@ use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
+use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
+use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
+use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType\BadExtendType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\BadExtendType2\BadExtendType2;
@@ -28,11 +32,13 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContain
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\LazyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\ChildTestFactory;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types\FilterDecorator;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\MockResolvableInputObjectType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\NonInstantiableInput\AbstractFoo;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooExtendType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Types\FooType;
@@ -510,4 +516,60 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
 //            'legacyObject' => ['foo' => 42],
         ], $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS));
     }
+
+    public function testSeveralInputsOfOneClassAreFoundWithAColdAndAWarmCache(): void
+    {
+        $cache = $this->getClassFinderComputedCache();
+
+        foreach (['cold', 'warm'] as $state) {
+            $mapper = $this->createMapper(
+                // Nothing is scanned with a warm cache; only the hash is read
+                new StaticClassFinder([FooBar::class, TestFactory::class]),
+                $cache,
+                $state === 'cold' ? null : $this->createStub(AnnotationReader::class),
+            );
+
+            $this->assertSame('FooBarInput', $mapper->mapClassToInputType(FooBar::class)?->name, $state);
+            $this->assertSame('FooBarInput', $mapper->mapNameToType('FooBarInput')?->name, $state);
+            $this->assertSame('FooBarUpdateInput', $mapper->mapNameToType('FooBarUpdateInput')?->name, $state);
+
+            $this->assertSame('TestObjectInput', $mapper->mapClassToInputType(TestObject::class)?->name, $state);
+            $this->assertSame('TestObject2Input', $mapper->mapClassToInputType(TestObject2::class)?->name, $state);
+            $this->assertSame('TestObject2Input', $mapper->mapNameToType('TestObject2Input')?->name, $state);
+
+            $decorated = new MockResolvableInputObjectType(['name' => 'InputObject']);
+            $mapper->decorateInputTypeForName('InputObject', $decorated);
+            $this->assertCount(1, $decorated->getDecorators(), $state);
+        }
+    }
+
+    public function testTwoInputsOfOneNameOnOneClassAreRefused(): void
+    {
+        $mapper = $this->createMapper(new StaticClassFinder([TwoInputsOfOneName::class]), $this->getClassFinderComputedCache());
+
+        $this->expectException(DuplicateMappingException::class);
+        $this->expectExceptionMessage("The input type 'Same' is created 2 times in '" . TwoInputsOfOneName::class . "'");
+        $mapper->mapNameToType('Same');
+    }
+
+    private function createMapper(ClassFinder $classFinder, ClassFinderComputedCache $cache, AnnotationReader|null $annotationReader = null): ClassFinderTypeMapper
+    {
+        return new ClassFinderTypeMapper(
+            $classFinder,
+            $this->getTypeGenerator(),
+            $this->getInputTypeGenerator(),
+            $this->getInputTypeUtils(),
+            new AutowiringContainer(),
+            $annotationReader ?? new AnnotationReader(),
+            new NamingStrategy(),
+            $this->getTypeMapper(),
+            $cache,
+        );
+    }
+}
+
+#[Input(name: 'Same')]
+#[Input(name: 'Same', default: false)]
+class TwoInputsOfOneName
+{
 }

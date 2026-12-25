@@ -9,24 +9,13 @@ namespace TheCodingMachine\GraphQLite\Mappers;
  *
  * @internal
  */
-final class GlobExtendAnnotationsCache
+final readonly class GlobExtendAnnotationsCache
 {
     /** @param class-string $sourceClass */
     public function __construct(
-        public readonly string $sourceClass,
-        private string|null $extendTypeClassName,
-        private string|null $extendTypeName,
-    )
-    {
-    }
-
-    public function getExtendTypeClassName(): string|null
-    {
-        return $this->extendTypeClassName;
-    }
-
-    public function getExtendTypeName(): string|null
-    {
-        return $this->extendTypeName;
+        public string $sourceClass,
+        public string|null $extendTypeClassName,
+        public string|null $extendTypeName,
+    ) {
     }
 }

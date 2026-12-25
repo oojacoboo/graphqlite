@@ -142,7 +142,7 @@ final class ExtendHandBuiltTypeTest extends TestCase
             }
 
             foreach (['classToExtendAnnotations', 'classToExtendAnnotationsWithClass'] as $keyOf8) {
-                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($key, '.'), new GlobExtendTypeMapperCache());
+                (new Psr16Cache($cacheOf8))->set($keyOf8 . strstr($key, '.'), GlobExtendTypeMapperCache::fromAnnotations([]));
             }
         }
         $this->assertCount(2, $cacheOf8->getValues());

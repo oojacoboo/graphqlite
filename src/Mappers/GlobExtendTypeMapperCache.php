@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
-use ReflectionClass;
-
 use function assert;
 
 /**
- * The cached results of a GlobTypeMapper
+ * The #[ExtendType] classes that ClassFinderTypeMapper found
+ *
+ * @internal
  */
 class GlobExtendTypeMapperCache
 {
@@ -18,28 +18,29 @@ class GlobExtendTypeMapperCache
     /** @var array<string,array<string,string>> Maps a GraphQL type name to one or many type extenders (with the @ExtendType annotation) The array of type extenders has a key and value equals to FQCN */
     private array $mapNameToExtendType = [];
 
-    /**
-     * Merges annotations of a given class in the global cache.
-     *
-     * @deprecated In GraphQLite 9 fromAnnotations() replaces it.
-     *
-     * @param ReflectionClass<object>|class-string $sourceClass
-     */
-    public function registerAnnotations(ReflectionClass|string $sourceClass, GlobExtendAnnotationsCache $globExtendAnnotationsCache): void
+    /** @param array<string, GlobExtendAnnotationsCache|null> $entries Null for a class without #[ExtendType] */
+    public static function fromAnnotations(array $entries): self
     {
-        $className = $sourceClass instanceof ReflectionClass ? $sourceClass->getName() : $sourceClass;
+        $cache = new self();
 
-        $typeClassName = $globExtendAnnotationsCache->getExtendTypeClassName();
-        if ($typeClassName !== null) {
-            // The class counts when the attribute has a name as well
-            $this->mapClassToExtendTypeArray[$typeClassName][$className] = $className;
+        foreach ($entries as $entry) {
+            if ($entry === null) {
+                continue;
+            }
 
-            return;
+            $className = $entry->sourceClass;
+            if ($entry->extendTypeClassName !== null) {
+                // The class counts when the attribute has a name as well
+                $cache->mapClassToExtendTypeArray[$entry->extendTypeClassName][$className] = $className;
+
+                continue;
+            }
+
+            assert($entry->extendTypeName !== null);
+            $cache->mapNameToExtendType[$entry->extendTypeName][$className] = $className;
         }
 
-        $typeName = $globExtendAnnotationsCache->getExtendTypeName();
-        assert($typeName !== null);
-        $this->mapNameToExtendType[$typeName][$className] = $className;
+        return $cache;
     }
 
     /** @return array<string,array<string,string>> The classes with the #[ExtendType] attribute by the class they extend */

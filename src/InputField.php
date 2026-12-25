@@ -36,7 +36,6 @@ final class InputField extends InputObjectField
         $this->originalResolver = $originalResolver;
         $this->undefinedWhenOmitted = $descriptor->isUndefinedWhenOmitted();
 
-        // All that is published, because the input type builds its fields again from their config
         $config = [
             'name' => $name,
             'type' => $descriptor->getType(),

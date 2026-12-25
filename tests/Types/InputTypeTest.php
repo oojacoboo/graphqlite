@@ -12,12 +12,15 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
+use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Annotations\Input;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Capital;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Employee;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Harbor;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Puppy;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\InputFields\BookInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar;
@@ -30,6 +33,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TestOnlyConstruct;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TypedFooBar;
 use TheCodingMachine\GraphQLite\Types\InputType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Undefined;
 
 use function array_keys;
 
@@ -309,5 +313,50 @@ class InputTypeTest extends AbstractQueryProvider
 
         $this->assertInstanceOf(InputCountingSetterCalls::class, $result);
         $this->assertSame(1, $result->calls);
+    }
+
+    public function testConstructorFieldsAreHydratedBeforeSetters(): void
+    {
+        $input = new InputType(SetterThatReadsTheConstructor::class, 'SetterInput', null, $this->getFieldsBuilder());
+        $input->freeze();
+        $input->getFields();
+
+        $result = $input->resolve(null, ['title' => 'Emma', 'author' => 'Austen'], [], $this->createStub(ResolveInfo::class));
+
+        $this->assertInstanceOf(SetterThatReadsTheConstructor::class, $result);
+        $this->assertSame('Emma by Austen', $result->label);
+    }
+
+    public function testAnOmittedFieldIsSetToUndefined(): void
+    {
+        $input = new InputType(BookInput::class, 'BookInput', null, $this->getFieldsBuilder());
+        $input->freeze();
+        $input->getFields();
+
+        $result = $input->resolve(null, ['promoted' => 'a', 'property' => 'b'], [], $this->createStub(ResolveInfo::class));
+
+        $this->assertInstanceOf(BookInput::class, $result);
+        $this->assertSame('a', $result->promoted);
+        $this->assertSame('b', $result->property);
+        $this->assertSame(Undefined::VALUE, $result->omittablePromoted);
+        $this->assertSame(Undefined::VALUE, $result->omittableProperty);
+    }
+}
+
+#[Input]
+class SetterThatReadsTheConstructor
+{
+    public string $label;
+
+    #[Field]
+    public function setTitle(string $title): void
+    {
+        $this->label = $title . ' by ' . $this->author;
+    }
+
+    public function __construct(
+        #[Field]
+        private readonly string $author,
+    ) {
     }
 }

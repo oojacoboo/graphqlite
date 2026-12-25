@@ -11,6 +11,8 @@ use function array_key_exists;
 /**
  * This works around the limitations of PHP 8.1 of being unable to clone readonly properties. This
  * has been fixed in the readonly amendments RFC, accepted for PHP 8.3, but for now this is the workaround.
+ *
+ * @phpstan-ignore trait.unused (for classes outside GraphQLite)
  */
 trait Cloneable
 {

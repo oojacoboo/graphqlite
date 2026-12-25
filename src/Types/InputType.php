@@ -18,11 +18,6 @@ use function array_key_exists;
  */
 class InputType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var InputField[] */
-    private array $constructorInputFields = [];
-    /** @var InputField[] */
-    private array $inputFields = [];
-
     /** @param class-string<object> $className */
     public function __construct(
         private string $className,
@@ -36,35 +31,11 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
             throw FailedResolvingInputType::createForNotInstantiableClass($className);
         }
 
-        $fields = function () use ($inputName, $className, $fieldsBuilder) {
-            $inputFields = $fieldsBuilder->getInputFields($className, $inputName);
-
-            // webonyx calls this closure again in assertValid()
-            $this->constructorInputFields = [];
-            $this->inputFields = [];
-
-            $fieldConfigs = [];
-            foreach ($inputFields as $field) {
-                if ($field->forConstructorHydration()) {
-                    $this->constructorInputFields[] = $field;
-                } else {
-                    $this->inputFields[] = $field;
-                }
-
-                $fieldConfigs[] = $field->config;
-            }
-            return $fieldConfigs;
-        };
-
-        $fields = $fields->bindTo($this);
-
-        $config = [
+        parent::__construct([
             'name' => $inputName,
             'description' => $description,
-            'fields' => $fields,
-        ];
-
-        parent::__construct($config);
+            'fields' => static fn (): array => $fieldsBuilder->getInputFields($className, $inputName),
+        ]);
     }
 
     /** @param array<string, mixed> $args */
@@ -74,7 +45,11 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
         // instead of actually creating a new instance. So if given, we'll use that.
         $source = $this->createInstance($this->makeConstructorArgs($source, $args, $context, $resolveInfo));
 
-        foreach ($this->inputFields as $inputField) {
+        foreach ($this->getFields() as $inputField) {
+            if (! $inputField instanceof InputField || $inputField->forConstructorHydration()) {
+                continue;
+            }
+
             $name = $inputField->name;
             if (! array_key_exists($name, $args)) {
                 if ($inputField->isUndefinedWhenOmitted()) {
@@ -108,7 +83,11 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
     private function makeConstructorArgs(object|null $source, array $args, mixed $context, ResolveInfo $resolveInfo): array
     {
         $constructorArgs = [];
-        foreach ($this->constructorInputFields as $constructorInputField) {
+        foreach ($this->getFields() as $constructorInputField) {
+            if (! $constructorInputField instanceof InputField || ! $constructorInputField->forConstructorHydration()) {
+                continue;
+            }
+
             $name = $constructorInputField->name;
             $resolve = $constructorInputField->getResolve();
 

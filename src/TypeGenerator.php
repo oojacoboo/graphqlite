@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use GraphQL\Type\Definition\FieldDefinition;
+use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionException;
@@ -18,12 +20,14 @@ use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
-use TheCodingMachine\GraphQLite\Types\TypeAnnotatedInterfaceType;
-use TheCodingMachine\GraphQLite\Types\TypeAnnotatedObjectType;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function assert;
+use function class_implements;
+use function get_parent_class;
+use function gettype;
 use function interface_exists;
+use function is_object;
 
 /**
  * This class is in charge of creating Webonyx GraphQL types from annotated objects that do not extend the
@@ -108,22 +112,9 @@ class TypeGenerator
         }
 
         if ($isInterface) {
-            $type = TypeAnnotatedInterfaceType::createFromAnnotatedClass(
-                $typeName,
-                $typeField->getClass(),
-                $annotatedObject,
-                $this->fieldsBuilder,
-                $this->recursiveTypeMapper,
-            );
+            $type = $this->createInterfaceType($typeName, $typeField->getClass(), $annotatedObject);
         } else {
-            $type = TypeAnnotatedObjectType::createFromAnnotatedClass(
-                $typeName,
-                $typeField->getClass(),
-                $annotatedObject,
-                $this->fieldsBuilder,
-                $this->recursiveTypeMapper,
-                ! $typeField->isDefault(),
-            );
+            $type = $this->createObjectType($typeName, $typeField->getClass(), $annotatedObject, $typeField->isDefault());
         }
 
         if ($resolvedDescription !== null) {
@@ -150,6 +141,77 @@ class TypeGenerator
         DirectiveValidator::assertDirectivesUsableAt($refTypeClass, DirectiveLocation::INTERFACE);
 
         return $type;
+    }
+
+    /**
+     * @param class-string<object> $className
+     * @param object|null $annotatedObject The object that declares the fields, when the class itself does not
+     */
+    private function createObjectType(string $typeName, string $className, object|null $annotatedObject, bool $isDefault): MutableObjectType
+    {
+        return new MutableObjectType([
+            'name' => $typeName,
+            'fields' => function () use ($typeName, $className, $annotatedObject): array {
+                $parentClass = get_parent_class($className);
+                $parentType = $parentClass !== false && $this->recursiveTypeMapper->findClosestMatchingParent($parentClass) !== null
+                    ? $this->recursiveTypeMapper->mapClassToType($parentClass)
+                    : null;
+
+                $fields = $this->getAnnotatedFields($typeName, $className, $annotatedObject);
+                if ($parentType !== null) {
+                    $fields = [...$parentType->getFields(), ...$fields];
+                }
+
+                // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
+                // FIXME: write tests for the order!!! => with 2 @ExtendType on the interface
+                foreach (class_implements($className) as $interface) {
+                    if ($this->recursiveTypeMapper->findClosestMatchingParent($interface) === null) {
+                        continue;
+                    }
+
+                    $fields += $this->recursiveTypeMapper->mapClassToType($interface)->getFields();
+                }
+
+                return $fields;
+            },
+            'interfaces' => fn (): array => $isDefault ? $this->recursiveTypeMapper->findInterfaces($className) : [],
+        ], $className);
+    }
+
+    /**
+     * @param class-string<object> $className
+     * @param object|null $annotatedObject The object that declares the fields, when the interface itself does not
+     */
+    private function createInterfaceType(string $typeName, string $className, object|null $annotatedObject): MutableInterfaceType
+    {
+        $type = new MutableInterfaceType([
+            'name' => $typeName,
+            // There is no need for an interface that extends another interface to get all its fields.
+            // Indeed, if the interface is used, the extended interfaces will be used too. Therefore, fetching the fields
+            // and putting them in the child interface is a waste of resources.
+            'fields' => fn (): array => $this->getAnnotatedFields($typeName, $className, $annotatedObject),
+            'resolveType' => function (mixed $value) use (&$type): MutableObjectType {
+                if (! is_object($value)) {
+                    throw new InvalidArgumentException('Expected object for resolveType. Got: "' . gettype($value) . '"');
+                }
+
+                return $this->recursiveTypeMapper->mapClassToObjectType($value::class, $type);
+            },
+        ], $className);
+
+        return $type;
+    }
+
+    /**
+     * @param class-string<object> $className
+     *
+     * @return array<string, FieldDefinition>
+     */
+    private function getAnnotatedFields(string $typeName, string $className, object|null $annotatedObject): array
+    {
+        return $annotatedObject === null
+            ? $this->fieldsBuilder->getSelfFields($className, $typeName)
+            : $this->fieldsBuilder->getFields($annotatedObject, $typeName);
     }
 
     /**

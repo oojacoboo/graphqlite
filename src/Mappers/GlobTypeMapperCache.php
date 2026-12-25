@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
-use ReflectionClass;
-
 use function array_keys;
 use function assert;
 
 /**
- * The cached results of a GlobTypeMapper
+ * The types, inputs, factories and decorators that ClassFinderTypeMapper found
+ *
+ * @internal
  */
 class GlobTypeMapperCache
 {
@@ -29,71 +29,77 @@ class GlobTypeMapperCache
     /** @var array<string,array{0: class-string<object>, 1: string|null}> Maps a GraphQL type name to the input */
     private array $mapNameToInput = [];
 
-    /**
-     * Merges annotations of a given class in the global cache.
-     *
-     * @deprecated In GraphQLite 9 fromAnnotations() replaces it.
-     *
-     * @param ReflectionClass<object>|class-string $sourceClass
-     */
-    public function registerAnnotations(ReflectionClass|string $sourceClass, GlobAnnotationsCache $globAnnotationsCache): void
+    /** @param array<string, GlobAnnotationsCache|null> $entries Null for a class without an attribute that matters here */
+    public static function fromAnnotations(array $entries): self
     {
-        $className = $sourceClass instanceof ReflectionClass ? $sourceClass->getName() : $sourceClass;
+        $cache = new self();
 
-        $typeClassName = $globAnnotationsCache->getTypeClassName();
-        if ($typeClassName !== null) {
-            if (isset($this->mapClassToTypeArray[$typeClassName]) && $globAnnotationsCache->isDefault()) {
-                throw DuplicateMappingException::createForType($typeClassName, $this->mapClassToTypeArray[$typeClassName], $className);
+        foreach ($entries as $entry) {
+            if ($entry === null) {
+                continue;
             }
 
-            if ($globAnnotationsCache->isDefault()) {
-                $objectClassName = $typeClassName;
-                $this->mapClassToTypeArray[$objectClassName] = $className;
-            }
-
-            // GlobAnnotationsCache::withType() sets typeClassName and typeName together, so
-            // inside this branch typeName is guaranteed non-null. Assert the invariant for PHPStan
-            // 8.5+, which is stricter about nullable array offsets.
-            $typeName = $globAnnotationsCache->getTypeName();
-            assert($typeName !== null);
-            $this->mapNameToType[$typeName] = $className;
+            $cache->addType($entry);
+            $cache->addInputs($entry);
         }
 
-        foreach ($globAnnotationsCache->getFactories() as $methodName => [$inputName, $inputClassName, $isDefault, $declaringClass]) {
+        return $cache;
+    }
+
+    private function addType(GlobAnnotationsCache $entry): void
+    {
+        $typeClassName = $entry->typeClassName;
+        if ($typeClassName === null) {
+            return;
+        }
+
+        if ($entry->isDefaultType) {
+            if (isset($this->mapClassToTypeArray[$typeClassName])) {
+                throw DuplicateMappingException::createForType($typeClassName, $this->mapClassToTypeArray[$typeClassName], $entry->sourceClass);
+            }
+
+            $this->mapClassToTypeArray[$typeClassName] = $entry->sourceClass;
+        }
+
+        assert($entry->typeName !== null);
+        $this->mapNameToType[$entry->typeName] = $entry->sourceClass;
+    }
+
+    private function addInputs(GlobAnnotationsCache $entry): void
+    {
+        $className = $entry->sourceClass;
+
+        foreach ($entry->factories as $methodName => [$inputName, $inputClassName, $isDefault]) {
+            $factory = [$className, $methodName];
             if ($isDefault) {
-                if ($inputClassName !== null && isset($this->mapClassToFactory[$inputClassName])) {
+                if (isset($this->mapClassToFactory[$inputClassName])) {
                     throw DuplicateMappingException::createForFactory($inputClassName, $this->mapClassToFactory[$inputClassName][0], $this->mapClassToFactory[$inputClassName][1], $className, $methodName);
                 }
-            } else {
-                // If this is not the default factory, let's not map the class name to the factory.
-                $inputClassName = null;
+
+                $this->mapClassToFactory[$inputClassName] = $factory;
             }
 
-            $refArray = [$declaringClass, $methodName];
-            if ($inputClassName !== null) {
-                $this->mapClassToFactory[$inputClassName] = $refArray;
-            }
-            $this->mapInputNameToFactory[$inputName] = $refArray;
+            $this->mapInputNameToFactory[$inputName] = $factory;
         }
 
-        foreach ($globAnnotationsCache->getInputs() as $inputName => [$inputClassName, $isDefault, $description]) {
+        foreach ($entry->inputs as $inputName => [$isDefault, $description]) {
             if ($isDefault) {
-                if (isset($this->mapClassToInput[$inputClassName])) {
+                if (isset($this->mapClassToInput[$className])) {
                     throw DuplicateMappingException::createForDefaultInput($className);
                 }
 
-                $this->mapClassToInput[$inputClassName] = [$className, $inputName, $description];
+                $this->mapClassToInput[$className] = [$className, $inputName, $description];
             }
 
             if (isset($this->mapNameToInput[$inputName])) {
-                throw DuplicateMappingException::createForTwoInputs($inputName, $this->mapNameToInput[$inputName][0], $inputClassName);
+                throw DuplicateMappingException::createForTwoInputs($inputName, $this->mapNameToInput[$inputName][0], $className);
             }
 
-            $this->mapNameToInput[$inputName] = [$inputClassName, $description];
+            $this->mapNameToInput[$inputName] = [$className, $description];
         }
 
-        foreach ($globAnnotationsCache->getDecorators() as $methodName => [$inputName, $declaringClass]) {
-            $this->mapInputNameToDecorator[$inputName][] = [$declaringClass, $methodName];
+        foreach ($entry->decorators as $methodName => $inputName) {
+            $this->mapInputNameToDecorator[$inputName][] = [$className, $methodName];
         }
     }
 
