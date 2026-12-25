@@ -20,7 +20,7 @@ final class AggregateQueryProvider implements LazyQueryProviderInterface
     /** @var list<QueryProviderInterface> */
     private readonly array $queryProviders;
 
-    /** @var array<string, array<int, array<string, FieldDefinition>>> By operation, position of the provider and field name */
+    /** @var array<string, array<int, array<string, FieldDefinition>>> What findField() read, by operation, position of the provider and field name */
     private array $completeLists = [];
 
     /** @param iterable<QueryProviderInterface> $queryProviders */
@@ -37,10 +37,14 @@ final class AggregateQueryProvider implements LazyQueryProviderInterface
     /** @return array<string, FieldDefinition> */
     public function getFields(Operation $operation): array
     {
-        return array_merge(...array_map(
+        $lists = array_map(
             fn (int $position): array => $this->getCompleteList($position, $operation),
             array_keys($this->queryProviders),
-        ));
+        );
+        // A provider that wraps this one may serve several schemas, and each has to read the fields again
+        unset($this->completeLists[$operation->value]);
+
+        return array_merge(...$lists);
     }
 
     public function findField(Operation $operation, string $name): FieldDefinition|null

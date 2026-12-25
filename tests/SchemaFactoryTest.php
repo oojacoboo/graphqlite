@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use Closure;
 use Composer\InstalledVersions;
 use GraphQL\Error\DebugFlag;
 use GraphQL\Executor\ExecutionResult;
@@ -22,6 +23,7 @@ use Kcs\ClassFinder\Finder\RecursiveFinder;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type as PhpType;
 use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
 use Psr\SimpleCache\InvalidArgumentException;
@@ -580,7 +582,29 @@ class SchemaFactoryTest extends TestCase
         $this->assertNotNull($firstSchema->getConfig()->getQuery());
     }
 
-    public function testNestedAggregateQueryProviderIsReadAgainForEachSchema(): void
+    /** @return iterable<string, array{Closure(QueryProviderInterface): QueryProviderInterface}> */
+    public static function queryProvidersHoldingAnAggregate(): iterable
+    {
+        yield 'nested aggregate' => [
+            static fn (QueryProviderInterface $queryProvider) => new AggregateQueryProvider([new AggregateQueryProvider([$queryProvider])]),
+        ];
+        yield 'provider that wraps an aggregate' => [
+            static fn (QueryProviderInterface $queryProvider) => new class (new AggregateQueryProvider([$queryProvider])) implements QueryProviderInterface {
+                public function __construct(private readonly AggregateQueryProvider $aggregate)
+                {
+                }
+
+                public function getFields(Operation $operation): array
+                {
+                    return $this->aggregate->getFields($operation);
+                }
+            },
+        ];
+    }
+
+    /** @param Closure(QueryProviderInterface): QueryProviderInterface $hold */
+    #[DataProvider('queryProvidersHoldingAnAggregate')]
+    public function testQueryProviderInAnAggregateIsReadAgainForEachSchema(Closure $hold): void
     {
         $queryProvider = $this->createStub(QueryProviderInterface::class);
         $queryProvider->method('getFields')->willReturnCallback(static function (Operation $operation) use (&$names): array {
@@ -590,7 +614,7 @@ class SchemaFactoryTest extends TestCase
         });
         $factory = $this->createFactory()
             ->addTypeMapper(new StaticTypeMapper())
-            ->addQueryProvider(new AggregateQueryProvider([new AggregateQueryProvider([$queryProvider])]));
+            ->addQueryProvider($hold($queryProvider));
 
         foreach ([['always', 'sometimes'], ['always']] as $names) {
             $schema = $factory->createSchema();

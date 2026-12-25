@@ -366,7 +366,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `$this->finalFields` in a subclass of `MutableInputObjectType` | `$this->getFields()` |
 | none | `$type->getFieldNames()` lists added fields that are not visible | In 9 it leaves them out. Use `array_keys($type->getFields())`. |
 | notice | `getQueries()`, `getMutations()` and `getSubscriptions()` in a query provider | `getFields(Operation $operation): array` with a `match`. On 8.6 keep the three methods and let them call it. Move overrides too: version 9 never calls the old ones. In a subclass of `AggregateControllerQueryProvider` you can override `getFields()` alone and call `parent::getFields($operation)`. |
-| notice | `class MyProvider extends AggregateQueryProvider` | Implement `QueryProviderInterface` and wrap an `AggregateQueryProvider`. In 9 it reads each provider once, so if you build several schemas, register yours with `addQueryProviderFactory()` and make a new one on each call. |
+| notice | `class MyProvider extends AggregateQueryProvider` | Implement `QueryProviderInterface` and wrap an `AggregateQueryProvider` |
 | none | `findQuery($name)`, `findMutation($name)` and `findSubscription($name)` of the unstable `LazyQueryProviderInterface` | In 9 `findField(Operation $operation, string $name)`, which returns null only when `getFields()` has no field of that name. On 8.6 null can also mean that the provider cannot tell. |
 | new | `$fieldsBuilder->getQueries($controller)` | `$fieldsBuilder->getOperations($controller, Operation::Query)` |
 | notice | `return ['total' => ['type' => ..., 'resolve' => ...]];` in a query provider | `return [new FieldDefinition(['name' => 'total', 'type' => ..., 'resolve' => ...])];` |
@@ -375,7 +375,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext $context)` | <code>RootTypeMapperFactoryContext&#124;FactoryContext $context</code> for both, `FactoryContext $context` in 9. See [custom types](custom-types.mdx#registering-a-custom-scalar-type-advanced). |
 | new | `$context->getRecursiveTypeMapper()` and the other getters | `$context->recursiveTypeMapper` |
 | notice | `$context->getClassBoundCache()` | `$context->cache` |
-| notice | `$context->getCache()->set('App\Type:1', ...)` | Non-empty string keys without `{}()/\@:`. The same goes for what `hash()` of your own `ClassFinder` returns, which raises no notice. |
+| notice | `$context->getCache()->set('App\Type:1', ...)` | Non-empty string keys without `{}()/\@:`. An integer or empty key raises no notice. What `hash()` of your own `ClassFinder` returns may not contain those characters either, also without a notice. |
 | new | `$reader->getTypeAnnotation($class)` | `AttributeReader::first($class, Type::class)`, or `all()` |
 | notice | `$context->getAnnotationReader()` | `AttributeReader`, which is static |
 | tag | `getOutputTypeName(string $typeClassName, TypeInterface $type)` | <code>Type&#124;TypeInterface $type</code> for both, `Type $type` in 9 |
