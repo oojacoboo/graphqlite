@@ -21,8 +21,6 @@ use function sort;
  */
 class AggregateControllerQueryProvider implements QueryProviderInterface
 {
-    use QueryProviderFields;
-
     /**
      * @param iterable<string>   $controllers          A list of controllers name in the container.
      * @param ContainerInterface $controllersContainer The container we will fetch controllers from.
@@ -40,13 +38,7 @@ class AggregateControllerQueryProvider implements QueryProviderInterface
         $fields = [];
 
         foreach ($this->controllers as $controllerName) {
-            $controller = $this->controllersContainer->get($controllerName);
-            // Not getOperations(), because a subclass written for 8.5 overrides one of these
-            $fields[$controllerName] = match ($operation) {
-                Operation::Query => $this->fieldsBuilder->getQueries($controller),
-                Operation::Mutation => $this->fieldsBuilder->getMutations($controller),
-                Operation::Subscription => $this->fieldsBuilder->getSubscriptions($controller),
-            };
+            $fields[$controllerName] = $this->fieldsBuilder->getOperations($this->controllersContainer->get($controllerName), $operation);
         }
 
         return $this->flattenList($fields);

@@ -29,6 +29,7 @@ use TheCodingMachine\GraphQLite\FromSourceFieldsInterface;
 use TheCodingMachine\GraphQLite\InvalidDocBlockRuntimeException;
 use TheCodingMachine\GraphQLite\InvalidPrefetchMethodRuntimeException;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
@@ -112,7 +113,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $usersQuery = $queries['test'];
@@ -172,7 +173,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $mutations = $queryProvider->getMutations($controller);
+        $mutations = $queryProvider->getOperations($controller, Operation::Mutation);
 
         $this->assertCount(2, $mutations);
 
@@ -200,7 +201,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $subscriptions = $queryProvider->getSubscriptions($controller);
+        $subscriptions = $queryProvider->getOperations($controller, Operation::Subscription);
 
         $this->assertCount(2, $subscriptions);
 
@@ -224,7 +225,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
 
         $this->expectException(CannotMapTypeException::class);
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testTypeInDocBlock(): void
@@ -238,7 +239,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         };
 
         $queryProvider = $this->getFieldsBuilder();
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(1, $queries);
         $query = $queries['test'];
@@ -291,7 +292,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $fixedQuery = $queries['testFixReturnType'];
@@ -305,7 +306,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $fixedQuery = $queries['testFixComplexReturnType'];
@@ -322,7 +323,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $query = $queries['nameFromAnnotation'];
 
@@ -499,7 +500,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $iterableQuery = $queries['arrayObject'];
@@ -518,7 +519,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $iterableQuery = $queries['arrayObjectGeneric'];
@@ -535,7 +536,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries(new TestController());
+        $queries = $queryProvider->getOperations(new TestController(), Operation::Query);
 
         $this->assertCount(11, $queries);
         $iterableQuery = $queries['iterable'];
@@ -552,7 +553,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries(new TestController());
+        $queries = $queryProvider->getOperations(new TestController(), Operation::Query);
 
         $this->assertCount(11, $queries);
         $iterableQuery = $queries['iterableGeneric'];
@@ -570,7 +571,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $queryProvider = $this->getFieldsBuilder();
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerNoReturnType::test, a type-hint is missing (or PHPDoc specifies a "mixed" type-hint). Please provide a better type-hint.');
-        $queryProvider->getQueries(new TestControllerNoReturnType());
+        $queryProvider->getOperations(new TestControllerNoReturnType(), Operation::Query);
     }
 
     public function testQueryProviderWithUnion(): void
@@ -579,7 +580,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $unionQuery = $queries['union'];
@@ -600,7 +601,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $foo, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidInputType::test, cannot map class "Throwable" to a known GraphQL input type. Are you missing a @Factory annotation? If you have a @Factory annotation, is it in a namespace analyzed by GraphQLite?');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithInvalidReturnType(): void
@@ -611,7 +612,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithInvalidReturnType::test, cannot map class "Exception" to a known GraphQL type. Check your TypeMapper configuration.');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithIterableReturnType(): void
@@ -622,7 +623,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithIterableReturnType::test, "\ArrayObject" is iterable. Please provide a more specific type. For instance: \ArrayObject|User[].');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithArrayReturnType(): void
@@ -633,7 +634,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithArrayReturnType::test, please provide an additional @return in the PHPDoc block to further specify the return type of array. For instance: @return string[]');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithIterableParams(): void
@@ -644,7 +645,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $params, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithArrayParam::test, please provide an additional @param in the PHPDoc block to further specify the type of the iterable. For instance: @param string[] $params.');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     // Test disabled because we cannot assume that by providing a more specific type, we will be able to handle the iterable.
@@ -656,7 +657,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $params, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithIterableParam::test, "\ArrayObject" is iterable. Please provide a more specific type. For instance: \ArrayObject|User[].');
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }*/
 
     public function testFailWith(): void
@@ -665,7 +666,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(1, $queries);
         $query = $queries['testFailWith'];
@@ -746,7 +747,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(11, $queries);
         $usersQuery = $queries['test'];
@@ -823,7 +824,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->expectException(BadExpressionInSecurityException::class);
         $this->expectExceptionMessage('The expression in the #[Security] attribute of "TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithBadSecurity::testBadSecurity()" is not valid: Unexpected token "name" of value "is" around position 6 for expression `this is not valid expression language`. Expression: "this is not valid expression language".');
 
-        $queryProvider->getQueries($controller);
+        $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithNullableArray(): void
@@ -832,7 +833,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $queryProvider = $this->getFieldsBuilder();
 
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
 
         $this->assertCount(1, $queries);
         $usersQuery = $queries['test'];
@@ -854,7 +855,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $dateTime, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithParamDateTime::test, type-hinting against DateTime is not allowed. Please use the DateTimeImmutable type instead.');
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithReturnDateTime(): void
@@ -865,7 +866,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For return type of TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithReturnDateTime::test, type-hinting against DateTime is not allowed. Please use the DateTimeImmutable type instead.');
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testQueryProviderWithUnionInputParam(): void
@@ -876,7 +877,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $this->expectException(CannotMapTypeException::class);
         $this->expectExceptionMessage('For parameter $testObject, in TheCodingMachine\GraphQLite\Tests\Fixtures\TestControllerWithUnionInputParam::test, parameter is type-hinted to "\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject|\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2". Type-hinting a parameter to a union type is forbidden in GraphQL. Only return types can be union types.');
-        $queries = $queryProvider->getQueries($controller);
+        $queries = $queryProvider->getOperations($controller, Operation::Query);
     }
 
     public function testParameterAnnotationOnNonExistingParameterInSourceField(): void

@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubcla
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiQuery;
 
-/** In the schema already, with both fields. */
+/** Has a plain attribute next to a subclass of one. */
 class MixedController
 {
     #[Query]

@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\AttributeSubcla
 
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiDecorate;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiFactory;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 
 class BookFactory
 {
@@ -20,10 +19,5 @@ class BookFactory
     public function decorateBook(Book $book, string $title): Book
     {
         return $book;
-    }
-
-    #[Broken]
-    public function helper(): void
-    {
     }
 }

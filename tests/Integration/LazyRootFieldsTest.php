@@ -21,11 +21,16 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AggregateControllerQueryProviderFactory;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
+use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\FactoryContext;
+use TheCodingMachine\GraphQLite\GlobControllerQueryProvider;
 use TheCodingMachine\GraphQLite\LazyQueryProviderInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
+use TheCodingMachine\GraphQLite\QueryProviderFactoryInterface;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -51,6 +56,7 @@ use function array_column;
 use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_unique;
 use function end;
 use function escapeshellarg;
 use function exec;
@@ -329,27 +335,19 @@ class LazyRootFieldsTest extends TestCase
     public function testCustomQueryProvidersNextToLazyFields(): void
     {
         $queryProvider = new class implements QueryProviderInterface {
-            public int $calls = 0;
+            /** @var list<Operation> */
+            public array $calls = [];
 
-            public function getQueries(): array
+            public function getFields(Operation $operation): array
             {
-                $this->calls++;
+                $this->calls[] = $operation;
 
-                return [
-                    'custom' => $this->field('custom'),
-                    // Overrides OtherController::other(): the last provider wins.
-                    'other' => $this->field('other'),
-                ];
-            }
-
-            public function getMutations(): array
-            {
-                return ['doCustom' => $this->field('doCustom')];
-            }
-
-            public function getSubscriptions(): array
-            {
-                return [];
+                return match ($operation) {
+                    // "other" overrides OtherController::other(): the last provider wins.
+                    Operation::Query => ['custom' => $this->field('custom'), 'other' => $this->field('other')],
+                    Operation::Mutation => ['doCustom' => $this->field('doCustom')],
+                    Operation::Subscription => [],
+                };
             }
 
             private function field(string $name): FieldDefinition
@@ -365,7 +363,7 @@ class LazyRootFieldsTest extends TestCase
             ['data' => ['plain' => 'plain', 'custom' => 'from provider', 'other' => 'from provider']],
             $this->execute($factory()->createSchema(), '{ plain custom other }'),
         );
-        $this->assertSame(1, $queryProvider->calls);
+        $this->assertSame([Operation::Query], $queryProvider->calls);
         $this->assertNotContains('named', $this->built->getArrayCopy());
 
         $this->assertSame(['data' => ['renamed' => 'renamed']], $this->execute($factory()->createSchema(), '{ renamed }'));
@@ -376,67 +374,121 @@ class LazyRootFieldsTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{list<array<int|string, mixed>>, string|null}> */
+    /** @return iterable<string, array{list<array<int|string, FieldDefinition>>, string}> */
     public static function providersHoldingTheNameOfAControllerField(): iterable
     {
-        $type = Type::string();
-        $config = static fn (string $value) => ['type' => $type, 'resolve' => static fn () => $value];
-        $field = static fn (string $name, string $value) => new FieldDefinition(['name' => $name] + $config($value));
-
-        yield 'field under its name' => [[['plain' => $field('plain', 'field')]], 'field'];
-        yield 'field without a key' => [[[$field('plain', 'field')]], 'field'];
-        yield 'config array' => [[['plain' => $config('config')]], 'config'];
-        yield 'config array naming its field' => [[['key' => ['name' => 'plain'] + $config('config')]], 'config'];
-        yield 'callable' => [[['plain' => static fn () => $field('plain', 'callable')]], 'callable'];
-        yield 'field with another name' => [[['plain' => $field('other', 'field')]], null];
-        // The key keeps its place in the merged list, so the field without a key comes last.
-        yield 'field without a key, then one under its name' => [[[$field('plain', 'first')], ['plain' => $field('plain', 'second')]], 'first'];
+        yield 'field under its name' => [[['plain' => self::field('plain', 'field')]], 'field'];
+        yield 'field without a key' => [[[self::field('plain', 'field')]], 'field'];
+        yield 'field with another name' => [[['plain' => self::field('other', 'field')]], 'plain'];
+        yield 'field without a key, then one under its name' => [[[self::field('plain', 'first')], ['plain' => self::field('plain', 'second')]], 'second'];
     }
 
     /**
-     * @param list<array<int|string, mixed>> $queryLists The queries of each provider added after the controllers
-     * @param string|null $expected What the field returns, or null when it does not exist
+     * @param list<array<int|string, FieldDefinition>> $queryLists The queries of each provider added after the controllers
+     * @param string $expected What the field returns
      */
     #[DataProvider('providersHoldingTheNameOfAControllerField')]
-    public function testCustomQueryProvidersKeepTheirPrecedence(array $queryLists, string|null $expected): void
+    public function testCustomQueryProvidersKeepTheirPrecedence(array $queryLists, string $expected): void
     {
         $factory = $this->factory([PlainController::class]);
         foreach ($queryLists as $queries) {
-            $queryProvider = $this->createStub(QueryProviderInterface::class);
-            $queryProvider->method('getQueries')->willReturn($queries);
-            $factory->addQueryProvider($queryProvider);
+            $factory->addQueryProvider($this->providerOf(Operation::Query, $queries));
         }
 
-        $result = $this->execute($factory->createSchema(), '{ plain }');
-
-        if ($expected === null) {
-            $this->assertSame('Cannot query field "plain" on type "Query".', $result['errors'][0]['message']);
-        } else {
-            $this->assertSame(['data' => ['plain' => $expected]], $result);
-        }
+        $this->assertSame(['data' => ['plain' => $expected]], $this->execute($factory->createSchema(), '{ plain }'));
     }
 
-    public function testLazyQueryProviderThatCannotTellKeepsItsPrecedence(): void
+    /** @return iterable<string, array{Operation, string, string}> */
+    public static function otherOperations(): iterable
     {
-        $queryProvider = $this->createStub(LazyQueryProviderInterface::class);
-        $queryProvider->method('getQueries')->willReturn(['plain' => new FieldDefinition(['name' => 'plain', 'type' => Type::string(), 'resolve' => static fn () => 'last'])]);
-        $queryProvider->method('findQuery')->willReturn(null);
+        yield 'mutation' => [Operation::Mutation, 'mutation { doPlain }', 'doPlain'];
+        yield 'subscription' => [Operation::Subscription, 'subscription { onPlain }', 'onPlain'];
+    }
+
+    #[DataProvider('otherOperations')]
+    public function testCustomMutationsAndSubscriptionsKeepTheirPrecedence(Operation $operation, string $query, string $name): void
+    {
+        $queryProvider = $this->providerOf($operation, [$name => self::field($name, 'field')]);
 
         $schema = $this->factory([PlainController::class])->addQueryProvider($queryProvider)->createSchema();
 
-        $this->assertSame(['data' => ['plain' => 'last', 'named' => 'named']], $this->execute($schema, '{ plain named }'));
+        $this->assertSame(['data' => [$name => 'field']], $this->execute($schema, $query));
+        $this->assertSame([], $this->built->getArrayCopy());
     }
 
-    public function testNestedAggregateQueryProvidersKeepTheirPrecedence(): void
+    public function testFieldNamedLikeTheDeclaredNameOfARenamedField(): void
     {
-        $queryProvider = $this->createStub(QueryProviderInterface::class);
-        $queryProvider->method('getQueries')->willReturn(['plain' => ['type' => Type::string(), 'resolve' => static fn () => 'nested']]);
+        $queryProvider = $this->providerOf(Operation::Query, ['declared' => self::field('declared', 'from provider')]);
+        $factory = fn () => $this->factory([RenamedController::class])->addQueryProvider($queryProvider);
 
-        foreach ([new AggregateQueryProvider([$queryProvider]), new class ([$queryProvider]) extends AggregateQueryProvider {}] as $nested) {
-            $schema = $this->factory([PlainController::class])->addQueryProvider($nested)->createSchema();
+        $this->assertSame(
+            ['data' => ['renamed' => 'renamed', 'declared' => 'from provider']],
+            $this->execute($factory()->createSchema(), '{ renamed declared }'),
+        );
+        $this->assertSame(['renamed', 'declared'], $this->introspectedNames($factory()->createSchema()));
+    }
 
-            $this->assertSame(['data' => ['plain' => 'nested']], $this->execute($schema, '{ plain }'));
-        }
+    public function testUnknownFieldBuildsEachFieldOnce(): void
+    {
+        $this->assertArrayHasKey('errors', $this->execute($this->factory()->createSchema(), '{ nope }'));
+
+        $built = $this->built->getArrayCopy();
+        $this->assertContains('plain', $built);
+        $this->assertSame(array_unique($built), $built);
+    }
+
+    public function testLazyQueryProviderAfterTheControllersBuildsNoOtherField(): void
+    {
+        $queryProvider = $this->createStub(LazyQueryProviderInterface::class);
+        $queryProvider->method('getFields')->willReturn([]);
+        $queryProvider->method('findField')->willReturn(null);
+
+        $schema = $this->factory()->addQueryProvider($queryProvider)->createSchema();
+
+        $this->assertSame(['data' => ['plain' => 'plain']], $this->execute($schema, '{ plain }'));
+        $this->assertSame(['plain'], $this->built->getArrayCopy());
+    }
+
+    /** Its null is final, so a field that a middleware hides or renames in the controllers uncovers the one before it */
+    public function testControllersAfterAnotherQueryProvider(): void
+    {
+        $controllers = new class implements QueryProviderFactoryInterface {
+            public function create(FactoryContext $context): QueryProviderInterface
+            {
+                return new GlobControllerQueryProvider(
+                    $context->fieldsBuilder,
+                    $context->container,
+                    new StaticClassFinder([PlainController::class, HiddenController::class, RenamedController::class]),
+                    new HardClassFinderComputedCache(new Psr16Cache(new ArrayAdapter())),
+                );
+            }
+        };
+        $factory = fn () => $this->factory([OtherController::class])
+            ->addQueryProvider($this->providerOf(Operation::Query, array_map(
+                static fn (string $name) => self::field($name, 'from provider'),
+                ['plain', 'secret', 'declared'],
+            )))
+            ->addQueryProviderFactory($controllers);
+
+        $this->assertSame(['data' => ['plain' => 'plain']], $this->execute($factory()->createSchema(), '{ plain }'));
+        $this->assertSame(['plain'], $this->built->getArrayCopy());
+        $this->assertSame(
+            ['data' => ['secret' => 'from provider', 'declared' => 'from provider', 'renamed' => 'renamed', 'other' => 'other']],
+            $this->execute($factory()->createSchema(), '{ secret declared renamed other }'),
+        );
+        $this->assertSame(
+            ['other', 'plain', 'secret', 'declared', 'named', 'renamed'],
+            $this->introspectedNames($factory()->createSchema()),
+        );
+    }
+
+    public function testNestedAggregateQueryProviderKeepsItsPrecedence(): void
+    {
+        $nested = new AggregateQueryProvider([$this->providerOf(Operation::Query, ['plain' => self::field('plain', 'nested')])]);
+        $schema = $this->factory([PlainController::class])->addQueryProvider($nested)->createSchema();
+
+        $this->assertSame(['data' => ['plain' => 'nested', 'named' => 'named']], $this->execute($schema, '{ plain named }'));
+        $this->assertSame(['named'], $this->built->getArrayCopy());
     }
 
     public function testSharedSchemaBuildsEachFieldOnce(): void
@@ -498,6 +550,20 @@ class LazyRootFieldsTest extends TestCase
 
         $write('Third', '#[Query] public function three(): string { return "3"; }');
         $this->assertSame(['data' => ['three' => '3']], $request('{ three }'), 'added in a new file');
+    }
+
+    private static function field(string $name, string $value): FieldDefinition
+    {
+        return new FieldDefinition(['name' => $name, 'type' => Type::string(), 'resolve' => static fn () => $value]);
+    }
+
+    /** @param array<int|string, FieldDefinition> $fields */
+    private function providerOf(Operation $operation, array $fields): QueryProviderInterface
+    {
+        $queryProvider = $this->createStub(QueryProviderInterface::class);
+        $queryProvider->method('getFields')->willReturnCallback(static fn (Operation $asked) => $asked === $operation ? $fields : []);
+
+        return $queryProvider;
     }
 
     /** @param list<class-string> $controllers */

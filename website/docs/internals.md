@@ -161,17 +161,19 @@ You can register your own parameter middlewares using the `SchemaFactory::addPar
 
 ## Root fields
 
-Queries, mutations and subscriptions come from classes implementing the [`QueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/QueryProviderInterface.php),
-which return complete lists of fields.
+Queries, mutations and subscriptions come from classes implementing the [`QueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/QueryProviderInterface.php).
+Its `getFields(Operation $operation)` method returns the complete list of fields of one operation type, as `FieldDefinition`
+objects. A field is known by its own name; the keys of the list are ignored.
 
 A provider that can build one field without the others also implements the [`LazyQueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/LazyQueryProviderInterface.php).
-The provider that scans your namespaces for controllers does: it caches which controller declares each field, so a request
-only fetches the controllers, and only maps the types, of the fields it uses. The interface is unstable (see
+Its `findField(Operation $operation, string $name)` method returns the field, or null when `getFields()` has no field of that
+name. The provider that scans your namespaces for controllers implements it: it caches which controller declares each field, so
+a request only fetches the controllers, and only maps the types, of the fields it uses. The interface is unstable (see
 [Semantic versioning](semver.md)).
 
-When two providers have a field of the same name, the last one wins. Lazy providers are therefore asked from the last one,
-and as soon as one does not find the field, the complete list is built. A lazy provider added after your controllers makes
-each request that uses a field of a controller build the complete list.
+When two providers have a field of the same name, the last one wins. A request therefore looks for a field from the last
+provider to the first, and stops at the first one that has it. A provider that is not lazy builds its complete list once, the
+first time it is asked.
 
 ### Checking the whole schema
 

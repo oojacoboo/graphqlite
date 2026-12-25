@@ -28,14 +28,11 @@ use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\Right;
 use TheCodingMachine\GraphQLite\Annotations\Security;
 use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
@@ -132,69 +129,14 @@ class FieldsBuilder
      */
     public function getOperations(object $controller, Operation $operation): array
     {
-        $annotationName = match ($operation) {
-            Operation::Query => Query::class,
-            Operation::Mutation => Mutation::class,
-            Operation::Subscription => Subscription::class,
-        };
-
-        return $this->getFieldsByAnnotations($controller, $annotationName, false);
+        return $this->getFieldsByAnnotations($controller, $operation->attributeClass(), false);
     }
 
     /**
-     * @deprecated Use {@see getOperations()} with Operation::Query. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getQueries(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Query);
-    }
-
-    /**
-     * @deprecated Use {@see getOperations()} with Operation::Mutation. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getMutations(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Mutation);
-    }
-
-    /**
-     * @deprecated Use {@see getOperations()} with Operation::Subscription. Removed in GraphQLite 9.
-     *
-     * @return array<string, FieldDefinition>
-     *
-     * @throws ReflectionException
-     * @throws CannotMapTypeExceptionInterface
-     * @throws InvalidArgumentException
-     *
-     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
-     */
-    public function getSubscriptions(object $controller): array
-    {
-        return $this->getOperations($controller, Operation::Subscription);
-    }
-
-    /**
-     * Builds one query, mutation or subscription, or returns null if a field middleware hides it or a subclass may do so
+     * Builds one query, mutation or subscription, or returns null if a field middleware or a subclass removes it
      *
      * @internal
      *
-     * @param class-string<AbstractGraphQLElement> $operation
      * @param string $name A name returned by {@see getOperationNames()}, which a field middleware may still change.
      *
      * @throws ReflectionException
@@ -203,14 +145,14 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    public function getOperation(object $controller, string $operation, string $name): FieldDefinition|null
+    public function getOperation(object $controller, Operation $operation, string $name): FieldDefinition|null
     {
-        // A subclass may add or remove fields in getQueries() and its siblings.
+        // A subclass may add or remove fields in getOperations().
         if (static::class !== self::class) {
-            return null;
+            return $this->getOperations($controller, $operation)[$name] ?? null;
         }
 
-        return $this->getFieldsByAnnotations($controller, $operation, false, declaredName: $name)[$name] ?? null;
+        return $this->getFieldsByAnnotations($controller, $operation->attributeClass(), false, declaredName: $name)[$name] ?? null;
     }
 
     /**
@@ -219,16 +161,15 @@ class FieldsBuilder
      * @internal
      *
      * @param ReflectionClass<object> $refClass
-     * @param class-string<AbstractGraphQLElement> $operation
      *
      * @return list<string> A name declared twice is listed twice.
      */
-    public function getOperationNames(ReflectionClass $refClass, string $operation): array
+    public function getOperationNames(ReflectionClass $refClass, Operation $operation): array
     {
         $names = [];
 
         foreach ($refClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            foreach ($this->annotationReader->getMethodAnnotations($refMethod, $operation) as $annotation) {
+            foreach ($this->annotationReader->getMethodAnnotations($refMethod, $operation->attributeClass()) as $annotation) {
                 $names[] = $this->getDeclaredName($annotation, $refMethod);
             }
         }

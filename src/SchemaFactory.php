@@ -619,7 +619,6 @@ class SchemaFactory
             $queryProviders[] = new GlobControllerQueryProvider(
                 $fieldsBuilder,
                 $this->container,
-                $annotationReader,
                 $classFinder,
                 $classFinderComputedCache,
             );

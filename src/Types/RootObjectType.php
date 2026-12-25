@@ -40,7 +40,7 @@ final class RootObjectType extends ObjectType
 
     /**
      * @param ObjectConfig $config
-     * @param Closure(string): (FieldDefinition|null) $findField Returns null when only the complete list can tell.
+     * @param Closure(string): (FieldDefinition|null) $findField Its null is checked against the complete list.
      */
     public function __construct(array $config, private readonly Closure $findField)
     {

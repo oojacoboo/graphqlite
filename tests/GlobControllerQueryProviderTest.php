@@ -15,6 +15,7 @@ use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
 use TheCodingMachine\GraphQLite\GlobControllerQueryProvider;
 use TheCodingMachine\GraphQLite\NamingStrategy;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\LazyRootFields\PlainController;
@@ -61,18 +62,17 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
         $globControllerQueryProvider = new GlobControllerQueryProvider(
             $this->getFieldsBuilder(),
             $container,
-            $this->getAnnotationReader(),
             new KcsClassFinder($finder, $hash),
             new HardClassFinderComputedCache(new Psr16Cache(new NullAdapter())),
         );
 
-        $queries = $globControllerQueryProvider->getQueries();
+        $queries = $globControllerQueryProvider->getFields(Operation::Query);
         $this->assertCount(11, $queries);
 
-        $mutations = $globControllerQueryProvider->getMutations();
+        $mutations = $globControllerQueryProvider->getFields(Operation::Mutation);
         $this->assertCount(2, $mutations);
 
-        $subscriptions = $globControllerQueryProvider->getSubscriptions();
+        $subscriptions = $globControllerQueryProvider->getFields(Operation::Subscription);
         $this->assertCount(2, $subscriptions);
     }
 
@@ -93,21 +93,21 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
             new DescriptionResolver(true),
             new FieldAccessorPrefixes(),
         ) extends FieldsBuilder {
-            public function getQueries(object $controller): array
+            public function getOperations(object $controller, Operation $operation): array
             {
-                return array_diff_key(parent::getQueries($controller), ['plain' => true]);
+                return array_diff_key(parent::getOperations($controller, $operation), ['plain' => true]);
             }
         };
 
         $queryProvider = new GlobControllerQueryProvider(
             $fieldsBuilder,
             new BasicAutoWiringContainer(new EmptyContainer()),
-            $this->getAnnotationReader(),
             new StaticClassFinder([PlainController::class]),
             new HardClassFinderComputedCache(new Psr16Cache(new NullAdapter())),
         );
 
-        $this->assertSame(['named'], array_keys($queryProvider->getQueries()));
-        $this->assertNull($queryProvider->findQuery('plain'));
+        $this->assertSame(['named'], array_keys($queryProvider->getFields(Operation::Query)));
+        $this->assertNull($queryProvider->findField(Operation::Query, 'plain'));
+        $this->assertSame('named', $queryProvider->findField(Operation::Query, 'named')?->getName());
     }
 }

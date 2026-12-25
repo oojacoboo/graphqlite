@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
+use Error;
 use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
@@ -25,7 +26,6 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
@@ -33,16 +33,12 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\SecondE
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltExtension\Note;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
 
 use function array_map;
 use function basename;
 use function class_exists;
 use function glob;
 use function sort;
-use function spl_autoload_register;
-use function spl_autoload_unregister;
 
 /**
  * Code that raises no error in 8.x but means something else in GraphQLite 9
@@ -163,36 +159,32 @@ final class ChangedInV9Test extends TestCase
 
     public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
     {
-        $this->assertNotices(
-            [
-                self::FIXTURES . 'OperationSubclass\ApiController is not in the schema because its operations use subclasses of #[Query], #[Mutation] or #[Subscription]. GraphQLite 9 publishes it. Check its access rules before you upgrade.',
-            ],
-            function (): void {
-                $container = new class implements ContainerInterface {
-                    private AutowiringContainer $container;
+        $this->assertNotices([], function (): void {
+            $container = new class implements ContainerInterface {
+                private AutowiringContainer $container;
 
-                    public function __construct()
-                    {
-                        $this->container = new AutowiringContainer();
-                    }
+                public function __construct()
+                {
+                    $this->container = new AutowiringContainer();
+                }
 
-                    public function get(string $id): object
-                    {
-                        return $this->container->get($id);
-                    }
+                public function get(string $id): object
+                {
+                    return $this->container->get($id);
+                }
 
-                    public function has(string $id): bool
-                    {
-                        return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
-                    }
-                };
+                public function has(string $id): bool
+                {
+                    return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
+                }
+            };
 
-                $this->assertQueriesHaveTypes(
-                    ['plain' => 'String!', 'extended' => 'String!'],
-                    $this->createSchema('OperationSubclass', container: $container),
-                );
-            },
-        );
+            $schema = $this->createSchema('OperationSubclass', container: $container);
+
+            $this->assertQueriesHaveTypes(['plain' => 'String!', 'extended' => 'String!', 'secret' => 'String!'], $schema);
+            $this->assertSame(['dropSecret'], $schema->getMutationType()->getFieldNames());
+            $this->assertSame(['secret' => 'secret'], $this->query($schema, '{ secret }'));
+        });
     }
 
     public function testSubclassesOfTheOtherAttributes(): void
@@ -218,27 +210,13 @@ final class ChangedInV9Test extends TestCase
         );
     }
 
-    public function testAttributesOfMethodsAreNotLoadedForANotice(): void
+    public function testAttributeThatCannotBeLoadedFailsTheBuild(): void
     {
-        $loaded = [];
-        $autoloader = static function (string $className) use (&$loaded): void {
-            $loaded[] = $className;
-        };
-        spl_autoload_register($autoloader, prepend: true);
+        $schema = $this->createSchema('BrokenAttribute', validate: false);
 
-        try {
-            $this->assertNotices([], function (): void {
-                $schema = $this->createSchema('OperationSubclass', static fn (SchemaFactory $factory) => $factory->setFinder(
-                    new StaticClassFinder([MixedController::class, HelperWithBrokenAttribute::class]),
-                ));
-
-                $this->assertSame(['plain' => 'plain'], $this->query($schema, '{ plain }'));
-            });
-        } finally {
-            spl_autoload_unregister($autoloader);
-        }
-
-        $this->assertNotContains(Broken::class, $loaded);
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Interface "Not\Installed\Marker" not found');
+        $schema->getQueryType()->getFields();
     }
 
     /** @param list<string> $expected In alphabetical order */

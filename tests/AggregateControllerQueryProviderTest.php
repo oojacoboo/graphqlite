@@ -17,12 +17,9 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
 use function array_keys;
-use function get_debug_type;
 
 class AggregateControllerQueryProviderTest extends AbstractQueryProvider
 {
-    use CollectsDeprecations;
-
     public function testAggregate(): void
     {
         $controller = new TestController();
@@ -46,65 +43,30 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
 
         $aggregateQueryProvider = new AggregateControllerQueryProvider([ 'controller' ], $this->getFieldsBuilder(), $container);
 
-        $queries = $aggregateQueryProvider->getQueries();
+        $queries = $aggregateQueryProvider->getFields(Operation::Query);
         $this->assertCount(11, $queries);
 
-        $mutations = $aggregateQueryProvider->getMutations();
+        $mutations = $aggregateQueryProvider->getFields(Operation::Mutation);
         $this->assertCount(2, $mutations);
 
-        $subscriptions = $aggregateQueryProvider->getSubscriptions();
+        $subscriptions = $aggregateQueryProvider->getFields(Operation::Subscription);
         $this->assertCount(2, $subscriptions);
 
-        $this->assertSame(array_keys($queries), array_keys($aggregateQueryProvider->getFields(Operation::Query)));
-        $this->assertSame(array_keys($mutations), array_keys($aggregateQueryProvider->getFields(Operation::Mutation)));
-        $this->assertSame(array_keys($subscriptions), array_keys($aggregateQueryProvider->getFields(Operation::Subscription)));
         $this->assertSame(array_keys($queries), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Query)));
         $this->assertSame(array_keys($mutations), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Mutation)));
         $this->assertSame(array_keys($subscriptions), array_keys($this->getFieldsBuilder()->getOperations($controller, Operation::Subscription)));
     }
 
-    public function testSubclassForBothVersions(): void
-    {
-        $this->assertProvidesExtraField([], new class ([], $this->getFieldsBuilder(), new EmptyContainer()) extends AggregateControllerQueryProvider {
-            public function getFields(Operation $operation): array
-            {
-                return parent::getFields($operation) + ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])];
-            }
-
-            public function getQueries(): array
-            {
-                return $this->getFields(Operation::Query);
-            }
-        });
-        $this->assertProvidesExtraField([], new class ([], $this->getFieldsBuilder(), new EmptyContainer()) extends AggregateControllerQueryProvider {
-            public function getFields(Operation $operation): array
-            {
-                return parent::getFields($operation) + ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])];
-            }
-        });
-    }
-
-    public function testSubclassWrittenForVersion8(): void
+    public function testSubclass(): void
     {
         $provider = new class ([], $this->getFieldsBuilder(), new EmptyContainer()) extends AggregateControllerQueryProvider {
-            public function getQueries(): array
+            public function getFields(Operation $operation): array
             {
-                return parent::getQueries() + ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])];
+                return parent::getFields($operation) + ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])];
             }
         };
 
-        $this->assertProvidesExtraField([
-            get_debug_type($provider) . ' only provides fields through getQueries(), getMutations() and getSubscriptions(), which GraphQLite 9 no '
-            . 'longer calls. Add getFields(Operation $operation) and let the three methods call it.',
-        ], $provider);
-    }
-
-    /** @param list<string> $notices */
-    private function assertProvidesExtraField(array $notices, AggregateControllerQueryProvider $provider): void
-    {
-        $this->assertSame($notices, $this->collectDeprecations(function () use ($provider): void {
-            $this->assertSame(['extra'], array_keys((new AggregateQueryProvider([$provider]))->getQueries()));
-        }));
+        $this->assertSame(['extra'], array_keys((new AggregateQueryProvider([$provider]))->getFields(Operation::Query)));
     }
 
     public function testFieldsBuilderOverrides(): void
@@ -125,29 +87,17 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
             new DescriptionResolver(true),
             new FieldAccessorPrefixes(),
         ];
-        $forBothVersions = new class (...$arguments) extends FieldsBuilder {
+        $fieldsBuilder = new class (...$arguments) extends FieldsBuilder {
             public function getOperations(object $controller, Operation $operation): array
             {
                 return ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])] + parent::getOperations($controller, $operation);
             }
-
-            public function getSubscriptions(object $controller): array
-            {
-                return $this->getOperations($controller, Operation::Subscription);
-            }
-        };
-        $forVersion8 = new class (...$arguments) extends FieldsBuilder {
-            public function getSubscriptions(object $controller): array
-            {
-                return ['extra' => new FieldDefinition(['name' => 'extra', 'type' => Type::int()])] + parent::getSubscriptions($controller);
-            }
         };
 
-        foreach ([$forBothVersions, $forVersion8] as $fieldsBuilder) {
-            $provider = new AggregateControllerQueryProvider([TestController::class], $fieldsBuilder, $container);
+        $provider = new AggregateControllerQueryProvider([TestController::class], $fieldsBuilder, $container);
+        $subscriptions = $provider->getFields(Operation::Subscription);
 
-            $this->assertCount(3, $provider->getSubscriptions());
-            $this->assertArrayHasKey('extra', $provider->getFields(Operation::Subscription));
-        }
+        $this->assertCount(3, $subscriptions);
+        $this->assertArrayHasKey('extra', $subscriptions);
     }
 }
