@@ -334,6 +334,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `ReflectionInterfaceUtils::getDirectlyImplementedInterfaces($class)` | Copy the method |
 | notice | `IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()` | An exception of your own |
 | none | `InvalidParameterException::parameterNotFound()` | An exception of your own |
+| notice | `TypeMismatchRuntimeException::unexpectedNullValue()` without a type | Pass the expected type: `unexpectedNullValue($type)` |
 | notice | `$location->isTypeSystem()` | On 8.6 `! $location->isExecutable()`. In 9 remove the check: `isExecutable()` is gone too, and every location left in the enum is a type system one. |
 | tag | `$input->isUpdate()` | Look at the types of the fields |
 | tag | `$descriptor->isUpdate()`, and positional arguments after the fifth of `new QueryFieldDescriptor()` and `new InputFieldDescriptor()` | Remove the call; pass the arguments after `$parameters` by name. In 9 `getDefaultValue()` is null for a setter: to publish a default for one, call `withDefaultValue()` as well as `withHasDefaultValue(true)`. |
@@ -357,6 +358,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `QueryField::fromFieldDescriptor($d)`, `InputField::fromFieldDescriptor($d)` | A middleware returns the descriptor. Elsewhere, in 9 `new QueryField($d)`, `new InputField($d)`. |
 | tag | `$descriptor->isForConstructorHydration()`, `withForConstructorHydration()` and the argument `forConstructorHydration:` | `$descriptor->getOriginalResolver() instanceof SourceConstructorParameterResolver`. In 9 pass that resolver as the original one. |
 | tag | `$descriptor->with(name: 'x', type: $type)` | `$descriptor->withName('x')->withType($type)` |
+| tag | `use Cloneable;` (`Utils\Cloneable`) in your own class | Copy its `with()` method into your class, or write `with*()` methods of your own |
 | none | The text of the error for a missing argument in a nested factory | In 9 it also names the field the factory is used in; match on the class |
 | new | `class AppContext implements ContextInterface` | `class AppContext`: any object, new for each operation |
 | none | A hand-built type class that overrides `assertValid()`, `toString()` and the like | In 9 the schema holds a copy of the type. Use its config, or override `getFields()`, `getInterfaces()` or `isTypeOf()`. |

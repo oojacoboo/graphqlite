@@ -47,6 +47,7 @@ use TheCodingMachine\GraphQLite\Parameters\InputTypeProperty;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\Reflection\ReflectionInterfaceUtils;
 use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\TypeMismatchRuntimeException;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
 use Throwable;
@@ -110,6 +111,10 @@ final class RemovedInV9Test extends TestCase
         yield 'IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()' => [
             ['IncompatibleAnnotationsException::middlewareAnnotationsUnsupported() is deprecated and removed in GraphQLite 9. Throw an exception of your own.'],
             static fn (self $test) => $test->assertStringContainsString('Middleware', IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()->getMessage()),
+        ];
+        yield 'TypeMismatchRuntimeException::unexpectedNullValue(), no type' => [
+            ['TypeMismatchRuntimeException::unexpectedNullValue() without a type is deprecated and refused in GraphQLite 9. Pass the expected type.'],
+            static fn (self $test) => $test->assertSame('Unexpected null value for non nullable field.', TypeMismatchRuntimeException::unexpectedNullValue()->getMessage()),
         ];
         yield 'DirectiveLocation::isTypeSystem()' => [
             ['DirectiveLocation::isTypeSystem() is deprecated and removed in GraphQLite 9.'],
@@ -188,6 +193,11 @@ final class RemovedInV9Test extends TestCase
             $this->assertInstanceOf(NonNull::class, $nullable);
             $optional = InputField::fromFieldDescriptor($descriptor->withType($nullable->getWrappedType())->withHasDefaultValue(false));
             $this->assertFalse($optional->defaultValueExists());
+
+            $this->assertSame(
+                'Unexpected null value for non nullable field. Expected: "String"',
+                TypeMismatchRuntimeException::unexpectedNullValue(Type::string())->getMessage(),
+            );
 
             $this->assertSame([], $this->directiveRegistry()->webonyxDirectives());
             $this->assertFalse(DirectiveLocation::OBJECT->isExecutable());
