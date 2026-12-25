@@ -149,7 +149,7 @@ trait MutableTrait
             throw $e;
         }
 
-        if (empty($this->addedFields) && empty(parent::getFieldNames())) {
+        if ($this->addedFields === [] && parent::getFields() === []) {
             throw NoFieldsException::create($this->name);
         }
     }

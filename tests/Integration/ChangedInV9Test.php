@@ -8,6 +8,7 @@ use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
@@ -26,6 +27,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\SecondExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
@@ -60,40 +62,30 @@ final class ChangedInV9Test extends TestCase
         }
     }
 
-    public function testOneFieldFromTwoExtensionsOfAHandBuiltType(): void
+    /** @param list<class-string> $extensions In the order they are found */
+    #[TestWith([[FirstExtension::class, SecondExtension::class], 'first'])]
+    #[TestWith([[SecondExtension::class, FirstExtension::class], 'second'])]
+    public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions, string $winner): void
     {
-        $this->assertNotices(
-            ['Field "shout" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.'],
-            function (): void {
-                $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'own'];
-                $schema = $this->createSchema('ExtendedTwice', static fn (SchemaFactory $factory) => $factory->addTypeMapper(
-                    new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['label' => $string, 'price' => $string]])]),
-                ));
+        $this->assertNotices([], function () use ($extensions, $winner): void {
+            $schema = $this->createLampSchema($extensions);
 
-                // Which class comes last depends on the order the files are found in
-                $this->assertSame(
-                    ['lamp' => ['label' => 'own', 'price' => 'first', 'whisper' => 'second']],
-                    $this->query($schema, '{ lamp { label price whisper } }'),
-                );
-            },
-        );
+            $this->assertSame(
+                ['lamp' => ['label' => 'own', 'price' => 'first', 'shout' => $winner, 'whisper' => 'second']],
+                $this->query($schema, '{ lamp { label price shout whisper } }'),
+            );
+        });
     }
 
     public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void
     {
-        $register = static fn (SchemaFactory $factory) => $factory
-            ->setFinder(new StaticClassFinder([LampController::class, FirstExtension::class]))
-            ->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['label' => Type::string()]])]));
+        $this->assertNotices([], function (): void {
+            $schema = $this->createLampSchema([FirstExtension::class], static fn (SchemaFactory $factory) => $factory
+                ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class])));
 
-        $this->assertNotices(
-            [
-                'Field "price" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.',
-                'Field "shout" is added to type "Lamp" more than once. The last one is used now, the first one in GraphQLite 9. Keep it in one #[ExtendType] class, and register that class once.',
-            ],
-            fn () => $this->createSchema('ExtendedTwice', static fn (SchemaFactory $factory) => $register($factory)
-                ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class]))),
-        );
-        $this->assertNotices([], fn () => $this->createSchema('ExtendedTwice', $register));
+            $this->assertSame(['label', 'price', 'shout'], $schema->getType('Lamp')->getFieldNames());
+            $this->assertSame(['lamp' => ['price' => 'first', 'shout' => 'first']], $this->query($schema, '{ lamp { price shout } }'));
+        });
     }
 
     public function testExtensionOfAGeneratedPorpaginasType(): void
@@ -344,6 +336,22 @@ final class ChangedInV9Test extends TestCase
         }
 
         return $schema;
+    }
+
+    /**
+     * @param list<class-string> $extensions
+     * @param callable(SchemaFactory): mixed|null $configure
+     */
+    private function createLampSchema(array $extensions, callable|null $configure = null): Schema
+    {
+        return $this->createSchema('ExtendedTwice', static function (SchemaFactory $factory) use ($extensions, $configure): void {
+            $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'own'];
+            $factory->setFinder(new StaticClassFinder([LampController::class, ...$extensions]));
+            $factory->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['label' => $string, 'price' => $string]])]));
+            if ($configure !== null) {
+                $configure($factory);
+            }
+        });
     }
 
     private function createPlaylistSchema(string $controllers): Schema

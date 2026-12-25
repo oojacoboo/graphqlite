@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Control
 
 use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Gadget;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Machine;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Robot;
 
 final class GadgetController
 {
@@ -20,5 +22,11 @@ final class GadgetController
     public function gadgets(): array
     {
         return [new Gadget('desk'), new Gadget('chair')];
+    }
+
+    #[Query]
+    public function machine(): Machine
+    {
+        return new Robot('Marvin');
     }
 }

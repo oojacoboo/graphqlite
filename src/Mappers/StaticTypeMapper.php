@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
+use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Mappers\Proxys\MutableInterfaceTypeAdapter;
-use TheCodingMachine\GraphQLite\Mappers\Proxys\MutableObjectTypeAdapter;
+use TheCodingMachine\GraphQLite\QueryField;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
@@ -61,15 +61,40 @@ final class StaticTypeMapper implements TypeMapperInterface
         }, []);
     }
 
+    /** Copies a hand-built type to one that takes the fields of #[ExtendType] */
     private function castOutputTypeToMutable(ObjectType|InterfaceType $type): MutableObjectType|MutableInterfaceType
     {
-        if ($type instanceof ObjectType && ! $type instanceof MutableObjectType) {
-            return new MutableObjectTypeAdapter($type);
+        if ($type instanceof MutableObjectType || $type instanceof MutableInterfaceType) {
+            return $type;
         }
-        if ($type instanceof InterfaceType && ! $type instanceof MutableInterfaceType) {
-            return new MutableInterfaceTypeAdapter($type);
+
+        // The methods and public properties, because a subclass or a later assignment can change what the config says
+        $config = [
+            'name' => $type->name,
+            'description' => $type->description,
+            'fields' => $type->getFields(...),
+            'interfaces' => $type->getInterfaces(...),
+        ];
+
+        if ($type instanceof InterfaceType) {
+            return new MutableInterfaceType([
+                'astNode' => $type->astNode,
+                'extensionASTNodes' => $type->extensionASTNodes,
+            ] + $config + $type->config);
         }
-        return $type;
+
+        $argsMapper = $type->argsMapper;
+
+        return new MutableObjectType([
+            'isTypeOf' => $type->isTypeOf(...),
+            'resolveField' => $type->resolveFieldFn,
+            // A field of #[ExtendType] resolves its arguments itself
+            'argsMapper' => $argsMapper === null ? null : static fn (array $args, FieldDefinition $field, mixed ...$rest): mixed => $field instanceof QueryField
+                ? $args
+                : $argsMapper($args, $field, ...$rest),
+            'astNode' => $type->astNode,
+            'extensionASTNodes' => $type->extensionASTNodes,
+        ] + $config + $type->config);
     }
 
     /**

@@ -132,6 +132,18 @@ class MutableObjectTypeTest extends TestCase
         $type->getFields();
     }
 
+    public function testOnlyInvisibleFields(): void
+    {
+        $type = new MutableObjectType([
+            'name'   => 'TestObject',
+            'fields' => ['secret' => ['type' => Type::string(), 'visible' => static fn (): bool => false]],
+        ]);
+        $type->freeze();
+
+        $this->assertSame(['secret'], array_keys($type->getFields()));
+        $this->assertSame([], $type->getVisibleFields());
+    }
+
     public function testGetInterfacesOfASubclassCanAskImplementsInterface(): void
     {
         $node = new InterfaceType(['name' => 'Node', 'fields' => ['id' => Type::id()]]);
