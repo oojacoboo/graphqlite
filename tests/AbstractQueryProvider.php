@@ -11,7 +11,6 @@ use Kcs\ClassFinder\Finder\ComposerFinder;
 use phpDocumentor\Reflection\TypeResolver as PhpDocumentorTypeResolver;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
-use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
@@ -61,7 +60,6 @@ abstract class AbstractQueryProvider extends TestCase
     private MockResolvableInputObjectType|null $inputTestObjectType = null;
     private FactoryContext|null $factoryContext = null;
     private ArgumentResolver|null $argumentResolver = null;
-    private InputTypeUtils|null $inputTypeUtils = null;
     private ParameterMiddlewarePipe|null $parameterMiddlewarePipe = null;
 
     /** @param list<string> $namespaces */
@@ -150,7 +148,7 @@ abstract class AbstractQueryProvider extends TestCase
 
     protected function getAnnotationReader(): AnnotationReader
     {
-        return $this->getFactoryContext()->annotationReader();
+        return $this->getFactoryContext()->annotationReader;
     }
 
     protected function getParameterMiddlewarePipe(): ParameterMiddlewarePipe
@@ -173,7 +171,7 @@ abstract class AbstractQueryProvider extends TestCase
 
     protected function getRootTypeMapper(): RootTypeMapperInterface
     {
-        return (new ReflectionProperty(FieldsBuilder::class, 'rootTypeMapper'))->getValue($this->getFieldsBuilder());
+        return $this->getFactoryContext()->rootTypeMapper;
     }
 
     protected function getFieldsBuilder(): FieldsBuilder
@@ -193,10 +191,7 @@ abstract class AbstractQueryProvider extends TestCase
 
     protected function getInputTypeUtils(): InputTypeUtils
     {
-        return $this->inputTypeUtils ??= new InputTypeUtils(
-            $this->getAnnotationReader(),
-            $this->getFactoryContext()->namingStrategy,
-        );
+        return $this->getFactoryContext()->inputTypeUtils;
     }
 
     protected function getTypeResolver(): TypeResolver

@@ -13,7 +13,7 @@ use phpDocumentor\Reflection\Type;
 use phpDocumentor\Reflection\Types\Object_;
 use ReflectionMethod;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
+use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\CustomScalar\Models\Color;
@@ -27,7 +27,7 @@ final class ColorTypeMapperFactory implements RootTypeMapperFactoryInterface
     {
     }
 
-    public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext $context): RootTypeMapperInterface
+    public function create(RootTypeMapperInterface $next, FactoryContext $context): RootTypeMapperInterface
     {
         return new class ($next, $this->colorType) implements RootTypeMapperInterface {
             public function __construct(private readonly RootTypeMapperInterface $next, private readonly ColorType $colorType)

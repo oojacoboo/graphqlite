@@ -13,7 +13,6 @@ use phpDocumentor\Reflection\Type;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\FactoryContext;
-use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 
@@ -24,7 +23,7 @@ final class LastCallRecorder implements RootTypeMapperFactoryInterface, RootType
     public array|null $lastCall = null;
     private RootTypeMapperInterface $next;
 
-    public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext|FactoryContext $context): RootTypeMapperInterface
+    public function create(RootTypeMapperInterface $next, FactoryContext $context): RootTypeMapperInterface
     {
         $this->next = $next;
 

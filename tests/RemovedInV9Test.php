@@ -26,7 +26,6 @@ use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
-use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\NamingStrategy;
@@ -75,7 +74,6 @@ final class RemovedInV9Test extends TestCase
     public function testTypesThatExtensionsMustNameAreNotTagged(): void
     {
         $types = [
-            RootTypeMapperFactoryContext::class,
             TypeInterface::class,
             MiddlewareAnnotations::class,
             ParameterAnnotations::class,

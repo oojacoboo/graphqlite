@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FactoryContext;
-use TheCodingMachine\GraphQLite\InputTypeUtils;
 
 /**
  * A type mapper that is passed the list of classes that it must scan.
@@ -25,16 +24,13 @@ final class StaticClassListTypeMapperFactory implements TypeMapperFactoryInterfa
 
     public function create(FactoryContext $context): TypeMapperInterface
     {
-        $annotationReader = $context->annotationReader();
-        $inputTypeUtils = new InputTypeUtils($annotationReader, $context->namingStrategy);
-
         return new ClassFinderTypeMapper(
             new StaticClassFinder($this->classList),
             $context->typeGenerator,
             $context->inputTypeGenerator,
-            $inputTypeUtils,
+            $context->inputTypeUtils,
             $context->container,
-            $annotationReader,
+            $context->annotationReader,
             $context->namingStrategy,
             $context->recursiveTypeMapper,
             $context->classFinderComputedCache,

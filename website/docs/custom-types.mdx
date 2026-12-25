@@ -238,15 +238,12 @@ How do you get the `$next` type mapper? Through a factory:
 ```php
 class AnyScalarTypeMapperFactory implements RootTypeMapperFactoryInterface
 {
-    public function create(RootTypeMapperInterface $next, RootTypeMapperFactoryContext|FactoryContext $context): RootTypeMapperInterface
+    public function create(RootTypeMapperInterface $next, FactoryContext $context): RootTypeMapperInterface
     {
         return new AnyScalarTypeMapper($next);
     }
 }
 ```
-
-GraphQLite 9 passes a `TheCodingMachine\GraphQLite\FactoryContext` instead of a `RootTypeMapperFactoryContext`. With both types,
-the factory works in both versions; with the old one alone, GraphQLite 8.6 raises a deprecation notice.
 
 Now, you need to register this factory in your application, and we are done.
 

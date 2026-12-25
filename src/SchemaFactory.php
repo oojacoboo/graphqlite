@@ -14,8 +14,6 @@ use Kcs\ClassFinder\Finder\FinderInterface;
 use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
@@ -50,8 +48,8 @@ use TheCodingMachine\GraphQLite\Mappers\Root\FinalRootTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\LastDelegatingTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\NullableTypeMapperAdapter;
 use TheCodingMachine\GraphQLite\Mappers\Root\PorpaginasTypeMapper;
-use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryInterface;
+use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Middlewares\AccessMiddleware;
@@ -75,18 +73,17 @@ use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\NamespacedCache;
 
 use function array_reverse;
+use function array_unshift;
 use function array_walk_recursive;
 use function assert;
 use function class_alias;
 use function class_exists;
 use function get_cfg_var;
-use function get_debug_type;
 use function implode;
 use function is_object;
 use function md5;
 use function preg_replace;
 use function serialize;
-use function sprintf;
 use function str_contains;
 use function substr;
 
@@ -130,7 +127,7 @@ class SchemaFactory
     /** @var array<int,string> */
     private array $namespaces = [];
 
-    /** @var QueryProviderInterface[] */
+    /** @var list<QueryProviderInterface> */
     private array $queryProviders = [];
 
     /** @var QueryProviderFactoryInterface[] */
@@ -139,7 +136,7 @@ class SchemaFactory
     /** @var RootTypeMapperFactoryInterface[] */
     private array $rootTypeMapperFactories = [];
 
-    /** @var TypeMapperInterface[] */
+    /** @var list<TypeMapperInterface> */
     private array $typeMappers = [];
 
     /** @var TypeMapperFactoryInterface[] */
@@ -258,15 +255,6 @@ class SchemaFactory
      */
     public function addRootTypeMapperFactory(RootTypeMapperFactoryInterface $rootTypeMapperFactory): self
     {
-        $contextType = ((new ReflectionMethod($rootTypeMapperFactory, 'create'))->getParameters()[1] ?? null)?->getType();
-        if ($contextType instanceof ReflectionNamedType && $contextType->getName() === RootTypeMapperFactoryContext::class) {
-            Deprecation::once(sprintf(
-                '%s::create() takes a RootTypeMapperFactoryContext, which GraphQLite 9 replaces with FactoryContext. Type it '
-                . 'RootTypeMapperFactoryContext|FactoryContext to support both.',
-                get_debug_type($rootTypeMapperFactory),
-            ));
-        }
-
         $this->rootTypeMapperFactories[] = $rootTypeMapperFactory;
 
         return $this;
@@ -347,6 +335,7 @@ class SchemaFactory
         return $this;
     }
 
+    /** Each schema gets a copy; read what createSchema() adds to it from {@see Schema::getConfig()} */
     public function setSchemaConfig(SchemaConfig $schemaConfig): self
     {
         $this->schemaConfig = $schemaConfig;
@@ -458,11 +447,7 @@ class SchemaFactory
 
     public function createSchema(): Schema
     {
-        $symfonyCache = new Psr16Adapter($this->cache, $this->cacheNamespace);
-        $annotationReader = new AnnotationReader();
-        $authenticationService = $this->authenticationService ?: new FailAuthenticationService();
-        $authorizationService = $this->authorizationService ?: new FailAuthorizationService();
-        $typeResolver = new TypeResolver();
+        // 1. The shared services
         $namespacedCache = new NamespacedCache($this->cache);
         $modificationTimes = new ModificationTimes();
         $classBoundCache = $this->classBoundCache ?: new SnapshotClassBoundCache(
@@ -472,106 +457,102 @@ class SchemaFactory
                 : FilesSnapshot::alwaysUnchanged(...),
             $modificationTimes,
         );
-        $docBlockFactory = new CachedDocBlockFactory(
-            $classBoundCache,
-            PhpDocumentorDocBlockFactory::default(),
-        );
-        $descriptionResolver = new DescriptionResolver($this->useDocblockDescriptions, $this->useUndefinedDescriptions);
-        $fieldAccessorPrefixes = $this->fieldAccessorPrefixes ?? new FieldAccessorPrefixes();
-        $namingStrategy = $this->namingStrategy ?: new NamingStrategy($fieldAccessorPrefixes);
-        $typeRegistry = new TypeRegistry();
         $classFinder = $this->createClassFinder($modificationTimes);
         $classFinderComputedCache = $this->devMode ?
             new SnapshotClassFinderComputedCache($this->cache, $modificationTimes) :
             new HardClassFinderComputedCache($this->cache);
 
-        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage($symfonyCache);
-        $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
-
+        $annotationReader = new AnnotationReader();
+        $docBlockFactory = new CachedDocBlockFactory($classBoundCache, PhpDocumentorDocBlockFactory::default());
+        $descriptionResolver = new DescriptionResolver($this->useDocblockDescriptions, $this->useUndefinedDescriptions);
+        $fieldAccessorPrefixes = $this->fieldAccessorPrefixes ?? new FieldAccessorPrefixes();
+        $namingStrategy = $this->namingStrategy ?: new NamingStrategy($fieldAccessorPrefixes);
+        $typeRegistry = new TypeRegistry();
+        $typeResolver = new TypeResolver();
         $callableResolver = new CallableResolver($this->container);
-        $accessCheck = new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver);
 
         $directiveRegistry = new DirectiveRegistry(
             $annotationReader,
             new DirectiveClassFinder($classFinder, $classFinderComputedCache),
         );
         $directiveRegistry->discover();
-
         $directiveAstBuilder = new DirectiveAstBuilder($directiveRegistry);
-        $directiveApplier = new DirectiveApplier($directiveRegistry, $directiveAstBuilder);
-        $accessMiddleware = new AccessMiddleware($accessCheck);
 
+        // 2. What changes fields, input fields and types
+        $authenticationService = $this->authenticationService ?: new FailAuthenticationService();
+        $authorizationService = $this->authorizationService ?: new FailAuthorizationService();
+        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage(new Psr16Adapter($this->cache, $this->cacheNamespace));
+        $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
+        $accessMiddleware = new AccessMiddleware(
+            new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver),
+        );
+        $directiveApplier = new DirectiveApplier($directiveRegistry, $directiveAstBuilder);
+        $fieldMiddlewares = [...$this->fieldMiddlewares, $accessMiddleware, new CostFieldMiddleware(), $directiveApplier];
+        $inputFieldMiddlewares = [...$this->inputFieldMiddlewares, $accessMiddleware, $directiveApplier];
+
+        // 3. The builders of fields and types, and the context that gives them to the factories
         $compositeTypeMapper = new CompositeTypeMapper();
         $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $namespacedCache, $typeRegistry, $annotationReader);
-
         $lastTopRootTypeMapper = new LastDelegatingTypeMapper();
         $topRootTypeMapper = new NullableTypeMapperAdapter($lastTopRootTypeMapper);
 
-        $errorRootTypeMapper = new FinalRootTypeMapper($recursiveTypeMapper);
-        $rootTypeMapper = new BaseTypeMapper($errorRootTypeMapper, $recursiveTypeMapper, $topRootTypeMapper);
-        $rootTypeMapper = new PorpaginasTypeMapper($rootTypeMapper, $recursiveTypeMapper, $typeRegistry);
-        $rootTypeMapper = new EnumTypeMapper($rootTypeMapper, $annotationReader, $docBlockFactory, $classFinder, $classFinderComputedCache, $descriptionResolver, $directiveRegistry, $directiveAstBuilder);
-
-        if (! empty($this->rootTypeMapperFactories)) {
-            $rootSchemaFactoryContext = new RootTypeMapperFactoryContext(
-                $annotationReader,
-                $typeResolver,
-                $namingStrategy,
-                $typeRegistry,
-                $recursiveTypeMapper,
-                $this->container,
-                $namespacedCache,
-                classFinder: $classFinder,
-                classFinderComputedCache: $classFinderComputedCache,
-                classBoundCache: $classBoundCache,
-            );
-
-            $reversedRootTypeMapperFactories = array_reverse($this->rootTypeMapperFactories);
-            foreach ($reversedRootTypeMapperFactories as $rootTypeMapperFactory) {
-                $rootTypeMapper = $rootTypeMapperFactory->create($rootTypeMapper, $rootSchemaFactoryContext);
-            }
-        }
-
-        $rootTypeMapper = new CompoundTypeMapper($rootTypeMapper, $topRootTypeMapper, $namingStrategy, $typeRegistry, $recursiveTypeMapper);
-
-        $lastTopRootTypeMapper->setNext($rootTypeMapper);
-
-        $argumentResolver = new ArgumentResolver();
         $parameterMiddlewarePipe = new ParameterMiddlewarePipe();
-
         $fieldsBuilder = new FieldsBuilder(
             $annotationReader,
             $recursiveTypeMapper,
-            $argumentResolver,
+            new ArgumentResolver(),
             $typeResolver,
             $docBlockFactory,
             $namingStrategy,
             $topRootTypeMapper,
             $parameterMiddlewarePipe,
-            [...$this->fieldMiddlewares, $accessMiddleware, new CostFieldMiddleware(), $directiveApplier],
-            [...$this->inputFieldMiddlewares, $accessMiddleware, $directiveApplier],
+            $fieldMiddlewares,
+            $inputFieldMiddlewares,
             $descriptionResolver,
             $fieldAccessorPrefixes,
         );
-        $parameterizedCallableResolver = new ParameterizedCallableResolver($fieldsBuilder, $callableResolver);
-
-        foreach ($this->parameterMiddlewares as $parameterMapper) {
-            $parameterMiddlewarePipe->pipe($parameterMapper);
+        foreach ($this->parameterMiddlewares as $parameterMiddleware) {
+            $parameterMiddlewarePipe->pipe($parameterMiddleware);
         }
         $parameterMiddlewarePipe->pipe(new ResolveInfoParameterHandler());
-        $parameterMiddlewarePipe->pipe(new PrefetchParameterMiddleware($parameterizedCallableResolver));
+        $parameterMiddlewarePipe->pipe(new PrefetchParameterMiddleware(new ParameterizedCallableResolver($fieldsBuilder, $callableResolver)));
         $parameterMiddlewarePipe->pipe(new ContainerParameterHandler($this->container));
         $parameterMiddlewarePipe->pipe(new InjectUserParameterHandler($authenticationService));
 
-        $typeGenerator = new TypeGenerator($annotationReader, $namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $directiveApplier);
         $inputTypeUtils = new InputTypeUtils($annotationReader, $namingStrategy);
-        $inputTypeGenerator = new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $annotationReader, $docBlockFactory, $descriptionResolver, $directiveApplier);
+        $context = new FactoryContext(
+            $annotationReader,
+            $typeResolver,
+            $namingStrategy,
+            $typeRegistry,
+            $recursiveTypeMapper,
+            $topRootTypeMapper,
+            $fieldsBuilder,
+            new TypeGenerator($annotationReader, $namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $directiveApplier),
+            new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $annotationReader, $docBlockFactory, $descriptionResolver, $directiveApplier),
+            $inputTypeUtils,
+            $this->inputTypeValidator,
+            $this->container,
+            $namespacedCache,
+            $classFinder,
+            $classFinderComputedCache,
+            $classBoundCache,
+        );
 
+        // 4. The rest of the root type mappers, from the last one to the first
+        $rootTypeMapper = new FinalRootTypeMapper($recursiveTypeMapper);
+        $rootTypeMapper = new BaseTypeMapper($rootTypeMapper, $recursiveTypeMapper, $topRootTypeMapper);
+        $rootTypeMapper = new PorpaginasTypeMapper($rootTypeMapper, $recursiveTypeMapper, $typeRegistry);
+        $rootTypeMapper = new EnumTypeMapper($rootTypeMapper, $annotationReader, $docBlockFactory, $classFinder, $classFinderComputedCache, $descriptionResolver, $directiveRegistry, $directiveAstBuilder);
+        $lastTopRootTypeMapper->setNext($this->createRootTypeMapper($rootTypeMapper, $context));
+
+        // 5. The type mappers, the query providers and the schema
         if ($this->namespaces) {
+            // Before the factories run, because they may map a class of a namespace
             $compositeTypeMapper->addTypeMapper(new ClassFinderTypeMapper(
                 $classFinder,
-                $typeGenerator,
-                $inputTypeGenerator,
+                $context->typeGenerator,
+                $context->inputTypeGenerator,
                 $inputTypeUtils,
                 $this->container,
                 $annotationReader,
@@ -580,52 +561,64 @@ class SchemaFactory
                 $classFinderComputedCache,
             ));
         }
-
-        if (! empty($this->typeMapperFactories) || ! empty($this->queryProviderFactories)) {
-            $context = new FactoryContext(
-                $annotationReader,
-                $typeResolver,
-                $namingStrategy,
-                $typeRegistry,
-                $fieldsBuilder,
-                $typeGenerator,
-                $inputTypeGenerator,
-                $recursiveTypeMapper,
-                $this->container,
-                $namespacedCache,
-                $this->inputTypeValidator,
-                classFinder: $classFinder,
-                classFinderComputedCache:  $classFinderComputedCache,
-                classBoundCache: $classBoundCache,
-            );
+        foreach ($this->createTypeMappers($context) as $typeMapper) {
+            $compositeTypeMapper->addTypeMapper($typeMapper);
         }
 
+        return new Schema(
+            new AggregateQueryProvider($this->createQueryProviders($context)),
+            $recursiveTypeMapper,
+            $typeResolver,
+            $topRootTypeMapper,
+            $this->schemaConfig === null ? null : clone $this->schemaConfig,
+            $directiveRegistry->webonyxDirectives(),
+        );
+    }
+
+    /** Puts the root type mappers of the factories before $last, in the order they were added */
+    private function createRootTypeMapper(RootTypeMapperInterface $last, FactoryContext $context): RootTypeMapperInterface
+    {
+        foreach (array_reverse($this->rootTypeMapperFactories) as $rootTypeMapperFactory) {
+            $last = $rootTypeMapperFactory->create($last, $context);
+        }
+
+        return new CompoundTypeMapper($last, $context->rootTypeMapper, $context->namingStrategy, $context->typeRegistry, $context->recursiveTypeMapper);
+    }
+
+    /**
+     * The type mappers that were added, then those of the factories
+     *
+     * @return list<TypeMapperInterface>
+     */
+    private function createTypeMappers(FactoryContext $context): array
+    {
         $typeMappers = $this->typeMappers;
         foreach ($this->typeMapperFactories as $typeMapperFactory) {
             $typeMappers[] = $typeMapperFactory->create($context);
         }
 
-        if (empty($this->namespaces) && empty($typeMappers)) {
+        if (! $this->namespaces && ! $typeMappers) {
             throw new GraphQLRuntimeException('Cannot create schema: no namespace for types found (You must call the SchemaFactory::addNamespace() at least once).');
         }
 
-        foreach ($typeMappers as $typeMapper) {
-            $compositeTypeMapper->addTypeMapper($typeMapper);
-        }
+        return $typeMappers;
+    }
 
-        $queryProviders = [];
-
+    /**
+     * The controllers of the namespaces, then the query providers that were added, then those of the factories
+     *
+     * @return list<QueryProviderInterface>
+     */
+    private function createQueryProviders(FactoryContext $context): array
+    {
+        $queryProviders = $this->queryProviders;
         if ($this->namespaces) {
-            $queryProviders[] = new GlobControllerQueryProvider(
-                $fieldsBuilder,
-                $this->container,
-                $classFinder,
-                $classFinderComputedCache,
-            );
-        }
-
-        foreach ($this->queryProviders as $queryProvider) {
-            $queryProviders[] = $queryProvider;
+            array_unshift($queryProviders, new GlobControllerQueryProvider(
+                $context->fieldsBuilder,
+                $context->container,
+                $context->classFinder,
+                $context->classFinderComputedCache,
+            ));
         }
 
         foreach ($this->queryProviderFactories as $queryProviderFactory) {
@@ -636,16 +629,7 @@ class SchemaFactory
             throw new GraphQLRuntimeException('Cannot create schema: no namespace for controllers found (You must call the SchemaFactory::addNamespace() at least once).');
         }
 
-        $aggregateQueryProvider = new AggregateQueryProvider($queryProviders);
-
-        return new Schema(
-            $aggregateQueryProvider,
-            $recursiveTypeMapper,
-            $typeResolver,
-            $topRootTypeMapper,
-            $this->schemaConfig,
-            $directiveRegistry->webonyxDirectives(),
-        );
+        return $queryProviders;
     }
 
     private static function noticeClassBoundCache(ClassBoundCache|null $classBoundCache): void

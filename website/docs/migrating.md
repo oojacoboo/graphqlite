@@ -434,7 +434,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new IteratorTypeMapper(...)` | In 9 `CompoundTypeMapper` does its work |
 | tag | `$cache->registerAnnotations($class, $annotations)` | In 9 `fromAnnotations()`; both cache classes are internal |
 | none | `new GlobControllerQueryProvider($fieldsBuilder, $container, $annotationReader, $finder, $cache)` | In 9 without `$annotationReader` |
-| none | `new FactoryContext(...)` by position | `SchemaFactory`, or named arguments; the order changes in 9 |
+| none | `new FactoryContext(...)` by position | `SchemaFactory`, or in 9 named arguments, with `rootTypeMapper` and `inputTypeUtils` added |
 | tag | `new SnapshotClassBoundCache($cache, ...)`, `implements ClassBoundCache` | In 9 `new ClassBoundCache($cache, new ModificationTimes())`, or `null` for no file checks. It is a final class there. |
 | tag | `new NamespacedCache($cache)` | `new Psr16Cache(new Psr16Adapter($cache, 'your-prefix'))` of symfony/cache |
 | tag | `FilesSnapshot::alwaysUnchanged()` | In 9 `new ClassBoundCache($cache, null)` |
