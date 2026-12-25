@@ -11,7 +11,7 @@ use function class_alias;
 use function ltrim;
 
 /**
- * The ExtendType attribute must be put in a GraphQL type class docblock and is used to add additional fields to the underlying PHP class.
+ * Put on a class to add fields to the GraphQL type of another PHP class, or to the type with the given name.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class ExtendType
@@ -34,8 +34,7 @@ class ExtendType
     }
 
     /**
-     * Returns the name of the GraphQL query/mutation/field.
-     * If not specified, the name of the method should be used instead.
+     * The class whose type is extended, or null when the attribute names the type
      *
      * @return class-string<object>|null
      */

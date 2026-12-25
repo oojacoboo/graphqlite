@@ -33,7 +33,7 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
-    /** A directive that implements only {@see TypeSystemDirective} has no location. */
+    /** A directive that implements only TypeSystemDirective has no location. */
     public static function noFamily(string $directiveClass): self
     {
         return new self(sprintf(

@@ -15,18 +15,14 @@ use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 use TheCodingMachine\GraphQLite\Types\UnionType;
 
-/**
- * A cache used to store already FULLY COMPUTED types.
- */
+/** The types of the schema by name, each registered once. */
 class TypeRegistry
 {
     /** @var array<string,NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))> */
     private array $types = [];
 
     /**
-     * Registers a type.
-     * IMPORTANT: the type MUST be fully computed (so #[ExtendType] attributes must have ALREADY been applied to the tag)
-     * ONLY THE RecursiveTypeMapper IS ALLOWED TO CALL THIS METHOD.
+     * Registers a type, before it is extended, so that its extensions can refer to it.
      *
      * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
      */

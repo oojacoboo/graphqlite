@@ -10,8 +10,7 @@ use function class_alias;
 use function ltrim;
 
 /**
- * The Type attribute must be put in a GraphQL type class attribute and is used to map to the underlying PHP class
- * this is exposed via this type.
+ * Put on a class, interface or enum to publish it, or the class it names, as a GraphQL type.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class Type
@@ -64,9 +63,6 @@ class Type
         return $this->default;
     }
 
-    /**
-     * Returns true if this enum type
-     */
     public function useEnumValues(): bool
     {
         return $this->useEnumValues;

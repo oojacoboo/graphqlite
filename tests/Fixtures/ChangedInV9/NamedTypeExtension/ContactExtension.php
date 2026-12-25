@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\NamedTypeExtens
 use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 use TheCodingMachine\GraphQLite\Attributes\Field;
 
-/** Extends the default type by its name, which means the same in GraphQLite 9. */
+/** Extends the default type by its name. */
 #[ExtendType(name: 'Contact')]
 class ContactExtension
 {

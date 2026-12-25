@@ -9,8 +9,7 @@ use Attribute;
 use function class_alias;
 
 /**
- * The Input attribute must be put in a GraphQL input type class docblock and is used to map to the underlying PHP class
- * this is exposed via this input type.
+ * Put on a class to use it as a GraphQL input type.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class Input

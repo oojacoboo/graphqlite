@@ -35,13 +35,9 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 
 use function array_map;
-use function sort;
 
 /**
  * Code that raises no error in 8.x but means something else in GraphQLite 9
- *
- * Each fixture namespace also holds the nearest forms that mean the same in both, so the exact list of notices shows
- * that these stay silent.
  */
 final class ChangedInV9Test extends TestCase
 {
@@ -54,7 +50,7 @@ final class ChangedInV9Test extends TestCase
     #[TestWith([[SecondExtension::class, FirstExtension::class], 'second'])]
     public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions, string $winner): void
     {
-        $this->assertNotices([], function () use ($extensions, $winner): void {
+        $this->assertNoNotices(function () use ($extensions, $winner): void {
             $schema = $this->createLampSchema($extensions);
 
             $this->assertSame(
@@ -66,7 +62,7 @@ final class ChangedInV9Test extends TestCase
 
     public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void
     {
-        $this->assertNotices([], function (): void {
+        $this->assertNoNotices(function (): void {
             $schema = $this->createLampSchema([FirstExtension::class], static fn (SchemaFactory $factory) => $factory
                 ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class])));
 
@@ -94,7 +90,7 @@ final class ChangedInV9Test extends TestCase
 
     public function testHandBuiltTypeOfAnIterableClassWithAnArray(): void
     {
-        $this->assertNotices([], function (): void {
+        $this->assertNoNotices(function (): void {
             $this->assertQueriesHaveTypes(['playlist' => 'Playlist!'], $this->createPlaylistSchema('WithArray'));
             $this->assertQueriesHaveTypes(
                 ['playlist' => 'Playlist!', 'asGeneric' => '[Item!]!', 'asOutputType' => '[Item!]!'],
@@ -108,7 +104,7 @@ final class ChangedInV9Test extends TestCase
         $cache = new Psr16Cache(new ArrayAdapter());
 
         foreach (['cold cache', 'warm cache'] as $message) {
-            $this->assertNotices([], function () use ($cache): void {
+            $this->assertNoNotices(function () use ($cache): void {
                 $schema = $this->createSchema('UntypedImplementation', cache: $cache, validate: false);
 
                 $this->assertSame(
@@ -129,7 +125,7 @@ final class ChangedInV9Test extends TestCase
 
     public function testExtensionByTheNameOfATypeThatIsNotTheDefault(): void
     {
-        $this->assertNotices([], function (): void {
+        $this->assertNoNotices(function (): void {
             $schema = $this->createSchema('NamedTypeExtension');
 
             $this->assertSame(['name', 'email'], $schema->getType('Contact')->getFieldNames());
@@ -148,7 +144,7 @@ final class ChangedInV9Test extends TestCase
 
     public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
     {
-        $this->assertNotices([], function (): void {
+        $this->assertNoNotices(function (): void {
             $container = new class implements ContainerInterface {
                 private AutowiringContainer $container;
 
@@ -178,7 +174,7 @@ final class ChangedInV9Test extends TestCase
 
     public function testSubclassesOfTheOtherAttributes(): void
     {
-        $this->assertNotices([], function (): void {
+        $this->assertNoNotices(function (): void {
             $schema = $this->createSchema('AttributeSubclass');
 
             $this->assertSame(['title', 'pages'], $schema->getType('Book')->getFieldNames());
@@ -203,13 +199,9 @@ final class ChangedInV9Test extends TestCase
         $schema->getQueryType()->getFields();
     }
 
-    /** @param list<string> $expected In alphabetical order */
-    private function assertNotices(array $expected, callable $run, string $message = ''): void
+    private function assertNoNotices(callable $run, string $message = ''): void
     {
-        $notices = $this->collectDeprecations($run);
-        sort($notices);
-
-        $this->assertSame($expected, $notices, $message);
+        $this->assertSame([], $this->collectDeprecations($run), $message);
     }
 
     /** @param callable(SchemaFactory): mixed|null $configure */
