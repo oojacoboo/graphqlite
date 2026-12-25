@@ -10,15 +10,15 @@ use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Schema;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure\PublishStatus;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\WeekdayController;
-use TheCodingMachine\GraphQLite\Schema;
-use TheCodingMachine\GraphQLite\SchemaFactory;
-use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
-use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 
 use function array_map;
 
@@ -58,6 +58,15 @@ class EnumExposureTest extends TestCase
 
         // Metadata wiring stays intact for exposed cases.
         $this->assertSame('Visible to everyone.', $enum->getValue('Published')->description);
+    }
+
+    public function testCaseDescriptionFallsBackToTheDocblockUnlessDisabled(): void
+    {
+        foreach ([[true, 'Goes live later.'], [false, null]] as [$docblockDescriptions, $description]) {
+            $enum = $this->buildSchema(PublishStatus::class, $docblockDescriptions)->getType('PublishStatus');
+            $this->assertInstanceOf(EnumType::class, $enum);
+            $this->assertSame($description, $enum->getValue('Scheduled')->description);
+        }
     }
 
     public function testEnumWithoutEnumValueIsRefused(): void

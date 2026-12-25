@@ -323,7 +323,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `IncompatibleAnnotationsException::middlewareAnnotationsUnsupported()` | An exception of your own |
 | notice | `$location->isTypeSystem()` | `! $location->isExecutable()`. In 9 every location left in the enum is a type system one. |
 | tag | `$input->isUpdate()` | Look at the types of the fields |
-| tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name |
+| tag | `$descriptor->isUpdate()`, and positional arguments after the ninth of `new InputFieldDescriptor()` | Remove the call; pass `hasDefaultValue:` and `defaultValue:` by name. In 9 `getDefaultValue()` is null for a setter: to publish a default for one, call `withDefaultValue()` as well as `withHasDefaultValue(true)`. |
 | notice | `$descriptor->withIsUpdate(true)` | `$descriptor->withHasDefaultValue(false)` |
 | tag | `$inputTypeGenerator->mapInput($class, $name, $description, false)`, `$fieldsBuilder->getInputFields($class, $name, false)` | In 9 without the last argument. Never pass it by name. |
 | tag | `mapInputProperty($property, $doc, null, 'String', null, true)` | `mapInputProperty($property, $doc, inputTypeName: 'String', hasDefaultValue: true)`. `hasDefaultValue: true` keeps the null default that `$isNullable` gave; leave it out for a property whose type contains `Undefined`. |

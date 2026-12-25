@@ -129,6 +129,7 @@ data instead:
 // Before
 #[Type]
 class Post {
+    /** @return string[] */
     #[Field(prefetchMethod: 'prefetchTags')]
     public function getTags(array $tags): array
     {
@@ -144,6 +145,7 @@ class Post {
 // After
 #[Type]
 class Post {
+    /** @return string[] */
     #[Field]
     public function getTags(#[Prefetch('prefetchTags')] array $tags): array
     {

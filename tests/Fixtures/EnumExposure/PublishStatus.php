@@ -14,12 +14,13 @@ enum PublishStatus: string
     #[EnumValue(description: 'Visible to everyone.')]
     case Published = 'published';
 
+    /** Goes live later. */
     #[EnumValue]
     case Scheduled = 'scheduled';
 
-    // Internal-only working state — deliberately left unannotated so it never enters the schema.
+    // Internal-only working state, deliberately left unannotated so it never enters the schema.
     case Draft = 'draft';
 
-    // Internal-only terminal state — likewise hidden.
+    // Internal-only terminal state, likewise hidden.
     case Archived = 'archived';
 }

@@ -36,7 +36,7 @@ class InputTypeParameter implements InputTypeParameterInterface
     {
         if (array_key_exists($this->name, $args)) {
             // The GraphQL type can be nullable where the PHP type is not: a field kept optional (a setter with a
-            // default, an update input), a type named outright, or a null variable inside an input literal.
+            // default, a `T|Undefined` type), a type named outright, or a null variable inside an input literal.
             if ($args[$this->name] === null && $this->refusesNull) {
                 throw NullArgumentException::create($this->name);
             }
