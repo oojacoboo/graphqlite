@@ -37,8 +37,8 @@ every subsequent request on that worker is fine.
 
 In a long-lived runtime the in-memory `TypeRegistry` and type caches persist across requests, which is exactly what makes
 them fast. But the *first* schema build is expensive and does real filesystem I/O (class discovery, PSR-16 file-cache
-reads, docblock/attribute reading). Under coroutine concurrency — for example a client firing two introspection queries
-at once, or simply two concurrent first requests — the runtime can yield between a type cache **miss** check and the
+reads, docblock/attribute reading). Under coroutine concurrency, for example a client firing two introspection queries
+at once, or simply two concurrent first requests, the runtime can yield between a type cache **miss** check and the
 subsequent cache **write**. Two builders then construct duplicate type instances for the same GraphQL type name: the
 first error is GraphQLite's `RecursiveTypeMapper` tripping its identity invariant, and the second is webonyx/graphql-php
 rejecting the duplicate named types when assembling the schema.

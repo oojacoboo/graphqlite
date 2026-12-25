@@ -100,7 +100,7 @@ If your object has no getters, but instead uses magic properties (using the magi
 
 ```php
 use TheCodingMachine\GraphQLite\Attributes\Type;
-use TheCodingMachine\GraphQLite\Attributes\SourceField;
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
 use App\Entities\Product;
 
 #[Type]
@@ -137,7 +137,7 @@ use App\Entities\Product;
 #[Type(class: Product::class)]
 #[SourceField(name: "name")]
 #[SourceField(name: "price", attributes: [new Logged(), new Right("CAN_ACCESS_Price"), new FailWith(null)])]
-class ProductType extends AbstractAnnotatedObjectType
+class ProductType
 {
 }
 ```

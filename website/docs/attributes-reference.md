@@ -51,7 +51,7 @@ The `#[Decorate]` attribute is used [to extend/modify/decorate an input type dec
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-name           | *yes*      | string | The GraphQL input type name extended by this decorator.
+inputTypeName  | *yes*      | string | The GraphQL input type name extended by this decorator.
 
 ## #[EnumValue]
 
@@ -106,7 +106,7 @@ The `#[Factory]` attribute is used to declare a factory that turns GraphQL input
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
 name           | *no*       | string | The name of the input type. If skipped, the name of class returned by the factory is used instead.
-default        | *no*       | bool | If `true`, this factory will be used by default for its PHP return type. If set to `false`, you must explicitly [reference this factory using the `#[Parameter]` attribute](input-types.mdx#declaring-several-input-types-for-the-same-php-class).
+default        | *no*       | bool | If `true`, this factory will be used by default for its PHP return type. If set to `false`, you must explicitly [reference this factory using the `#[UseInputType]` attribute](input-types.mdx#declaring-several-input-types-for-the-same-php-class).
 description    | *no*       | string | Description of the GraphQL input type produced by this factory. When omitted, the factory method's docblock summary is used (see [schema descriptions](descriptions.md)). An explicit empty string `''` deliberately suppresses the docblock fallback.
 
 ## #[FailWith]

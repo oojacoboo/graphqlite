@@ -42,10 +42,10 @@ throw new GraphQLException("Not found", 404);
 
 ## Customizing the extensions section
 
-You can customize the whole "extensions" section with the 5th parameter of the constructor:
+You can customize the whole "extensions" section with the 4th parameter of the constructor:
 
 ```php
-throw new GraphQLException("Field required", 400, null, "VALIDATION", ['field' => 'name']);
+throw new GraphQLException("Field required", 400, null, ['field' => 'name']);
 ```
 
 will generate:
@@ -110,10 +110,10 @@ public function createProduct(string $name, float $price): Product
     $exceptions = new GraphQLAggregateException();
 
     if ($name === '') {
-        $exceptions->add(new GraphQLException('Name cannot be empty', 400, null, 'VALIDATION'));
+        $exceptions->add(new GraphQLException('Name cannot be empty', 400, null, ['category' => 'VALIDATION']));
     }
     if ($price <= 0) {
-        $exceptions->add(new GraphQLException('Price must be positive', 400, null, 'VALIDATION'));
+        $exceptions->add(new GraphQLException('Price must be positive', 400, null, ['category' => 'VALIDATION']));
     }
 
     if ($exceptions->hasExceptions()) {

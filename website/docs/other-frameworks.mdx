@@ -73,10 +73,10 @@ $factory->addTypeMapper($typeMapper);
 // Add a custom type mapper using a factory to create it.
 // Type mapper factories are useful if you need to inject the "recursive type mapper" into your type mapper constructor.
 $factory->addTypeMapperFactory($typeMapperFactory);
-// Add a root type mapper.
-$factory->addRootTypeMapper($rootTypeMapper);
-// Add a parameter mapper.
-$factory->addParameterMapper($parameterMapper);
+// Add a root type mapper, using a factory to create it.
+$factory->addRootTypeMapperFactory($rootTypeMapperFactory);
+// Add a parameter middleware.
+$factory->addParameterMiddleware($parameterMiddleware);
 // Add a query provider. These are used to find queries and mutations in the application.
 $factory->addQueryProvider($queryProvider);
 // Add a query provider using a factory to create it.
@@ -267,7 +267,7 @@ The choice of the libraries is really up to you. You can adapt it based on your 
     }
   },
   "require": {
-    "thecodingmachine/graphqlite": "^4",
+    "thecodingmachine/graphqlite": "^9",
     "laminas/laminas-diactoros": "^2",
     "laminas/laminas-stratigility": "^3",
     "laminas/laminas-httphandlerrunner": "^2",

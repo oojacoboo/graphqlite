@@ -157,26 +157,22 @@ an internal value too.
 ### Mapping PHP types to your scalar
 
 ```php
+use GraphQL\Type\Definition\Type as GraphQLType;
+
 interface RootTypeMapperInterface
 {
-    /**
-     * @param \ReflectionMethod|\ReflectionProperty $reflector
-     */
-    public function toGraphQLOutputType(Type $type, ?OutputType $subType, $reflector, DocBlock $docBlockObj): OutputType;
+    public function toGraphQLOutputType(Type $type, ?OutputType $subType, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): OutputType&GraphQLType;
 
-    /**
-     * @param \ReflectionMethod|\ReflectionProperty $reflector
-     */
-    public function toGraphQLInputType(Type $type, ?InputType $subType, string $argumentName, $reflector, DocBlock $docBlockObj): InputType;
+    public function toGraphQLInputType(Type $type, ?InputType $subType, string $argumentName, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): InputType&GraphQLType;
 
-    public function mapNameToType(string $typeName): NamedType;
+    public function mapNameToType(string $typeName): NamedType&GraphQLType;
 }
 ```
 
 The `toGraphQLOutputType` and `toGraphQLInputType` are meant to map a return type (for output types) or a parameter type (for input types)
-to your GraphQL scalar type. Return your scalar type if there is a match or `null` if there no match.
+to your GraphQL scalar type. Return your scalar type if there is a match, or call the next type mapper if there is none.
 
-The `mapNameToType` should return your GraphQL scalar type if `$typeName` is the name of your scalar type.
+The `mapNameToType` should return your GraphQL scalar type if `$typeName` is the name of your scalar type, and otherwise call the next type mapper too.
 
 RootTypeMapper are organized **in a chain** (they are actually middlewares).
 Each instance of a `RootTypeMapper` holds a reference on the next root type mapper to be called in the chain.
@@ -184,6 +180,8 @@ Each instance of a `RootTypeMapper` holds a reference on the next root type mapp
 For instance:
 
 ```php
+use GraphQL\Type\Definition\Type as GraphQLType;
+
 class AnyScalarTypeMapper implements RootTypeMapperInterface
 {
     /** @var RootTypeMapperInterface */
@@ -194,24 +192,24 @@ class AnyScalarTypeMapper implements RootTypeMapperInterface
         $this->next = $next;
     }
 
-    public function toGraphQLOutputType(Type $type, ?OutputType $subType, ReflectionMethod $refMethod, DocBlock $docBlockObj): ?OutputType
+    public function toGraphQLOutputType(Type $type, ?OutputType $subType, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): OutputType&GraphQLType
     {
         if ($type instanceof Scalar) {
             // AnyScalarType is a class implementing the Webonyx ScalarType type.
             return AnyScalarType::getInstance();
         }
         // If the PHPDoc type is not "Scalar", let's pass the control to the next type mapper in the chain
-        return $this->next->toGraphQLOutputType($type, $subType, $refMethod, $docBlockObj);
+        return $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);
     }
 
-    public function toGraphQLInputType(Type $type, ?InputType $subType, string $argumentName, ReflectionMethod $refMethod, DocBlock $docBlockObj): ?InputType
+    public function toGraphQLInputType(Type $type, ?InputType $subType, string $argumentName, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): InputType&GraphQLType
     {
         if ($type instanceof Scalar) {
             // AnyScalarType is a class implementing the Webonyx ScalarType type.
             return AnyScalarType::getInstance();
         }
         // If the PHPDoc type is not "Scalar", let's pass the control to the next type mapper in the chain
-        return $this->next->toGraphQLInputType($type, $subType, $argumentName, $refMethod, $docBlockObj);
+        return $this->next->toGraphQLInputType($type, $subType, $argumentName, $reflector, $docBlockObj);
     }
 
     /**
@@ -220,14 +218,13 @@ class AnyScalarTypeMapper implements RootTypeMapperInterface
      * also map these types by name in the "mapNameToType" method.
      *
      * @param string $typeName The name of the GraphQL type
-     * @return NamedType|null
      */
-    public function mapNameToType(string $typeName): ?NamedType
+    public function mapNameToType(string $typeName): NamedType&GraphQLType
     {
         if ($typeName === AnyScalarType::NAME) {
             return AnyScalarType::getInstance();
         }
-        return null;
+        return $this->next->mapNameToType($typeName);
     }
 }
 ```
