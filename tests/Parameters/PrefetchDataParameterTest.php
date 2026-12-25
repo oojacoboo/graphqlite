@@ -87,7 +87,7 @@ class PrefetchDataParameterTest extends TestCase
         self::assertSame(1, $this->deferredValue($parameter->resolve($source, [], $context, $this->createStub(ResolveInfo::class))));
 
         $reference = WeakReference::create($context);
-        // Without a garbage collection: PHP 8.2 never collects a WeakMap entry whose value leads back to its own key.
+        // Without a garbage collection: the batch drops its sources, so nothing leads back to the context
         unset($context, $source);
 
         self::assertNull($reference->get());

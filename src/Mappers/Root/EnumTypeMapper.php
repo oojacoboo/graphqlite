@@ -43,9 +43,7 @@ use function assert;
 use function enum_exists;
 use function ltrim;
 
-/**
- * Maps an enum class to a GraphQL type (only available in PHP>=8.1)
- */
+/** Maps an enum class to a GraphQL type */
 class EnumTypeMapper implements RootTypeMapperInterface
 {
     /** @var array<class-string<UnitEnum>, EnumType> */

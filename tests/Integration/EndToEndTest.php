@@ -1173,7 +1173,7 @@ class EndToEndTest extends IntegrationTestCase
      * exactly like any other, through a real schema and a real query.
      *
      * The rule reads its arguments with getArguments(), the accessor that exists because an
-     * interface cannot declare the readonly properties on PHP 8.2.
+     * interface cannot declare the readonly properties before PHP 8.4.
      */
     public function testEndToEndSecurityRuleTypeHintingTheContract(): void
     {
