@@ -41,9 +41,12 @@ final class PrefetchBatch
         if ($this->sources !== null) {
             $sources = $this->sources;
             $this->sources = null;
+            // For a field that asks before the method returned: a method that waits on a deferred value resolves the others too
+            $this->failure = new GraphQLRuntimeException('A prefetch method ran the queue of deferred values, so a field asked for its result before it returned.');
 
             try {
                 $this->result = $prefetch($sources);
+                $this->failure = null;
             } catch (Throwable $e) {
                 $this->failure = $e;
             }

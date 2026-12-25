@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests;
 use Exception;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 
 class PrefetchBufferTest extends TestCase
@@ -62,5 +63,25 @@ class PrefetchBufferTest extends TestCase
         }
 
         $this->assertSame([$exception, $exception], $thrown);
+    }
+
+    public function testABatchThatIsAskedForItsResultWhileItRunsFails(): void
+    {
+        $batch = (new PrefetchBuffer())->register(new stdClass(), []);
+        $failure = null;
+
+        $result = $batch->resolve(function () use ($batch, &$failure): string {
+            try {
+                $batch->resolve(fn () => $this->fail('Called again'));
+            } catch (GraphQLRuntimeException $e) {
+                $failure = $e;
+            }
+
+            return 'result';
+        });
+
+        $this->assertInstanceOf(GraphQLRuntimeException::class, $failure);
+        $this->assertSame('result', $result);
+        $this->assertSame('result', $batch->resolve(fn () => $this->fail('Called again')));
     }
 }

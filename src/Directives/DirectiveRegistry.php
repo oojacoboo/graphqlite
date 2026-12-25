@@ -19,7 +19,7 @@ use function in_array;
 
 /**
  * Discovers, validates and holds a schema's directives: the user-defined ones plus the built-ins
- * (`@oneOf`, `@deprecated`). Middlewares query it at apply time for a directive's argument shape.
+ * (`@oneOf`, `@deprecated`).
  */
 final class DirectiveRegistry
 {

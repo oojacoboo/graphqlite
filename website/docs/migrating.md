@@ -269,6 +269,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `#[Logged] class OrderType` (ignored) | `#[Logged]` on each method and property. Check these fields: they were never protected. `#[Right]` and `#[Security]` alike. For subclasses of the three, [not every one is reported](#subclasses-of-the-attributes). |
 | notice | A directive on a `#[Type]` interface (ignored) | Remove it, or put it on the classes that implement the interface. [Not every one is reported](#subclasses-of-the-attributes). |
 | notice | `#[SourceField(name: 'total')]` that finds a private `total()` | Make the method public, or name a public one with `sourceName:` |
+| none | `#[SourceField(name: 'total', description: ' Total ')]` publishes the spaces around the text | In 9 they are trimmed, as for `#[Field]` |
 | notice | `$config->setContext(new Context())` | `$config->setContext(static fn () => new Context())`. When you call webonyx yourself, pass a new object for each operation. An application that runs one parsed document again and again with a shared context gets no notice, and needs the same change. |
 | new | `$builder->getConfig()->getContext()` is a `Context` | It is a closure: on 8.6 after `createMiddleware()`, in 9 from the start. Set your own: `setContext(static fn () => new AppContext())` |
 | none | A failing prefetch method runs again with an empty list, and an object listed twice is passed to it twice | In 9 it runs once and gets each object once. Key its result by object or id, not by position. |
@@ -338,7 +339,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `return new FieldDefinition([...]);` in a middleware or directive | `return $field->withType($type)->withResolver($resolver);` from `processField()`. In 9 the middlewares after yours always run. |
 | tag | `applyToField($descriptor, $next)`, `applyToObjectType($descriptor, $next)` | In 9 <code>applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code> and `applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType`; the hooks for input alike. One class cannot support both versions, so your package needs a release for 9. |
 | none | `#[Cost]` wins over the complexity of a directive, and what directives change after `$next` applies in reverse order | In 9 the directive wins, and directives apply in the order written. Swap two that change the same thing. |
-| tag | `$descriptor->isInjectSource()` | In 9 `$resolver->passesSource()` on a `ServiceResolver`. For both: `method_exists($descriptor, 'isInjectSource') && $descriptor->isInjectSource()` |
+| tag | `$descriptor->isInjectSource()`, `withInjectSource()` and the argument `injectSource:` | In 9 `$resolver->passesSource()` on a `ServiceResolver`; to set it, pass `new ServiceResolver($callable, passesSource: true)` as the original resolver. To read it on both, with `$resolver = $descriptor->getOriginalResolver()`: `method_exists($descriptor, 'isInjectSource') ? $descriptor->isInjectSource() : $resolver instanceof ServiceResolver && $resolver->passesSource()` |
 | none | A resolver wrapper on a field of an `#[ExtendType]` class gets the source twice: `fn ($source, $sourceAgain, $name)` | In 9 once: `fn ($source, $name)`. For both, with `$parameters = $descriptor->getParameters()`: `fn ($source, ...$arguments)` where the values are `count($arguments) > count($parameters) ? array_slice($arguments, 1) : $arguments` |
 | none | `$resolver->executionSource($source)` is the type class for those fields | In 9 it is the source. Use `$resolver->callable()[0]` for the instance. |
 | tag | `QueryField::fromFieldDescriptor($d)`, `InputField::fromFieldDescriptor($d)` | A middleware returns the descriptor. Elsewhere, in 9 `new QueryField($d)`, `new InputField($d)`. |
@@ -408,7 +409,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new TypeGenerator($reader, $naming, $registry, $container, $mapper, $fieldsBuilder)` | `SchemaFactory`, or every argument |
 | tag | `new InputTypeGenerator($inputTypeUtils, $fieldsBuilder)` | `SchemaFactory`, or every argument; the validator may be null |
 | tag | `new EnumTypeMapper(...)` without its last three arguments | `SchemaFactory`, or every argument |
-| tag | `new FieldsBuilder(...)` without its last two arguments | `SchemaFactory`, or add `new DescriptionResolver(true), new FieldAccessorPrefixes()` |
+| tag | `new FieldsBuilder(...)` without its last two arguments | `SchemaFactory`, or add `new DescriptionResolver(true), new FieldAccessorPrefixes()`. In 9 the two pipes before them are arrays of middlewares: `[$myMiddleware]`. |
 | tag | `new TypeHandler(...)` without its last argument | Add `new DescriptionResolver(true)` |
 | notice | `$directiveRegistry->hasAny()` | `$directiveRegistry->webonyxDirectives() !== []` |
 | notice | `new RecursiveTypeMapper(..., ttl: 2)` | Without it; set the lifetime on the cache |
@@ -417,9 +418,11 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `new FieldMiddlewarePipe()` and the other pipes, handlers and `Directive*Middleware` classes | `$factory->addFieldMiddleware($mine)`, `$factory->addInputFieldMiddleware($mine)` |
 | notice | One of GraphQLite's own middlewares or pipes passed to `addFieldMiddleware()` or `addInputFieldMiddleware()` | Remove the call; `SchemaFactory` already adds GraphQLite's own. Add the middlewares you put in a pipe one by one. |
 | tag | `new SourceParameter()`, `QueryField::paramsToArguments()`, `ResolveUtils::assertInnerInputType()` | In 9 `new ServiceResolver($callable, passesSource: true)`, `ResolveUtils::resolveParameters()`, and nothing |
+| tag | The last argument of `new ResolvableMutableInputObjectType()` | Set `astNode` and `extensionASTNodes` on the built type; override `parseValue()` in a subclass. In 9 the argument is ignored without an error. |
 | none | `new InputTypeParameter('arg', $type, 'Text', false, null, false, $argumentResolver)` | In 9 without the last `false` |
 | tag | `$typeHandler->mapPropertyType($property, $doc, false)` | In 9 `mapPropertyType($property, $doc)`; `mapInputProperty()` for inputs |
 | tag | `$context->getPrefetchBuffer($parameter)->register(...)` | `#[Prefetch]`; the buffer becomes internal |
+| tag | `$context->reset()` | Use a new context for each operation |
 | none | Added fields print before those of a hand-built type | In 9 after them. Print sorted, or update the stored schema. |
 | notice | A field is added twice to a hand-built type, and the last one wins | In 9 the first one wins. Keep the field in one `#[ExtendType]` class, and register that class once: not scanned and also passed to a `StaticClassListTypeMapperFactory`. |
 | tag | `new Mappers\PorpaginasTypeMapper($mapper)` | `SchemaFactory`, or in 9 `new Mappers\Root\PorpaginasTypeMapper($next, $mapper, $typeRegistry)` above `BaseTypeMapper` |
