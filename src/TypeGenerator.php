@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\FieldDefinition;
 use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException;
@@ -14,7 +15,8 @@ use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
-use TheCodingMachine\GraphQLite\Directives\DirectiveValidator;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
@@ -22,6 +24,7 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
+use function array_column;
 use function class_implements;
 use function get_parent_class;
 use function gettype;
@@ -131,7 +134,13 @@ class TypeGenerator
             return $this->directiveApplier->applyToObjectType($type, $refTypeClass);
         }
 
-        DirectiveValidator::assertDirectivesUsableAt($refTypeClass, DirectiveLocation::INTERFACE);
+        // No directive interface covers the INTERFACE location, so every directive here is misplaced.
+        $directive = $refTypeClass->getAttributes(TypeSystemDirective::class, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
+        if ($directive !== null) {
+            $directiveClass = $directive->getName();
+
+            throw InvalidDirectiveException::notUsableAtLocation($directiveClass, 'INTERFACE', array_column(DirectiveLocation::of($directiveClass), 'value'));
+        }
 
         return $type;
     }

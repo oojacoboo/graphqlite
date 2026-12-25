@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Directives;
 
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
+use ReflectionAttribute;
 use ReflectionClass;
-use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
@@ -14,8 +14,10 @@ use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 
+use function array_column;
 use function array_key_exists;
 use function in_array;
+use function is_a;
 
 /**
  * Discovers, validates and holds a schema's directives: the user-defined ones plus the built-ins
@@ -23,10 +25,10 @@ use function in_array;
  */
 final class DirectiveRegistry
 {
-    /** @var array<class-string<DirectiveInterface>, ResolvedDirective> */
+    /** @var array<class-string<TypeSystemDirective>, ResolvedDirective> */
     private array $resolvedByClass = [];
 
-    /** @var array<string, class-string<DirectiveInterface>> */
+    /** @var array<string, class-string<TypeSystemDirective>> */
     private array $classByName = [];
 
     /** Attributes we bind to webonyx's built-ins; a custom directive reuses these names only via `builtIn: true`. */
@@ -121,7 +123,7 @@ final class DirectiveRegistry
     /**
      * The argument shape for a directive class.
      *
-     * @param class-string<DirectiveInterface> $directiveClass
+     * @param class-string<TypeSystemDirective> $directiveClass
      *
      * @return list<ResolvedDirectiveArgument>
      */
@@ -135,7 +137,7 @@ final class DirectiveRegistry
     /**
      * The metadata for a directive class, or null if it isn't registered.
      *
-     * @param class-string<DirectiveInterface> $directiveClass
+     * @param class-string<TypeSystemDirective> $directiveClass
      */
     public function definitionFor(string $directiveClass): DirectiveDefinition|null
     {
@@ -143,74 +145,32 @@ final class DirectiveRegistry
     }
 
     /**
-     * The object-type directives applied to a class, after checking each is allowed at the OBJECT
-     * location — e.g. rejecting `#[OneOf]` (an INPUT_OBJECT directive) on a `#[Type]`.
+     * The directives of one family on an element, after refusing any that belongs elsewhere
      *
-     * @deprecated In GraphQLite 9 directivesOn($element, ObjectTypeDirective::class) replaces it.
+     * @param ReflectionClass<C>|ReflectionEnumUnitCase $element
+     * @param class-string<T> $family One of the six interfaces of {@see DirectiveLocation::family()}
      *
-     * @param ReflectionClass<object> $refClass
-     *
-     * @return list<ObjectTypeDirective>
+     * @return list<T>
      *
      * @throws InvalidDirectiveException
+     *
+     * @template T of TypeSystemDirective
+     * @template C of object
      */
-    public function objectTypeDirectives(ReflectionClass $refClass): array
+    public function directivesOn(ReflectionClass|ReflectionEnumUnitCase $element, string $family): array
     {
-        DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::OBJECT);
+        // By name, before any is built: a misplaced directive is reported, not the error of its constructor or target.
+        foreach ($element->getAttributes(TypeSystemDirective::class, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+            $directiveClass = $attribute->getName();
+            if (! is_a($directiveClass, $family, true)) {
+                throw InvalidDirectiveException::notUsableAtLocation(
+                    $directiveClass,
+                    DirectiveLocation::of($family)[0]->value,
+                    array_column(DirectiveLocation::of($directiveClass), 'value'),
+                );
+            }
+        }
 
-        return AttributeReader::all($refClass, ObjectTypeDirective::class);
-    }
-
-    /**
-     * The input-object directives applied to a class, after checking each is allowed at the
-     * INPUT_OBJECT location.
-     *
-     * @deprecated In GraphQLite 9 directivesOn($element, InputObjectTypeDirective::class) replaces it.
-     *
-     * @param ReflectionClass<object> $refClass
-     *
-     * @return list<InputObjectTypeDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function inputObjectTypeDirectives(ReflectionClass $refClass): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::INPUT_OBJECT);
-
-        return AttributeReader::all($refClass, InputObjectTypeDirective::class);
-    }
-
-    /**
-     * The enum-type directives applied to an enum, after checking each is allowed at the ENUM
-     * location.
-     *
-     * @deprecated In GraphQLite 9 directivesOn($element, EnumTypeDirective::class) replaces it.
-     *
-     * @return list<EnumTypeDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function enumTypeDirectives(ReflectionEnum $refEnum): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refEnum, DirectiveLocation::ENUM);
-
-        return AttributeReader::all($refEnum, EnumTypeDirective::class);
-    }
-
-    /**
-     * The enum-value directives applied to an enum case, after checking each is allowed at the
-     * ENUM_VALUE location.
-     *
-     * @deprecated In GraphQLite 9 directivesOn($element, EnumValueDirective::class) replaces it.
-     *
-     * @return list<EnumValueDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function enumValueDirectives(ReflectionEnumUnitCase $refCase): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refCase, DirectiveLocation::ENUM_VALUE);
-
-        return AttributeReader::all($refCase, EnumValueDirective::class);
+        return AttributeReader::all($element, $family);
     }
 }

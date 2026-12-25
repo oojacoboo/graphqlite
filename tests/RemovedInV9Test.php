@@ -11,7 +11,6 @@ use ReflectionProperty;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
@@ -51,7 +50,6 @@ final class RemovedInV9Test extends TestCase
             $this->assertFalse($optional->defaultValueExists());
 
             $this->assertSame([], $this->directiveRegistry()->webonyxDirectives());
-            $this->assertFalse(DirectiveLocation::OBJECT->isExecutable());
 
             $mapper = $this->recursiveTypeMapper();
             $this->assertNull($mapper->findClosestMatchingParent(stdClass::class));

@@ -11,7 +11,6 @@ use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
-use TheCodingMachine\GraphQLite\Directives\DirectiveResolver;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
@@ -47,7 +46,7 @@ final class BuiltInDirectivesTest extends TestCase
 
         $this->assertSame('oneOf', $definition->name);
         $this->assertTrue($definition->builtIn);
-        $this->assertSame([DirectiveLocation::INPUT_OBJECT], DirectiveResolver::locations(OneOf::class, $definition));
+        $this->assertSame([DirectiveLocation::INPUT_OBJECT], DirectiveLocation::of(OneOf::class));
     }
 
     public function testDiscoveryFindingTheBundledBuiltInClassIsIdempotent(): void

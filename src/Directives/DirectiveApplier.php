@@ -70,7 +70,7 @@ final class DirectiveApplier implements FieldMiddlewareInterface, InputFieldMidd
     /** @param ReflectionClass<object> $class */
     public function applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType
     {
-        $directives = $this->registry->objectTypeDirectives($class);
+        $directives = $this->registry->directivesOn($class, ObjectTypeDirective::class);
         foreach ($directives as $directive) {
             $type = $directive instanceof BehavioralObjectTypeDirective ? $directive->applyToObjectType($type, $class) : $type;
         }
@@ -88,7 +88,7 @@ final class DirectiveApplier implements FieldMiddlewareInterface, InputFieldMidd
     /** @param ReflectionClass<object> $class */
     public function applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType
     {
-        $directives = $this->registry->inputObjectTypeDirectives($class);
+        $directives = $this->registry->directivesOn($class, InputObjectTypeDirective::class);
         foreach ($directives as $directive) {
             $type = $directive instanceof BehavioralInputObjectTypeDirective ? $directive->applyToInputObjectType($type, $class) : $type;
         }

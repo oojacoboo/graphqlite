@@ -184,9 +184,9 @@ class Product
 ### Locations and interfaces
 
 The interfaces a directive implements decide where it can be used. GraphQLite currently supports six
-locations, each paired with an interface and with the PHP attribute targets the class must allow:
+locations, each paired with an interface and with the PHP attribute targets that cover it:
 
-| Location                 | Interface                  | Used on                                                       | Required `#[Attribute]` targets                         |
+| Location                 | Interface                  | Used on                                                       | `#[Attribute]` targets                                  |
 |--------------------------|----------------------------|---------------------------------------------------------------|---------------------------------------------------------|
 | `FIELD_DEFINITION`       | `FieldDirective`           | `#[Field]`, `#[Query]`, `#[Mutation]`, `#[Subscription]`      | `TARGET_METHOD`, `TARGET_PROPERTY`                      |
 | `INPUT_FIELD_DEFINITION` | `InputFieldDirective`      | `#[Field]` of an `#[Input]` class                             | `TARGET_METHOD`, `TARGET_PROPERTY`, `TARGET_PARAMETER`  |
@@ -214,9 +214,9 @@ final class Owner implements ObjectTypeDirective, InputObjectTypeDirective
 }
 ```
 
-This one is published as `directive @owner(team: String!) on OBJECT | INPUT_OBJECT`. The PHP targets must
-cover every location; a missing one throws an `InvalidDirectiveException` when the schema is built, with a
-message that says what to fix.
+This one is published as `directive @owner(team: String!) on OBJECT | INPUT_OBJECT`. The PHP targets should
+cover every location: PHP refuses the directive on an element its targets leave out, with an `Error` that names
+the directive class.
 
 A directive on a class, an enum or an enum case is also checked where it is used. Placing it on one
 its locations don't cover, such as `#[OneOf]` on a `#[Type]` class or on an enum case, throws an
@@ -226,9 +226,6 @@ Directives on fields and input fields are not checked this way.
 
 A directive class that implements none of these interfaces throws an `InvalidDirectiveException`, because
 it could never be applied.
-
-Listing the locations as well, with `DirectiveDefinition::$locations`, is deprecated. A list must agree with
-the interfaces, or the schema build throws an `InvalidDirectiveException`.
 
 ### Arguments
 
@@ -305,9 +302,9 @@ Where a directive shows up:
 - Its *definition* (`directive @internal on FIELD_DEFINITION`) is part of the schema: it is returned
   by introspection and printed by webonyx/graphql-php's `SchemaPrinter`.
 - The places where it is *applied* are not. The GraphQL specification doesn't expose them through
-  introspection, and `SchemaPrinter` doesn't print them (it only prints `@deprecated`, `@oneOf` and
-  `@specifiedBy`, from their own properties). Clients and tools that read the schema through
-  introspection or printed SDL don't see them.
+  introspection, and by default `SchemaPrinter` doesn't print them (it only prints `@deprecated`, `@oneOf`
+  and `@specifiedBy`, from their own properties). From webonyx/graphql-php 15.53.0 on,
+  `SchemaPrinter::doPrint($schema, ['includeAppliedDirectives' => true])` prints them.
 
 GraphQLite stores the applications on the `astNode` of each schema element, so server-side code can
 read them from the built schema:

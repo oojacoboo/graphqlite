@@ -24,6 +24,8 @@ use TheCodingMachine\GraphQLite\Directives\BehavioralEnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
+use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
+use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
@@ -148,7 +150,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
             // Read for a hidden case too, so a directive misplaced on one is still refused.
-            $valueDirectives = $this->directiveRegistry->enumValueDirectives($reflectionEnumCase);
+            $valueDirectives = $this->directiveRegistry->directivesOn($reflectionEnumCase, EnumValueDirective::class);
 
             // Without #[EnumValue] the case is hidden: its directives' hooks don't run and it gets no AST node.
             $attribute = AttributeReader::first($reflectionEnumCase, EnumValue::class);
@@ -187,7 +189,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         $type = new EnumType($exposedCases, $typeName, $enumDescription, $useValues, $valueDirectiveNodes);
 
-        $typeDirectives = $this->directiveRegistry->enumTypeDirectives($reflectionEnum);
+        $typeDirectives = $this->directiveRegistry->directivesOn($reflectionEnum, EnumTypeDirective::class);
         foreach ($typeDirectives as $directive) {
             if (! $directive instanceof BehavioralEnumTypeDirective) {
                 continue;
