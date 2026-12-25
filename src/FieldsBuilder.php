@@ -322,7 +322,6 @@ class FieldsBuilder
                     $refClass,
                     $reflector,
                     Field::class,
-                    false,
                     $defaultProperties,
                     $inputName,
                 );
@@ -437,7 +436,7 @@ class FieldsBuilder
     /**
      * @param object|class-string $controller The controller instance, or the name of the source class name
      * @param class-string<AbstractGraphQLElement> $annotationName
-     * @param bool $injectSource Whether to inject the source object or not as the first argument. True for @Field (unless @Type has no class attribute), false for @Query, @Mutation, and @Subscription.
+     * @param bool $passesSource Whether the first parameter of the methods takes the source: true for the fields of a class that describes or extends another one
      * @param string|null $typeName Type name for which fields should be extracted for.
      * @param string|null $declaredName Builds only the methods that declare a field under this name.
      *
@@ -449,7 +448,7 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $injectSource, string|null $typeName = null, string|null $declaredName = null): array
+    private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $passesSource, string|null $typeName = null, string|null $declaredName = null): array
     {
         $refClass = new ReflectionClass($controller);
         $this->refuseAccessAttributesOnClass($refClass);
@@ -485,7 +484,7 @@ class FieldsBuilder
                     $controller,
                     $reflector,
                     $annotationName,
-                    $injectSource,
+                    $passesSource,
                     $typeName,
                     $declaredName,
                 );
@@ -578,7 +577,7 @@ class FieldsBuilder
         string|object $controller,
         ReflectionMethod $refMethod,
         string $annotationName,
-        bool $injectSource,
+        bool $passesSource,
         string|null $typeName = null,
         string|null $declaredName = null,
     ): array
@@ -621,9 +620,9 @@ class FieldsBuilder
             }
 
             $parameters = $refMethod->getParameters();
-            if ($injectSource === true) {
-                $firstParameter = array_shift($parameters);
-                // TODO: check that $first_parameter type is correct.
+            if ($passesSource) {
+                // TODO: check that the type of the first parameter is correct.
+                array_shift($parameters);
             }
 
             $args = $this->mapParameters($parameters, $docBlockObj);
@@ -631,7 +630,7 @@ class FieldsBuilder
             $resolver = is_string($controller)
                 ? new SourceMethodResolver($refMethod)
                 /** @phpstan-ignore argument.type */
-                : new ServiceResolver([$controller, $methodName]);
+                : new ServiceResolver([$controller, $methodName], $passesSource);
 
             $fieldDescriptor = new QueryFieldDescriptor(
                 name: $name,
@@ -639,7 +638,6 @@ class FieldsBuilder
                 resolver: $resolver,
                 originalResolver: $resolver,
                 parameters: $args,
-                injectSource: $injectSource,
                 description: $description !== null ? trim($description) : null,
                 deprecationReason: $this->getDeprecationReason($docBlockObj),
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
@@ -726,7 +724,6 @@ class FieldsBuilder
                 type: $type,
                 resolver: $resolver,
                 originalResolver: $originalResolver,
-                injectSource: false,
                 description: $description !== null ? trim($description) : null,
                 deprecationReason: $this->getDeprecationReason($docBlock),
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
@@ -883,9 +880,7 @@ class FieldsBuilder
                 );
             }
 
-            $fieldDescriptor = $fieldDescriptor
-                ->withInjectSource(false)
-                ->withMiddlewareAnnotations($sourceField->getMiddlewareAnnotations());
+            $fieldDescriptor = $fieldDescriptor->withMiddlewareAnnotations($sourceField->getMiddlewareAnnotations());
 
             $field = $this->buildField($fieldDescriptor);
 
@@ -1103,7 +1098,6 @@ class FieldsBuilder
         ReflectionClass $refClass,
         ReflectionMethod $refMethod,
         string $annotationName,
-        bool $injectSource,
         array $defaultProperties,
         string|null $typeName = null,
     ): array
@@ -1134,11 +1128,6 @@ class FieldsBuilder
             );
 
             $parameters = $refMethod->getParameters();
-            if ($injectSource === true) {
-                // TODO: check that $first_parameter type is correct.
-                $firstParameter = array_shift($parameters);
-            }
-
             /** @var array<string, InputTypeParameterInterface> $args */
             $args = $this->mapParameters($parameters, $docBlockObj);
 
@@ -1174,7 +1163,6 @@ class FieldsBuilder
                 resolver: $resolver,
                 originalResolver: $resolver,
                 parameters: $args,
-                injectSource: $injectSource,
                 description: $description !== null ? trim($description) : null,
                 descriptionItems: $descriptionItems,
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
@@ -1269,7 +1257,6 @@ class FieldsBuilder
                 resolver: $resolver,
                 originalResolver: $resolver,
                 parameters: [$inputProperty->getName() => $inputProperty],
-                injectSource: false,
                 forConstructorHydration: $forConstructorHydration,
                 description: $description !== null ? trim($description) : null,
                 descriptionItems: $descriptionItems,

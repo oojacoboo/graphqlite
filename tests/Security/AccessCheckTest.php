@@ -23,7 +23,7 @@ use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\InvalidCallableRuntimeException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
-use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
+use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\Security\AccessCheck;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
@@ -113,12 +113,10 @@ final class AccessCheckTest extends TestCase
             return true;
         });
         $source = new stdClass();
-        $field = $this->createField([$security])
-            ->withInjectSource(true)
-            ->withParameters(['id' => new SourceParameter()]);
+        $field = $this->createField([$security], passesSource: true)
+            ->withParameters(['id' => $this->createStub(ParameterInterface::class)]);
 
-        // The injected source comes first among the arguments
-        $this->assertNull($this->createCheck()->forField($field)($source, [$source, 12]));
+        $this->assertNull($this->createCheck()->forField($field)($source, [12]));
 
         $this->assertInstanceOf(SecurityRuleContext::class, $seen);
         $this->assertSame($source, $seen->source);
@@ -140,14 +138,14 @@ final class AccessCheckTest extends TestCase
         $authenticationService->method('getUser')->willReturn($user);
         $check = $this->createCheck($authenticationService);
         $security = new Security("user.name == 'Kate' and this.owner == 'Kate'");
-        $parameters = ['user' => new SourceParameter(), 'this' => new SourceParameter()];
+        $parameters = ['user' => $this->createStub(ParameterInterface::class), 'this' => $this->createStub(ParameterInterface::class)];
 
         $descriptors = [
-            $this->createField([$security])->withParameters($parameters)->withInjectSource(true),
-            $this->createInputField([$security])->withParameters($parameters)->withInjectSource(true),
+            $this->createField([$security], passesSource: true)->withParameters($parameters),
+            $this->createInputField([$security], passesSource: true)->withParameters($parameters),
         ];
         foreach ($descriptors as $descriptor) {
-            $this->assertNull($check->forField($descriptor)($source, [$source, $fake, $fake]));
+            $this->assertNull($check->forField($descriptor)($source, [$fake, $fake]));
         }
     }
 
@@ -237,9 +235,9 @@ final class AccessCheckTest extends TestCase
     }
 
     /** @param list<MiddlewareAnnotationInterface> $attributes */
-    private function createField(array $attributes): QueryFieldDescriptor
+    private function createField(array $attributes, bool $passesSource = false): QueryFieldDescriptor
     {
-        $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed']);
+        $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
 
         return new QueryFieldDescriptor(
             name: 'secret',
@@ -251,9 +249,9 @@ final class AccessCheckTest extends TestCase
     }
 
     /** @param list<MiddlewareAnnotationInterface> $attributes */
-    private function createInputField(array $attributes): InputFieldDescriptor
+    private function createInputField(array $attributes, bool $passesSource = false): InputFieldDescriptor
     {
-        $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed']);
+        $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
 
         return new InputFieldDescriptor(
             name: 'secret',

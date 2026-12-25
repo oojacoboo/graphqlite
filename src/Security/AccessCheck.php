@@ -23,8 +23,6 @@ use Throwable;
 use function array_combine;
 use function array_keys;
 use function array_map;
-use function array_slice;
-use function count;
 use function is_bool;
 
 /**
@@ -85,7 +83,7 @@ final class AccessCheck
                 return null;
             }
 
-            $executionSource = $descriptor->isInjectSource() ? $source : $descriptor->getOriginalResolver()->executionSource($source);
+            $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
             $namedArguments = self::nameArguments($descriptor, $arguments);
             foreach ($securities as $position => $security) {
                 if (! $securityChecks[$position]($executionSource, $namedArguments)) {
@@ -192,10 +190,6 @@ final class AccessCheck
     private static function nameArguments(QueryFieldDescriptor|InputFieldDescriptor $descriptor, array $arguments): array
     {
         $names = array_keys($descriptor->getParameters());
-        // The injected source comes first among the arguments, but is no parameter of the descriptor
-        if ($descriptor->isInjectSource() && count($arguments) > count($names)) {
-            $arguments = array_slice($arguments, 1);
-        }
 
         return $names === [] ? [] : array_combine($names, $arguments);
     }

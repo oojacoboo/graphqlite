@@ -4,22 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use GraphQL\Error\ClientAware;
 use GraphQL\Type\Definition\InputObjectField;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\ListOfType;
-use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Exceptions\GraphQLAggregateException;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
-use Throwable;
 
 /**
  * A GraphQL input field that maps to a PHP method automatically.
@@ -58,11 +53,13 @@ final class InputField extends InputObjectField
             $config['defaultValue'] = $defaultValue;
         }
 
-        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver) {
+        $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
+
+        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver, $wrapMissingArgument) {
             if ($this->forConstructorHydration) {
                 $toPassArgs = [$arguments[$this->name]->resolve($source, $args, $context, $info)];
             } else {
-                $toPassArgs = $this->paramsToArguments($arguments, $source, $args, $context, $info, $resolver);
+                $toPassArgs = ResolveUtils::resolveParameters($arguments, $source, $args, $context, $info, $wrapMissingArgument);
             }
 
             $result = $resolver($source, ...$toPassArgs);
@@ -87,21 +84,12 @@ final class InputField extends InputObjectField
 
     private function assertInputType(mixed $input): void
     {
-        $type = $this->removeNonNull($this->getType());
+        $type = Type::getNullableType($this->getType());
         if (! $type instanceof ListOfType) {
             return;
         }
 
-        ResolveUtils::assertInnerInputType($input, $type);
-    }
-
-    private function removeNonNull(Type $type): Type
-    {
-        if ($type instanceof NonNull) {
-            return $type->getWrappedType();
-        }
-
-        return $type;
+        ResolveUtils::assertInnerReturnType($input, $type);
     }
 
     public function forConstructorHydration(): bool
@@ -147,15 +135,10 @@ final class InputField extends InputObjectField
     /** In GraphQLite 9 `new InputField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
     {
-        $arguments = $fieldDescriptor->getParameters();
-        if ($fieldDescriptor->isInjectSource() === true) {
-            $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
-        }
-
         $field = new self(
             $fieldDescriptor->getName(),
             $fieldDescriptor->getType(),
-            $arguments,
+            $fieldDescriptor->getParameters(),
             $fieldDescriptor->getOriginalResolver(),
             $fieldDescriptor->getResolver(),
             $fieldDescriptor->isForConstructorHydration(),
@@ -169,32 +152,5 @@ final class InputField extends InputObjectField
         $field->config['astNode'] = $field->astNode;
 
         return $field;
-    }
-
-    /**
-     * Casts parameters array into an array of arguments ready to be passed to the resolver.
-     *
-     * @param ParameterInterface[] $parameters
-     * @param array<string, mixed> $args
-     *
-     * @return array<int, mixed>
-     */
-    private function paramsToArguments(array $parameters, object|null $source, array $args, mixed $context, ResolveInfo $info, callable $resolve): array
-    {
-        $toPassArgs = [];
-        /** @var (ClientAware&Throwable)[] $exceptions */
-        $exceptions = [];
-        foreach ($parameters as $parameter) {
-            try {
-                $toPassArgs[] = $parameter->resolve($source, $args, $context, $info);
-            } catch (MissingArgumentException $e) {
-                throw MissingArgumentException::wrapWithFieldContext($e, $this->name, $resolve);
-            } catch (ClientAware $e) {
-                $exceptions[] = $e;
-            }
-        }
-        GraphQLAggregateException::throwExceptions($exceptions);
-
-        return $toPassArgs;
     }
 }

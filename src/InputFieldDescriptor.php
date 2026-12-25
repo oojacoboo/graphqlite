@@ -28,7 +28,6 @@ class InputFieldDescriptor
     /**
      * @param array<string, ParameterInterface> $parameters
      * @param callable $resolver
-     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
      * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
      */
@@ -38,7 +37,6 @@ class InputFieldDescriptor
         private readonly mixed $resolver,
         private readonly SourceInputPropertyResolver|SourceConstructorParameterResolver|SourceMethodResolver|ServiceResolver $originalResolver,
         private readonly array $parameters = [],
-        private readonly bool $injectSource = false,
         private readonly bool $forConstructorHydration = false,
         private readonly string|null $description = null,
         private readonly MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
@@ -112,18 +110,6 @@ class InputFieldDescriptor
     public function withParameters(array $parameters): self
     {
         return $this->with(parameters: $parameters);
-    }
-
-    /** @deprecated In GraphQLite 9 passesSource() on the original resolver replaces it. */
-    public function isInjectSource(): bool
-    {
-        return $this->injectSource;
-    }
-
-    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
-    public function withInjectSource(bool $injectSource): self
-    {
-        return $this->with(injectSource: $injectSource);
     }
 
     /**

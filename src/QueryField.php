@@ -6,19 +6,15 @@ namespace TheCodingMachine\GraphQLite;
 
 use Closure;
 use GraphQL\Deferred;
-use GraphQL\Error\ClientAware;
 use GraphQL\Executor\Promise\Adapter\SyncPromise;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\ListOfType;
-use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Exceptions\GraphQLAggregateException;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 /**
@@ -58,8 +54,10 @@ final class QueryField extends FieldDefinition
             $config['deprecationReason'] = $deprecationReason;
         }
 
-        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($name, $arguments, $originalResolver, $resolver) {
-            $toPassArgs = self::paramsToArguments($name, $arguments, $source, $args, $context, $info, $resolver);
+        $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
+
+        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($arguments, $originalResolver, $resolver, $wrapMissingArgument) {
+            $toPassArgs = ResolveUtils::resolveParameters($arguments, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {
                 $result = $resolver($source, ...$args);
@@ -109,7 +107,7 @@ final class QueryField extends FieldDefinition
      */
     private function assertReturnType(mixed $result): void
     {
-        $type = $this->removeNonNull($this->getType());
+        $type = Type::getNullableType($this->getType());
         if (! $type instanceof ListOfType) {
             return;
         }
@@ -117,27 +115,13 @@ final class QueryField extends FieldDefinition
         ResolveUtils::assertInnerReturnType($result, $type);
     }
 
-    private function removeNonNull(Type $type): Type
-    {
-        if ($type instanceof NonNull) {
-            return $type->getWrappedType();
-        }
-
-        return $type;
-    }
-
     /** In GraphQLite 9 `new QueryField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
     {
-        $arguments = $fieldDescriptor->getParameters();
-        if ($fieldDescriptor->isInjectSource() === true) {
-            $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
-        }
-
         $field = new self(
             $fieldDescriptor->getName(),
             $fieldDescriptor->getType(),
-            $arguments,
+            $fieldDescriptor->getParameters(),
             $fieldDescriptor->getOriginalResolver(),
             $fieldDescriptor->getResolver(),
             DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
@@ -147,34 +131,6 @@ final class QueryField extends FieldDefinition
         $field->astNode = $fieldDescriptor->getAstNode();
 
         return $field;
-    }
-
-    /**
-     * Casts parameters array into an array of arguments ready to be passed to the resolver.
-     *
-     * @deprecated In GraphQLite 9 ResolveUtils::resolveParameters() replaces it.
-     *
-     * @param ParameterInterface[] $parameters
-     * @param array<string, mixed> $args
-     *
-     * @return array<int, mixed>
-     */
-    public static function paramsToArguments(string $name, array $parameters, object|null $source, array $args, mixed $context, ResolveInfo $info, callable $resolve): array
-    {
-        $toPassArgs = [];
-        $exceptions = [];
-        foreach ($parameters as $parameter) {
-            try {
-                $toPassArgs[] = $parameter->resolve($source, $args, $context, $info);
-            } catch (MissingArgumentException $e) {
-                throw MissingArgumentException::wrapWithFieldContext($e, $name, $resolve);
-            } catch (ClientAware $e) {
-                $exceptions[] = $e;
-            }
-        }
-        GraphQLAggregateException::throwExceptions($exceptions);
-
-        return $toPassArgs;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Parameters;
 
+use Closure;
 use GraphQL\Deferred;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
@@ -11,7 +12,7 @@ use TheCodingMachine\GraphQLite\Context\ContextInterface;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
-use TheCodingMachine\GraphQLite\QueryField;
+use TheCodingMachine\GraphQLite\ResolveUtils;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use WeakMap;
 
@@ -29,16 +30,20 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     /** @var WeakMap<object, OperationDefinitionNode>|null The last operation seen with a GraphQL context */
     private WeakMap|null $operations = null;
 
+    /** @var Closure(MissingArgumentException): MissingArgumentException */
+    private readonly Closure $wrapMissingArgument;
+
     /**
      * @param callable $resolver
      * @param array<string, ParameterInterface> $parameters Indexed by argument name.
      */
     public function __construct(
-        private readonly string $fieldName,
+        string $fieldName,
         private readonly mixed $resolver,
         public readonly array $parameters,
     )
     {
+        $this->wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $fieldName, $resolver);
     }
 
     /** @param array<string, mixed> $args */
@@ -110,7 +115,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         $sources = $prefetchBuffer->getObjectsByArguments($args, $info);
         $prefetchBuffer->purge($args, $info);
-        $toPassPrefetchArgs = QueryField::paramsToArguments($this->fieldName, $this->parameters, null, $args, $context, $info, $this->resolver);
+        $toPassPrefetchArgs = ResolveUtils::resolveParameters($this->parameters, null, $args, $context, $info, $this->wrapMissingArgument);
 
         $resolvedValues = ($this->resolver)($sources, ...$toPassPrefetchArgs);
 

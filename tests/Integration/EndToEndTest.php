@@ -1651,12 +1651,10 @@ class EndToEndTest extends IntegrationTestCase
     /**
      * Regression test for #[Security] on an #[ExtendType] field method.
      *
-     * AccessCheck reads the parameters while the schema is built, but
-     * QueryField::fromFieldDescriptor prepends an implicit SourceParameter
-     * AFTER the middleware runs when isInjectSource() is true. At runtime the
-     * resolver receives N+1 args for N captured parameter names, which used
-     * to blow array_combine() up with "Argument #1 ($keys) and argument #2
-     * ($values) must have the same number of elements".
+     * The method takes the extended object as its first PHP parameter, but it
+     * is no argument of the field. Counting it among the arguments made
+     * array_combine() fail with "Argument #1 ($keys) and argument #2 ($values)
+     * must have the same number of elements".
      */
     public function testEndToEndSecurityOnExtendTypeField(): void
     {

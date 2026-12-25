@@ -68,6 +68,21 @@ Your middlewares run in the order you register them, and before those of GraphQL
 `withResolver()`, the first wrapper is the innermost: at request time the checks of `#[Logged]`, `#[Right]` and `#[Security]` run
 first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver.
 
+A resolver is called with the source object (for a query, mutation or subscription the root value, usually `null`), followed by one
+argument for each entry of `getParameters()`, in the same order. This also holds for a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`: the
+method takes the source as its first parameter, but `getParameters()` does not list it. To know whether a field has such a method,
+call `passesSource()` on the original resolver when that is a `ServiceResolver`.
+
+```php
+$resolver = $field->getResolver();
+
+return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver): mixed {
+    // ...
+
+    return $resolver($source, ...$arguments);
+});
+```
+
 ### Supporting GraphQLite 9
 
 In GraphQLite 8 a middleware has a `process()` method instead, which gets a handler and returns the built field. A package that
