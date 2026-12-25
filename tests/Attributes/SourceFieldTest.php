@@ -122,7 +122,7 @@ class SourceFieldTest extends TestCase
     public function testAParameterAttributeOfTheFieldIsRefused(): void
     {
         $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('is for a parameter. Pass it as parameterAttributes: ["parameterName" => [...]].');
+        $this->expectExceptionMessage('is for a parameter. Pass it as parameterAttributes: ["parameterName" => [...]]. If a field middleware reads it, add Attribute::TARGET_METHOD to its targets instead.');
         new SourceField(name: 'test', attributes: [new HideParameter()]);
     }
 

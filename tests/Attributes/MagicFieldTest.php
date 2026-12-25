@@ -56,7 +56,7 @@ class MagicFieldTest extends TestCase
     public function testAParameterAttributeIsRefused(): void
     {
         $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('The attributes of #[MagicField(name: "test")] must be attributes of the field, and TheCodingMachine\GraphQLite\Attributes\HideParameter is for a parameter. A magic field has no parameters; remove it.');
+        $this->expectExceptionMessage('The attributes of #[MagicField(name: "test")] must be attributes of the field, and TheCodingMachine\GraphQLite\Attributes\HideParameter is for a parameter. A magic field has no parameters; remove it. If a field middleware reads it, add Attribute::TARGET_METHOD to its targets instead.');
         new MagicField(name: 'test', phpType: 'string', attributes: [new HideParameter()]);
     }
 }
