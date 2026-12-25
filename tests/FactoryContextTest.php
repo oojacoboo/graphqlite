@@ -120,7 +120,7 @@ class FactoryContextTest extends AbstractQueryProvider
         $this->assertSame([], $this->collectDeprecations(function () use ($context): void {
             $typeMapper = (new StaticClassListTypeMapperFactory([stdClass::class]))->create($context);
 
-            $this->assertTrue($typeMapper->canMapClassToType(stdClass::class));
+            $this->assertSame([stdClass::class], $typeMapper->getSupportedClasses());
         }));
     }
 }

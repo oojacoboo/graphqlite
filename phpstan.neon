@@ -15,6 +15,7 @@ parameters:
            paths:
                - src/Mappers/Parameters/TypeHandler.php
                - src/Mappers/Root/BaseTypeMapper.php
+               - src/Mappers/Root/PorpaginasTypeMapper.php
         -
            message: '#phpDocumentor\\Reflection\\PseudoTypes\\Generic#'
            identifier: class.notFound

@@ -39,7 +39,7 @@ class TypeAnnotatedObjectType extends MutableObjectType
                 $parentType  = null;
                 if ($parentClass !== false) {
                     if ($recursiveTypeMapper->canMapClassToType($parentClass)) {
-                        $parentType = $recursiveTypeMapper->mapClassToType($parentClass, null);
+                        $parentType = $recursiveTypeMapper->mapClassToType($parentClass);
                     }
                 }
 
@@ -69,7 +69,7 @@ class TypeAnnotatedObjectType extends MutableObjectType
                         continue;
                     }
 
-                    $interfaceType = $recursiveTypeMapper->mapClassToType($interface, null);
+                    $interfaceType = $recursiveTypeMapper->mapClassToType($interface);
 
                     $interfaceFields = $interfaceType->getFields();
                     foreach ($interfaceFields as $name => $field) {

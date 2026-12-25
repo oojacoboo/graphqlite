@@ -21,7 +21,7 @@ use TheCodingMachine\GraphQLite\Types\UnionType;
  */
 class TypeRegistry
 {
-    /** @var array<string,NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))> */
+    /** @var array<string,NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))> */
     private array $types = [];
 
     /**
@@ -29,7 +29,7 @@ class TypeRegistry
      * IMPORTANT: the type MUST be fully computed (so ExtendType annotations must have ALREADY been applied to the tag)
      * ONLY THE RecursiveTypeMapper IS ALLOWED TO CALL THIS METHOD.
      *
-     * @param NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
+     * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
      */
     public function registerType(NamedType $type): void
     {
@@ -44,9 +44,9 @@ class TypeRegistry
      * - Registers the type passed in parameter.
      * - If the type is already present, does not fail. Instead, return the old type already available.
      *
-     * @param NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
+     * @param NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface)) $type
      *
-     * @return NamedType&Type&(MutableObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))
+     * @return NamedType&Type&(ObjectType|InterfaceType|UnionType|(InputObjectType&ResolvableMutableInputInterface))
      */
     public function getOrRegisterType(NamedType $type): NamedType
     {

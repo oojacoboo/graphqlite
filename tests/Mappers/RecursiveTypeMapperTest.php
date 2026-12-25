@@ -7,8 +7,11 @@ namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
+use PHPUnit\Framework\Attributes\TestWith;
+use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
@@ -16,14 +19,20 @@ use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Filter;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Interfaces\ClassC;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\NamingStrategy;
+use TheCodingMachine\GraphQLite\TypeRegistry;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputObjectType;
+
+use function array_keys;
 
 class RecursiveTypeMapperTest extends AbstractQueryProvider
 {
@@ -43,13 +52,13 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
             $this->getAnnotationReader(),
         );
 
-        $this->assertFalse($typeMapper->canMapClassToType(ClassC::class));
-        $this->assertTrue($recursiveTypeMapper->canMapClassToType(ClassC::class));
-        $this->assertSame($objectType, $recursiveTypeMapper->mapClassToType(ClassC::class, null));
+        $this->assertNull($typeMapper->mapClassToType(ClassC::class));
+        $this->assertSame(ClassB::class, $recursiveTypeMapper->findClosestMatchingParent(ClassC::class));
+        $this->assertSame($objectType, $recursiveTypeMapper->mapClassToType(ClassC::class));
 
-        $this->assertFalse($recursiveTypeMapper->canMapClassToType(ClassA::class));
+        $this->assertNull($recursiveTypeMapper->findClosestMatchingParent(ClassA::class));
         $this->expectException(CannotMapTypeException::class);
-        $recursiveTypeMapper->mapClassToType(ClassA::class, null);
+        $recursiveTypeMapper->mapClassToType(ClassA::class);
     }
 
     public function testMapNameToType(): void
@@ -120,15 +129,15 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
     {
         $recursiveMapper = $this->getTypeMapper();
 
-        $type = $recursiveMapper->mapClassToInterfaceOrType(ClassA::class, null);
+        $type = $recursiveMapper->mapClassToInterfaceOrType(ClassA::class);
         $this->assertInstanceOf(InterfaceType::class, $type);
         $this->assertSame('ClassAInterface', $type->name);
 
-        $classAObjectType = $recursiveMapper->mapClassToType(ClassA::class, null);
+        $classAObjectType = $recursiveMapper->mapClassToType(ClassA::class);
         $this->assertInstanceOf(ObjectType::class, $classAObjectType);
         $this->assertCount(1, $classAObjectType->getInterfaces());
 
-        $type = $recursiveMapper->mapClassToInterfaceOrType(ClassC::class, null);
+        $type = $recursiveMapper->mapClassToInterfaceOrType(ClassC::class);
         $this->assertInstanceOf(ObjectType::class, $type);
         $this->assertSame('ClassB', $type->name);
 
@@ -136,12 +145,12 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
         $this->assertCount(1, $interfaces);
         $this->assertSame('ClassAInterface', $interfaces[0]->name);
 
-        $classBObjectType = $recursiveMapper->mapClassToType(ClassC::class, null);
+        $classBObjectType = $recursiveMapper->mapClassToType(ClassC::class);
         $this->assertInstanceOf(ObjectType::class, $classBObjectType);
         $this->assertCount(1, $classBObjectType->getInterfaces());
 
         $this->expectException(CannotMapTypeException::class);
-        $recursiveMapper->mapClassToInterfaceOrType('Not exists', null);
+        $recursiveMapper->mapClassToInterfaceOrType('Not exists');
     }
 
     public function testGetOutputTypes(): void
@@ -200,6 +209,79 @@ class RecursiveTypeMapperTest extends AbstractQueryProvider
 
         $this->expectException(TypeNotFoundException::class);
         $recursiveTypeMapper->mapNameToType('Foo');
+    }
+
+    /** @param list<class-string> $supportedClasses */
+    private function mapperForEveryClass(array $supportedClasses): TypeMapperInterface
+    {
+        $types = [];
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('getSupportedClasses')->willReturn($supportedClasses);
+        $typeMapper->method('mapClassToType')->willReturnCallback(static function (string $className) use (&$types): MutableObjectType {
+            return $types[$className] ??= new MutableObjectType(['name' => (new ReflectionClass($className))->getShortName()]);
+        });
+
+        return $typeMapper;
+    }
+
+    private function createRecursiveTypeMapper(TypeMapperInterface $typeMapper): RecursiveTypeMapper
+    {
+        return new RecursiveTypeMapper(
+            $typeMapper,
+            new NamingStrategy(),
+            new Psr16Cache(new ArrayAdapter()),
+            new TypeRegistry(),
+            new AnnotationReader(),
+        );
+    }
+
+    public function testAClassThatIsNotListedGetsTheTypeOfItsClosestListedParent(): void
+    {
+        $recursiveTypeMapper = $this->createRecursiveTypeMapper($this->mapperForEveryClass([ClassA::class, ClassB::class]));
+
+        $this->assertSame('ClassB', $recursiveTypeMapper->mapClassToType(ClassC::class)->name);
+        $this->assertSame('ClassB', $recursiveTypeMapper->mapClassToType(ClassB::class)->name);
+        $this->assertSame('ClassA', $recursiveTypeMapper->mapClassToType(ClassA::class)->name);
+        $this->assertNull($recursiveTypeMapper->findClosestMatchingParent(TestObject::class));
+
+        $this->expectException(CannotMapTypeException::class);
+        $this->expectExceptionMessage('cannot map class "' . TestObject::class . '" to a known GraphQL type.');
+        $recursiveTypeMapper->mapClassToType(TestObject::class);
+    }
+
+    public function testAListedClassWithoutATypeIsRefused(): void
+    {
+        $typeMapper = $this->createStub(TypeMapperInterface::class);
+        $typeMapper->method('getSupportedClasses')->willReturn([ClassA::class]);
+
+        $this->expectException(CannotMapTypeException::class);
+        $this->expectExceptionMessage('cannot map class "' . ClassA::class . '" to a known GraphQL type.');
+        $this->createRecursiveTypeMapper($typeMapper)->mapClassToType(ClassB::class);
+    }
+
+    /** A type mapper factory may ask for a class while the mappers after it are still missing */
+    public function testClassesOfAMapperAddedLaterAreFound(): void
+    {
+        $compositeTypeMapper = new CompositeTypeMapper();
+        $recursiveTypeMapper = $this->createRecursiveTypeMapper($compositeTypeMapper);
+        $compositeTypeMapper->addTypeMapper(new StaticTypeMapper([ClassA::class => new MutableObjectType(['name' => 'ClassA'])]));
+        $this->assertSame(ClassA::class, $recursiveTypeMapper->findClosestMatchingParent(ClassB::class));
+
+        $compositeTypeMapper->addTypeMapper(new StaticTypeMapper([ClassB::class => new MutableObjectType(['name' => 'ClassB'])]));
+
+        $this->assertSame(ClassB::class, $recursiveTypeMapper->findClosestMatchingParent(ClassB::class));
+    }
+
+    #[TestWith(['mapClassToInputType', Filter::class])]
+    #[TestWith(['mapNameToType', 'FilterInput'])]
+    public function testAnInputTypeIsDecoratedByClassAndByName(string $method, string $argument): void
+    {
+        $recursiveTypeMapper = $this->createFactoryContext(namespaces: ['TheCodingMachine\GraphQLite\Tests\Fixtures\Integration'])->recursiveTypeMapper;
+
+        $type = $recursiveTypeMapper->{$method}($argument);
+
+        $this->assertInstanceOf(ResolvableMutableInputObjectType::class, $type);
+        $this->assertSame(['values', 'moreValues', 'evenMoreValues', 'innerFilter'], array_keys($type->getFields()));
     }
 
     public function testMapNameToTypeDecorators(): void

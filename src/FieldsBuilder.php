@@ -72,7 +72,6 @@ use function array_slice;
 use function assert;
 use function count;
 use function get_debug_type;
-use function get_parent_class;
 use function in_array;
 use function is_string;
 use function reset;
@@ -283,7 +282,7 @@ class FieldsBuilder
 
         $inputFields = $this->collectFields(
             $refClass,
-            true,
+            $this->findParentWithTypeOrInput($refClass),
             fn (ReflectionMethod|ReflectionProperty $member): array => $this->getInputFieldsOfMember($refClass, $member, $defaultProperties, $inputName),
         );
 
@@ -361,9 +360,12 @@ class FieldsBuilder
      */
     private function getFieldsByAnnotations(object|string $controller, string $annotationName, bool $passesSource, string|null $typeName = null, string|null $declaredName = null): array
     {
+        $refClass = new ReflectionClass($controller);
+        $parent = $annotationName === Field::class ? $refClass->getParentClass() : false;
+
         return $this->collectFields(
-            new ReflectionClass($controller),
-            $annotationName === Field::class,
+            $refClass,
+            $parent === false ? null : $this->recursiveTypeMapper->findClosestMatchingParent($parent->getName()),
             fn (ReflectionMethod|ReflectionProperty $member): array => $this->getFieldsOfMember($controller, $member, $annotationName, $passesSource, $typeName, $declaredName),
         );
     }
@@ -372,19 +374,16 @@ class FieldsBuilder
      * The fields that the properties and then the public methods of a class declare
      *
      * @param ReflectionClass<object> $refClass
-     * @param bool $skipsMappedParent Leaves out what the closest parent with a GraphQL type declares; its fields are merged later
+     * @param string|null $mappedParent The parent class whose own fields are left out, because they are merged later
      * @param Closure(ReflectionMethod|ReflectionProperty): array<string, T> $getFieldsOfMember
      *
      * @return array<string, T> By the declared name, which a middleware may have changed in the field
      *
      * @template T of QueryField|InputField
      */
-    private function collectFields(ReflectionClass $refClass, bool $skipsMappedParent, Closure $getFieldsOfMember): array
+    private function collectFields(ReflectionClass $refClass, string|null $mappedParent, Closure $getFieldsOfMember): array
     {
         $this->refuseAccessAttributesOnClass($refClass);
-
-        $parent = $skipsMappedParent ? get_parent_class($refClass->getName()) : false;
-        $mappedParent = $parent === false ? null : $this->recursiveTypeMapper->findClosestMatchingParent($parent);
 
         $fields = [];
         $members = [];
@@ -404,6 +403,29 @@ class FieldsBuilder
         }
 
         return $fields;
+    }
+
+    /**
+     * The closest parent that has an output type or is an #[Input] by default
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function findParentWithTypeOrInput(ReflectionClass $refClass): string|null
+    {
+        while (($refClass = $refClass->getParentClass()) !== false) {
+            $className = $refClass->getName();
+            if ($this->recursiveTypeMapper->findClosestMatchingParent($className) === $className) {
+                return $className;
+            }
+
+            foreach ($this->annotationReader->getInputAnnotations($refClass) as $input) {
+                if ($input->isDefault()) {
+                    return $className;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

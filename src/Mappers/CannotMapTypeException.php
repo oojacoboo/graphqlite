@@ -6,10 +6,6 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 
 use Exception;
 use GraphQL\Error\Error;
-use GraphQL\Type\Definition\InputObjectType;
-use GraphQL\Type\Definition\InterfaceType;
-use GraphQL\Type\Definition\NamedType;
-use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use phpDocumentor\Reflection\Type as PhpDocumentorType;
 use phpDocumentor\Reflection\Types\Array_;
@@ -98,37 +94,6 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     public static function mustBeInputType(string $subTypeName): self
     {
         return new self('type "' . $subTypeName . '" must be an input type (if you declared an input type with the name "' . $subTypeName . '", make sure that there are no output type with the same name as this is forbidden by the GraphQL spec).');
-    }
-
-    /**
-     * @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9.
-     *
-     * @param class-string<object> $className
-     * @param NamedType&(ObjectType|InterfaceType) $type
-     *
-     * @return CannotMapTypeException
-     */
-    public static function createForExtendType(string $className, NamedType $type): self
-    {
-        return new self('cannot extend GraphQL type "' . $type->name . '" mapped by class "' . $className . '". Check your TypeMapper configuration.');
-    }
-
-    /**
-     * @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9.
-     *
-     * @param NamedType&(ObjectType|InterfaceType) $type
-     *
-     * @return CannotMapTypeException
-     */
-    public static function createForExtendName(string $name, NamedType $type): self
-    {
-        return new self('cannot extend GraphQL type "' . $type->name . '" with type "' . $name . '". Check your TypeMapper configuration.');
-    }
-
-    /** @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9. */
-    public static function createForDecorateName(string $name, InputObjectType $type): self
-    {
-        return new self('cannot decorate GraphQL input type "' . $type->name . '" with type "' . $name . '". Check your TypeMapper configuration.');
     }
 
     /** @param class-string<object> $className */

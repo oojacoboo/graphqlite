@@ -18,6 +18,7 @@ use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
@@ -28,11 +29,11 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstEx
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\SecondExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltExtension\Note;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExtension\Note;
 
 use function array_map;
 use function basename;
@@ -90,37 +91,25 @@ final class ChangedInV9Test extends TestCase
 
     public function testExtensionOfAGeneratedPorpaginasType(): void
     {
-        $this->assertNotices(
-            [
-                self::FIXTURES . 'PorpaginasExtension\ItemResultExtension extends the generated type "PorpaginasResult_Item", which GraphQLite 9 refuses. Return a class of your own with #[Type] that wraps the result, and put the field there.',
-            ],
-            function (): void {
-                $note = new ObjectType(['name' => 'Note', 'fields' => ['text' => ['type' => Type::string(), 'resolve' => static fn (Note $note): string => $note->text]]]);
-                $schema = $this->createSchema('PorpaginasExtension', static fn (SchemaFactory $factory) => $factory->addTypeMapper(
-                    new StaticTypeMapper(notMappedTypes: [$note]),
-                ));
+        $this->expectException(TypeNotFoundException::class);
+        $this->expectExceptionMessage('Unknown type "PorpaginasResult_Item"');
+        $this->createSchema('PorpaginasExtension');
+    }
 
-                $this->assertSame(
-                    ['items' => ['count' => 1, 'total' => 1], 'itemPage' => ['total' => 1], 'note' => ['text' => 'note', 'length' => 4]],
-                    $this->query($schema, '{ items { count total } itemPage { total } note { text length } }'),
-                );
-            },
-        );
+    public function testExtensionOfAHandBuiltTypeWithoutAClass(): void
+    {
+        $note = new ObjectType(['name' => 'Note', 'fields' => ['text' => ['type' => Type::string(), 'resolve' => static fn (Note $note): string => $note->text]]]);
+        $schema = $this->createSchema('HandBuiltExtension', static fn (SchemaFactory $factory) => $factory->addTypeMapper(
+            new StaticTypeMapper(notMappedTypes: [$note]),
+        ));
+
+        $this->assertSame(['note' => ['text' => 'note', 'length' => 4]], $this->query($schema, '{ note { text length } }'));
     }
 
     public function testHandBuiltTypeOfAnIterableClassWithAnArray(): void
     {
-        $playlist = self::FIXTURES . 'HandBuiltList\Models\Playlist';
-
-        $this->assertNotices(
-            [
-                'A field returns ' . $playlist . ' together with an array and is published as a list. GraphQLite 9 publishes the type of ' . $playlist . '. To keep the list, write ' . $playlist . '<Item> in the docblock or set outputType.',
-            ],
-            function (): void {
-                $this->assertQueriesHaveTypes(['playlist' => '[Item!]!'], $this->createPlaylistSchema('WithArray'));
-            },
-        );
         $this->assertNotices([], function (): void {
+            $this->assertQueriesHaveTypes(['playlist' => 'Playlist!'], $this->createPlaylistSchema('WithArray'));
             $this->assertQueriesHaveTypes(
                 ['playlist' => 'Playlist!', 'asGeneric' => '[Item!]!', 'asOutputType' => '[Item!]!'],
                 $this->createPlaylistSchema('Recommended'),

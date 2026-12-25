@@ -13,8 +13,9 @@ use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 /**
  * Implemented by a type mapper that also adds to types
  *
- * GraphQLite 9 calls these methods for every type, without asking canExtendTypeForClass() and its partners first, so each
- * returns early when nothing applies.
+ * The methods are called for every type, so each returns without doing anything when nothing applies.
+ *
+ * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */
 interface TypeExtenderInterface
 {

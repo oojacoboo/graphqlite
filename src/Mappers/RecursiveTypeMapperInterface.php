@@ -37,27 +37,20 @@ interface RecursiveTypeMapperInterface
     /**
      * Maps a PHP fully qualified class name to a GraphQL type.
      *
-     * $subType is removed in GraphQLite 9. An implementation for both versions gives it a default:
-     * `OutputType|null $subType = null`.
-     *
      * @param class-string<object> $className The class name to look for (this function looks into parent classes if the class does not match a type).
      *
      * @throws CannotMapTypeExceptionInterface
      */
-    public function mapClassToType(string $className, OutputType|null $subType): MutableObjectType;
+    public function mapClassToType(string $className): MutableObjectType;
 
     /**
      * Maps a PHP fully qualified class name to a GraphQL interface (or returns null if no interface is found).
      *
-     * $subType is removed in GraphQLite 9. An implementation for both versions gives it a default:
-     * `OutputType|null $subType = null`.
-     *
      * @param string      $className                                   The exact class name to look for (this function does not look into parent classes).
-     * @param (OutputType&Type)|null $subType A subtype (if the main className is an iterator)
      *
      * @throws CannotMapTypeExceptionInterface
      */
-    public function mapClassToInterfaceOrType(string $className, OutputType|null $subType): OutputType&Type;
+    public function mapClassToInterfaceOrType(string $className): OutputType&Type;
 
     /**
      * Finds the list of interfaces returned by $className.

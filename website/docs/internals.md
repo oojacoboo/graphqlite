@@ -24,7 +24,8 @@ graph TD;
     IteratorTypeMapper-->YourCustomRootTypeMapper
     CompoundTypeMapper-->IteratorTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
-    EnumTypeMapper-->BaseTypeMapper
+    EnumTypeMapper-->PorpaginasTypeMapper
+    PorpaginasTypeMapper-->BaseTypeMapper
     BaseTypeMapper-->FinalRootTypeMapper
   end
   subgraph RecursiveTypeMapperInterface
@@ -32,8 +33,7 @@ graph TD;
   end
   subgraph TypeMapperInterface
     RecursiveTypeMapper-->YourCustomTypeMapper
-    YourCustomTypeMapper-->PorpaginasTypeMapper
-    PorpaginasTypeMapper-->GlobTypeMapper
+    YourCustomTypeMapper-->ClassFinderTypeMapper
   end
   class YourCustomRootTypeMapper,YourCustomTypeMapper custom;
 ```
@@ -51,16 +51,18 @@ They are responsible for:
 - mapping list types (mapping a PHP array to a GraphQL list)
 - mapping union types
 - mapping enums
+- mapping Porpaginas results
 
 Root type mappers have access to the *context* of a type: they can access the PHP DocBlock and read annotations.
 If you want to write a custom type mapper that needs access to annotations, it needs to be a "root type mapper".
 
-GraphQLite provides 5 classes implementing `RootTypeMapperInterface`:
+GraphQLite provides these classes implementing `RootTypeMapperInterface`:
 
 - `NullableTypeMapperAdapter`: a type mapper in charge of making GraphQL types non-nullable if the PHP type is non-nullable
 - `IteratorTypeMapper`: a type mapper in charge of iterable types (for instance: `MyIterator|User[]`)
 - `CompoundTypeMapper`: a type mapper in charge of union types
 - `EnumTypeMapper`: maps PHP native enums to GraphQL enum types
+- `PorpaginasTypeMapper`: maps a class implementing the Porpaginas `Result` interface to a [paginated type](pagination.mdx), unless the class has a type of its own
 - `BaseTypeMapper`: maps scalar types and lists. Passes the control to the "recursive type mappers" if an object is encountered.
 - `FinalRootTypeMapper`: the last type mapper of the chain, used to throw error if no other type mapper managed to handle the type.
 
@@ -74,7 +76,8 @@ graph TD;
     CompoundTypeMapper-->IteratorTypeMapper
     IteratorTypeMapper-->YourCustomRootTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
-    EnumTypeMapper-->BaseTypeMapper
+    EnumTypeMapper-->PorpaginasTypeMapper
+    PorpaginasTypeMapper-->BaseTypeMapper
     BaseTypeMapper-->FinalRootTypeMapper
   end
   class YourCustomRootTypeMapper custom;
@@ -84,13 +87,29 @@ graph TD;
 
 (Classes implementing the [`TypeMapperInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeMapperInterface.php))
 
-Class type mappers are mapping PHP classes to GraphQL object types.
+Class type mappers are mapping PHP classes to GraphQL types. They have four methods:
 
-GraphQLite provide 3 default implementations:
+- `getSupportedClasses()`: the PHP classes that have an output type here. For output types, GraphQLite only looks up these
+  classes, and gives any other class the type of its closest listed parent.
+- `mapClassToType()`: the output type of a class
+- `mapClassToInputType()`: the input type of a class
+- `mapNameToType()`: the type with a given GraphQL name, output or input
+
+The three `map*()` methods return `null` when the class or the name is not theirs, and the next type mapper is asked. The
+first type found wins.
+
+A type mapper that also adds fields to the types of other mappers, or decorates input types, implements
+[`TypeExtenderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeExtenderInterface.php)
+as well. All such type mappers are called for each type, and return without doing anything when nothing applies.
+
+Class type mappers do not know the item type of an iterable class, such as `User` in `Connection|User[]`. Write a root type
+mapper when you need it: it gets the item type as `$subType`.
+
+GraphQLite provides 3 default implementations:
 
 - `CompositeTypeMapper`: a type mapper that delegates mapping to other type mappers using the Composite Design Pattern.
-- `GlobTypeMapper`: scans classes in a directory for the `#[Type]` or `#[ExtendType]` attribute and maps those to GraphQL types
-- `PorpaginasTypeMapper`: maps and class implementing the Porpaginas `Result` interface to a [special paginated type](pagination.mdx).
+- `ClassFinderTypeMapper`: scans the classes of your namespaces for the `#[Type]`, `#[ExtendType]`, `#[Input]`, `#[Factory]` and `#[Decorate]` attributes and maps those to GraphQL types
+- `StaticTypeMapper`: maps classes to the [types you give it](custom-types.mdx#registering-a-custom-output-type-advanced).
 
 ### Registering a type mapper using the SchemaFactory
 

@@ -9,10 +9,15 @@ use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\StringType;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Capital;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Employee;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Harbor;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs\Puppy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputA;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\CircularInputB;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar;
@@ -24,6 +29,9 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TestConstructorPromotedPro
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TestOnlyConstruct;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\TypedFooBar;
 use TheCodingMachine\GraphQLite\Types\InputType;
+use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+
+use function array_keys;
 
 class InputTypeTest extends AbstractQueryProvider
 {
@@ -252,6 +260,42 @@ class InputTypeTest extends AbstractQueryProvider
 
         $fields = $input->getFields();
         $this->assertInstanceOf(NonNull::class, $fields['bar']->getType());
+    }
+
+    /**
+     * @param class-string $className
+     * @param list<string> $fields
+     */
+    #[TestWith([Employee::class, ['name']])]
+    #[TestWith([Harbor::class, ['name']])]
+    #[TestWith([Capital::class, ['name']])]
+    #[TestWith([Puppy::class, ['weeks', 'name', 'breed', 'legs']])]
+    public function testFieldsOfInheritedInputs(string $className, array $fields): void
+    {
+        $this->assertSame($fields, array_keys($this->mapInheritedInput($className)->getFields()));
+    }
+
+    /** @param class-string $className */
+    #[TestWith([Employee::class, 'set to Kate'])]
+    #[TestWith([Harbor::class, 'constructed with Kate'])]
+    // The parent is an input by default, so its field keeps to the property
+    #[TestWith([Capital::class, 'Kate'])]
+    public function testFieldOfTheParentIsFilledOnce(string $className, string $expected): void
+    {
+        $input = $this->mapInheritedInput($className);
+        $input->getFields();
+        $result = $input->resolve(null, ['name' => 'Kate'], [], $this->createStub(ResolveInfo::class));
+
+        $this->assertInstanceOf($className, $result);
+        $this->assertSame($expected, $result->name);
+    }
+
+    /** @param class-string $className */
+    private function mapInheritedInput(string $className): ResolvableMutableInputInterface
+    {
+        return $this->createFactoryContext(namespaces: ['TheCodingMachine\GraphQLite\Tests\Fixtures\InheritedInputTypes\Inputs'])
+            ->recursiveTypeMapper
+            ->mapClassToInputType($className);
     }
 
     public function testSetterIsCalledOnceAfterAssertValid(): void

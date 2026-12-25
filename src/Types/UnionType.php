@@ -45,7 +45,7 @@ class UnionType extends \GraphQL\Type\Definition\UnionType
 
                     $className = $value::class;
 
-                    $result =  $typeMapper->mapClassToInterfaceOrType($className, null);
+                    $result =  $typeMapper->mapClassToInterfaceOrType($className);
                     assert($result instanceof ObjectType);
                     return $result;
                 },

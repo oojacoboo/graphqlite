@@ -87,7 +87,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
         if ($type instanceof Object_) {
             $className = ltrim((string) $type->getFqsen(), '\\');
 
-            return $this->recursiveTypeMapper->mapClassToInterfaceOrType($className, $subType);
+            return $this->recursiveTypeMapper->mapClassToInterfaceOrType($className);
         }
 
         return $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);

@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -98,6 +99,33 @@ final class ExtendUnmappedParentClassTest extends TestCase
             sort($names);
             $this->assertSame($expectedFields, $names, $message);
         }
+    }
+
+    /** @param list<class-string> $extensions In the order they are found */
+    #[TestWith([[CarExtension::class, MotorVehicleExtension::class]])]
+    #[TestWith([[MotorVehicleExtension::class, CarExtension::class]])]
+    public function testExtensionsOfTheParentClassComeFirst(array $extensions): void
+    {
+        $schema = $this->buildFactory()
+            ->setFinder(new StaticClassFinder([VehicleController::class, Vehicle::class, Car::class, ...$extensions]))
+            ->createSchema();
+        // By its class, because a type loaded by its name takes the same way
+        $schema->getTypeMap();
+
+        $this->assertSame(['name', 'doors', 'horsepower', 'wheels'], $schema->getType('Car')->getFieldNames());
+    }
+
+    /** The first of the two extends by the name of a type, the second by its class */
+    #[TestWith([CarExtension::class, ['name', 'doors', 'wheels']])]
+    #[TestWith([MotorVehicleExtension::class, ['name', 'doors', 'horsepower']])]
+    public function testExtensionFromAListOfClasses(string $extension, array $expectedFields): void
+    {
+        $schema = $this->buildFactory()
+            ->setFinder(new StaticClassFinder([VehicleController::class, Vehicle::class, Car::class]))
+            ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([$extension]))
+            ->createSchema();
+
+        $this->assertSame($expectedFields, $schema->getType('Car')->getFieldNames());
     }
 
     /** @param class-string<ObjectType> $typeClass */

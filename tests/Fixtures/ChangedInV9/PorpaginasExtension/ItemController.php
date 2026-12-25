@@ -16,16 +16,4 @@ class ItemController
     {
         return new ArrayResult([new Item()]);
     }
-
-    #[Query]
-    public function itemPage(): ItemPage
-    {
-        return new ItemPage();
-    }
-
-    #[Query(outputType: 'Note')]
-    public function note(): Note
-    {
-        return new Note();
-    }
 }

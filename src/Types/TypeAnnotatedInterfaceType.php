@@ -72,7 +72,7 @@ class TypeAnnotatedInterfaceType extends MutableInterfaceType
         $className = get_class($objectValue);
 
         if ($this->recursiveTypeMapper->canMapClassToType($className)) {
-            return $this->recursiveTypeMapper->mapClassToType($className, null);
+            return $this->recursiveTypeMapper->mapClassToType($className);
         }
 
         $interfaceName = $this->getMappedClassName();

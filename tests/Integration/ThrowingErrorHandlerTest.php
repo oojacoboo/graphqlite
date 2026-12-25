@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
+use Closure;
 use ErrorException;
 use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
@@ -24,6 +25,7 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\TestTypeExtender;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuiltInterface\Vehicle;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Listed\Office;
@@ -80,22 +82,19 @@ final class ThrowingErrorHandlerTest extends TestCase
 
     public function testLaterRequestsGetADecoratedInputType(): void
     {
-        $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
-        $typeMapper->method('decorateInputTypeForName')->willReturnCallback(static function (string $name, InputObjectType $type): void {
+        $notice = 'decorating OrderInput';
+        $decorate = static function (InputObjectType $type): void {
             $type->description = 'decorated';
-        });
-        $notice = 'extends or decorates types without implementing';
+        };
 
         $this->assertRequests(
-            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $this->failsOnce('OrderInput', $notice, $decorate)),
             '{ __type(name: "OrderInput") { description } }',
             $notice,
             ['__type' => ['description' => 'decorated']],
         );
         $this->assertRequests(
-            $this->createSchema('ThrowingErrorHandler\Decorated', false, $typeMapper),
+            $this->createSchema('ThrowingErrorHandler\Decorated', false, $this->failsOnce('OrderInput', $notice, $decorate)),
             '{ __type(name: "Query") { fields { args { type { ofType { description } } } } } }',
             $notice,
             ['__type' => ['fields' => [['args' => [['type' => ['ofType' => ['description' => 'decorated']]]]]]]],
@@ -130,18 +129,15 @@ final class ThrowingErrorHandlerTest extends TestCase
     }
 
     /**
+     * @param string $target The class or name for which the first extension or decoration fails
      * @param string $fails The query whose request fails first
      * @param list<string> $notices
      * @param string|array<string, mixed> $expected The answer to $query
      */
     #[DataProvider('failedExtensionProvider')]
-    public function testAFailedExtensionIsNotAddedTwice(string $fixtures, string $fails, string $query, array $notices, string|array $expected): void
+    public function testAFailedExtensionIsNotAddedTwice(string $fixtures, string $target, string $fails, string $query, array $notices, string|array $expected): void
     {
-        $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canDecorateInputTypeForName')->willReturnCallback(static fn (string $name): bool => $name === 'OrderInput');
-        $typeMapper->method('canExtendTypeForClass')->willReturnCallback(static fn (string $className): bool => $className === Lamp::class);
-        $schema = $this->createSchema($fixtures, false, $typeMapper);
+        $schema = $this->createSchema($fixtures, false, $this->failsOnce($target, $notices[0]));
 
         $raised = [];
         $answers = [];
@@ -166,17 +162,16 @@ final class ThrowingErrorHandlerTest extends TestCase
         $this->assertSame([$expected, $expected], $answers);
     }
 
-    /** @return iterable<string, array{string, string, string, list<string>, string|array<string, mixed>}> */
+    /** @return iterable<string, array{string, string, string, string, list<string>, string|array<string, mixed>}> */
     public static function failedExtensionProvider(): iterable
     {
-        $mapperNotice = 'extends or decorates types without implementing';
         $order = '{ order(order: {title: "Tea", note: "Hot"}) }';
         foreach ([$order, '{ __type(name: "OrderInput") { name } }'] as $fails) {
-            yield 'decorator, ' . $fails => ['ThrowingErrorHandler\Decorated', $fails, $order, [$mapperNotice, 'Passing an array to #[UseInputType]'], ['order' => 'Tea, Hot']];
+            yield 'decorator, ' . $fails => ['ThrowingErrorHandler\Decorated', 'OrderInput', $fails, $order, ['decorating OrderInput', 'Passing an array to #[UseInputType]'], ['order' => 'Tea, Hot']];
         }
         $lamp = '{ lamp { code } }';
         foreach ([$lamp, '{ __type(name: "Lamp") { name } }'] as $fails) {
-            yield 'hand-built type, ' . $fails => ['ThrowingErrorHandler\HandBuilt', $fails, $lamp, [$mapperNotice, 'Passing an array to #[Security]'], 'Access denied.'];
+            yield 'hand-built type, ' . $fails => ['ThrowingErrorHandler\HandBuilt', Lamp::class, $fails, $lamp, ['extending Lamp', 'Passing an array to #[Security]'], 'Access denied.'];
         }
     }
 
@@ -197,16 +192,26 @@ final class ThrowingErrorHandlerTest extends TestCase
     {
         $vehicle = new MutableInterfaceType(['name' => 'Vehicle', 'fields' => ['name' => Type::string()]], Vehicle::class);
         $typeMapper = $this->createStub(TypeMapperInterface::class);
-        $typeMapper->method('getSupportedClasses')->willReturn([]);
-        $typeMapper->method('canMapClassToType')->willReturnCallback(static fn (string $className): bool => $className === Vehicle::class);
-        $typeMapper->method('mapClassToType')->willReturn($vehicle);
-        $typeMapper->method('canMapNameToType')->willReturnCallback(static fn (string $name): bool => $name === 'Vehicle');
-        $typeMapper->method('mapNameToType')->willReturn($vehicle);
+        $typeMapper->method('getSupportedClasses')->willReturn([Vehicle::class]);
+        $failed = false;
+        $typeMapper->method('mapClassToType')->willReturnCallback(static function (string $className) use ($vehicle, &$failed): MutableInterfaceType|null {
+            if ($className !== Vehicle::class) {
+                return null;
+            }
+            if (! $failed) {
+                $failed = true;
+
+                throw new ErrorException('mapping Vehicle');
+            }
+
+            return $vehicle;
+        });
+        $typeMapper->method('mapNameToType')->willReturnCallback(static fn (string $name): MutableInterfaceType|null => $name === 'Vehicle' ? $vehicle : null);
 
         $this->assertRequests(
             $this->createSchema('ThrowingErrorHandler\HandBuiltInterface', false, $typeMapper),
             '{ bicycle { ... on Vehicle { name } } }',
-            'but does not list it in getSupportedClasses()',
+            'mapping Vehicle',
             ['bicycle' => ['name' => 'Tandem']],
         );
     }
@@ -220,6 +225,33 @@ final class ThrowingErrorHandlerTest extends TestCase
             ['__type' => ['possibleTypes' => [['name' => 'Novel'], ['name' => 'ReadableImpl']]]],
             anyOrder: true,
         );
+    }
+
+    /**
+     * A type mapper that throws the first time it extends or decorates a type
+     *
+     * @param string $target A class or the name of a type
+     * @param (Closure(InputObjectType): void)|null $change What it does from then on
+     */
+    private function failsOnce(string $target, string $message, Closure|null $change = null): TestTypeExtender
+    {
+        $failed = false;
+
+        return new TestTypeExtender(static function (string $classOrName, Type $type) use ($target, $message, $change, &$failed): void {
+            if ($classOrName !== $target) {
+                return;
+            }
+            if (! $failed) {
+                $failed = true;
+
+                throw new ErrorException($message);
+            }
+            if ($change === null) {
+                return;
+            }
+
+            $change($type);
+        });
     }
 
     private static function throwNotices(): void
