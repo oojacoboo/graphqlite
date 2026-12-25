@@ -79,31 +79,6 @@ final class RemovedInV9Test extends TestCase
             ['RecursiveTypeMapper::canMapNameToType() is deprecated and removed in GraphQLite 9. Call mapNameToType() and catch TypeNotFoundException.'],
             static fn (self $test) => $test->assertFalse($test->recursiveTypeMapper()->canMapNameToType('Missing')),
         ];
-        yield 'InputFieldDescriptor::withIsUpdate()' => [
-            ['InputFieldDescriptor::withIsUpdate() is deprecated and removed in GraphQLite 9. Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true).'],
-            static function (self $test): void {
-                $field = InputField::fromFieldDescriptor($test->inputFieldDescriptor()->withIsUpdate(true));
-                $test->assertFalse($field->defaultValueExists());
-                $advised = InputField::fromFieldDescriptor($test->inputFieldDescriptor()->withHasDefaultValue(false));
-                $test->assertEquals([$field->getType(), false], [$advised->getType(), $advised->defaultValueExists()]);
-            },
-        ];
-        yield 'SchemaFactory::addControllerNamespace()' => [
-            ['Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in GraphQLite 9.'],
-            static fn (self $test) => $test->assertNamespaceIsAdded('addControllerNamespace'),
-        ];
-        yield 'SchemaFactory::addTypeNamespace()' => [
-            ['Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in GraphQLite 9.'],
-            static fn (self $test) => $test->assertNamespaceIsAdded('addTypeNamespace'),
-        ];
-        yield 'SchemaFactory::setGlobTTL()' => [
-            ['Using SchemaFactory::setGlobTTL() is deprecated in favor of SchemaFactory::devMode() and SchemaFactory::prodMode(). Removed in GraphQLite 9.'],
-            static function (self $test): void {
-                $devMode = new ReflectionProperty(SchemaFactory::class, 'devMode');
-                $test->assertFalse($devMode->getValue($test->schemaFactory()->setGlobTTL(null)));
-                $test->assertTrue($devMode->getValue($test->schemaFactory()->setGlobTTL(2)));
-            },
-        ];
     }
 
     /**

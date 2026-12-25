@@ -63,10 +63,8 @@ GraphQL enum value.
 
 **Applies on**: cases of an enum annotated (directly or indirectly) with `#[Type]`.
 
-**Schema exposure**: the moment any case of a `#[Type]`-mapped enum carries `#[EnumValue]`, the
-enum is in opt-in mode and only annotated cases are exposed; unannotated cases are hidden. An
-enum with no `#[EnumValue]` on any case stays in legacy mode (every case exposed) and triggers a
-deprecation notice; GraphQLite 9 refuses it. See [enum value descriptions](descriptions.md#enum-value-descriptions).
+**Schema exposure**: only the cases with `#[EnumValue]` are exposed; the others are hidden. An enum
+without `#[EnumValue]` on any case is refused. See [enum value descriptions](descriptions.md#enum-value-descriptions).
 
 Attribute         | Compulsory | Type   | Definition
 ------------------|------------|--------|-----------
@@ -190,7 +188,6 @@ Attribute      | Compulsory | Type   | Definition
 name           | *no*       | string | The name of the GraphQL input type generated. If not passed, the name of the class with suffix "Input" is used. If the class ends with "Input", the "Input" suffix is not added.
 description    | *no*       | string | Description of the input type in the documentation. If not passed, PHP doc comment is used.
 default        | *no*       | bool   | Name of the input type represented in your GraphQL schema. Defaults to `true` *only if* the name is not specified. If `name` is specified, this will default to `false`, so must also be included for `true` when `name` is used.
-update         | *no*       | bool   | Deprecated, and refused in GraphQLite 9. For partial updates, write a separate input class whose optional fields are typed with [`Undefined`](input-types.mdx#optional-input-fields).
 
 ## #[Logged]
 

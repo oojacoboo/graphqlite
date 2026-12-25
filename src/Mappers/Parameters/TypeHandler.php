@@ -343,8 +343,6 @@ class TypeHandler implements ParameterHandlerInterface
      * $acceptsNull says whether the constructor parameter or setter that receives the value accepts null.
      * It defaults to the property's own type.
      *
-     * @param bool|null $isNullable Removed in GraphQLite 9; pass the arguments after it by name
-     *
      * @throws CannotMapTypeException
      */
     public function mapInputProperty(
@@ -353,7 +351,6 @@ class TypeHandler implements ParameterHandlerInterface
         string|null $argumentName = null,
         string|null $inputTypeName = null,
         mixed $defaultValue = null,
-        bool|null $isNullable = null,
         bool $hasDefaultValue = false,
         bool|null $acceptsNull = null,
     ): InputTypeParameter
@@ -363,22 +360,17 @@ class TypeHandler implements ParameterHandlerInterface
         /** @var Var_[] $varTags */
         $varTags = $docBlock->getTagsByName('var');
         $varTag = reset($varTags);
+        $propertyType = $refProperty->getType();
+        $isNullable = $propertyType?->allowsNull() ?? false;
         if ($varTag) {
             $docBlockDescription .= PHP_EOL . $varTag->getDescription();
 
-            if ($isNullable === null) {
-                $varType = $varTag->getType();
-                if ($varType !== null) {
-                    $isNullable = in_array('null', explode('|', (string) $varType), true);
-                }
+            $varType = $varTag->getType();
+            if ($varType !== null) {
+                $isNullable = in_array('null', explode('|', (string) $varType), true);
             }
         }
 
-        if ($isNullable === null) {
-            $isNullable = $refProperty->getType()?->allowsNull() ?? false;
-        }
-
-        $propertyType = $refProperty->getType();
         if ($propertyType !== null) {
             $phpdocType = $this->reflectionTypeToPhpDocType($propertyType, $refProperty->getDeclaringClass());
         } else {

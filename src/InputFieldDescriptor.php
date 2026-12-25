@@ -14,7 +14,6 @@ use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\Cloneable;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A class that describes a field to be created.
@@ -31,7 +30,6 @@ class InputFieldDescriptor
      * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
      * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
-     * @param bool $isUpdate Removed in GraphQLite 9; pass $hasDefaultValue and the arguments after it by name
      */
     public function __construct(
         private readonly string $name,
@@ -43,7 +41,6 @@ class InputFieldDescriptor
         private readonly bool $forConstructorHydration = false,
         private readonly string|null $description = null,
         private readonly MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
-        private readonly bool $isUpdate = false,
         private readonly bool $hasDefaultValue = false,
         private readonly mixed $defaultValue = null,
         private readonly bool $undefinedWhenOmitted = false,
@@ -61,23 +58,6 @@ class InputFieldDescriptor
     public function withUndefinedWhenOmitted(bool $undefinedWhenOmitted): self
     {
         return $this->with(undefinedWhenOmitted: $undefinedWhenOmitted);
-    }
-
-    /** @deprecated Look at the type and the default value. Removed in GraphQLite 9. */
-    public function isUpdate(): bool
-    {
-        return $this->isUpdate;
-    }
-
-    /** @deprecated Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true). Removed in GraphQLite 9. */
-    public function withIsUpdate(bool $isUpdate): self
-    {
-        Deprecation::removed(
-            'InputFieldDescriptor::withIsUpdate()',
-            'Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true).',
-        );
-
-        return $this->with(isUpdate: $isUpdate);
     }
 
     public function hasDefaultValue(): bool

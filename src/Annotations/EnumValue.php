@@ -13,7 +13,7 @@ use function class_alias;
  *
  * Applied to cases of a PHP 8.1+ native enum exposed as a GraphQL enum type, this attribute
  * provides the schema description and deprecation reason for that value without relying on
- * docblock parsing — mirroring the explicit {@see Type::$description} and
+ * docblock parsing, mirroring the explicit {@see Type::$description} and
  * {@see Field::$description} pattern that the rest of the attribute system uses.
  *
  * The attribute is named after the GraphQL specification's term for an enum member ("enum
@@ -33,7 +33,7 @@ use function class_alias;
  *     #[EnumValue(deprecationReason: 'Use NonFiction::Essay instead.')]
  *     case Essay = 'essay';
  *
- *     case Poetry = 'poetry'; // no explicit metadata — falls back to docblock
+ *     case Poetry = 'poetry'; // no #[EnumValue], so it is hidden from the schema
  * }
  * ```
  *

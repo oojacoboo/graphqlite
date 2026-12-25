@@ -65,7 +65,6 @@ although their PHP type refuses `null`:
 - A setter carrying `#[Field]` on an `#[Input]` class, when its parameter has a default. The setter isn't called when
   its field is omitted, so its default never becomes the GraphQL default. A type named with `#[UseInputType]` is
   published as written.
-- The fields of an `#[Input(update: true)]` type, which is deprecated.
 
 Wherever the GraphQL type is nullable and the PHP parameter or property isn't, an explicit `null` is refused with a
 GraphQL error naming the argument or field.

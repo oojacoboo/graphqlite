@@ -8,13 +8,14 @@ use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Input;
 
 #[Input]
-#[Input(name: 'FooBarUpdateInput', update: true)]
+#[Input(name: 'FooBarUpdateInput')]
 class FooBar
 {
     /**
      * Foo comment.
      */
     #[Field(description: 'Foo description.')]
+    #[Field(for: 'FooBarUpdateInput', description: 'Foo description.', inputType: 'String')]
     public string $foo;
 
     /**

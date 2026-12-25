@@ -54,7 +54,7 @@ Then, annotate the `Product` class to declare what fields are exposed to the Gra
 
 ```php
 #[Type]
-#[Input(update: true)]
+#[Input]
 class Product
 {
     #[Field]

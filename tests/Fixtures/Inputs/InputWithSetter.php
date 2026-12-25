@@ -8,7 +8,7 @@ use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Input;
 
 #[Input]
-#[Input(name: 'ForcedTypeInput', update: true)]
+#[Input(name: 'ForcedTypeInput')]
 class InputWithSetter
 {
     #[Field]

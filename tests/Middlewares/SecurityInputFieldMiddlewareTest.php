@@ -160,7 +160,6 @@ class SecurityInputFieldMiddlewareTest extends TestCase
                     resolver: $inputFieldDescriptor->getResolver(),
                     forConstructorHydration: false,
                     description: null,
-                    isUpdate: false,
                     hasDefaultValue: false,
                     defaultValue: null,
                 );

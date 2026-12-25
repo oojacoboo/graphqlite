@@ -152,8 +152,7 @@ There are 2 input types added to the `UserInput` class: `CreateUserInput` and `U
 - Field `age` is optional for both input types.
 
 For partial updates, write a separate input class whose optional fields are typed with `Undefined`, and apply only the
-values that are not `Undefined`. A plain PHP default would be published and overwrite what is stored. The `update: true`
-argument of `#[Input]` is deprecated and refused in GraphQLite 9.
+values that are not `Undefined`. A plain PHP default would be published and overwrite what is stored.
 
 ### Optional input fields
 

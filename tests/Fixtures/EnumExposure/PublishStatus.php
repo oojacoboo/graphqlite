@@ -7,10 +7,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure;
 use TheCodingMachine\GraphQLite\Annotations\EnumValue;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 
-/**
- * Partially-annotated enum: it carries #[EnumValue] on some cases, which puts it in opt-in mode.
- * Only the annotated cases must reach the schema; the unannotated internal cases stay hidden.
- */
+/** Only the cases with #[EnumValue] reach the schema; the internal ones stay hidden. */
 #[Type]
 enum PublishStatus: string
 {

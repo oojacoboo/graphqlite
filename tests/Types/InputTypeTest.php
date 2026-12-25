@@ -30,7 +30,7 @@ class InputTypeTest extends AbstractQueryProvider
 {
     public function testInputConfiguredCorrectly(): void
     {
-        $input = new InputType(FooBar::class, 'FooBarInput', 'Test', false, $this->getFieldsBuilder());
+        $input = new InputType(FooBar::class, 'FooBarInput', 'Test', $this->getFieldsBuilder());
         $input->freeze();
 
         $this->assertEquals('FooBarInput', $input->config['name']);
@@ -53,7 +53,7 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testInputConfiguredCorrectlyWithTypedProperties(): void
     {
-        $input = new InputType(TypedFooBar::class, 'TypedFooBarInput', 'Test', false, $this->getFieldsBuilder());
+        $input = new InputType(TypedFooBar::class, 'TypedFooBarInput', 'Test', $this->getFieldsBuilder());
         $input->freeze();
 
         $fields = $input->getFields();
@@ -69,9 +69,9 @@ class InputTypeTest extends AbstractQueryProvider
         $this->assertInstanceOf(IntType::class, $fields['bar']->getType());
     }
 
-    public function testUpdateInputConfiguredCorrectly(): void
+    public function testSecondInputConfiguredCorrectly(): void
     {
-        $input = new InputType(FooBar::class, 'FooBarUpdateInput', 'Test', true, $this->getFieldsBuilder());
+        $input = new InputType(FooBar::class, 'FooBarUpdateInput', 'Test', $this->getFieldsBuilder());
         $input->freeze();
 
         $this->assertEquals('FooBarUpdateInput', $input->config['name']);
@@ -83,14 +83,16 @@ class InputTypeTest extends AbstractQueryProvider
         $this->assertEquals('foo', $fields['foo']->config['name']);
         $this->assertEquals('Foo description.', $fields['foo']->config['description']);
         $this->assertArrayNotHasKey('defaultValue', $fields['foo']->config);
+        $this->assertInstanceOf(StringType::class, $fields['foo']->getType());
 
         $this->assertEquals('bar', $fields['bar']->config['name']);
         $this->assertEquals('Bar comment.', $fields['bar']->config['description']);
-        $this->assertArrayNotHasKey('defaultValue', $fields['foo']->config);
+        $this->assertSame('bar', $fields['bar']->config['defaultValue']);
 
         $this->assertEquals('timestamp', $fields['timestamp']->config['name']);
         $this->assertEquals('', $fields['timestamp']->config['description']);
-        $this->assertArrayNotHasKey('defaultValue', $fields['timestamp']->config);
+        $this->assertArrayHasKey('defaultValue', $fields['timestamp']->config);
+        $this->assertNull($fields['timestamp']->config['defaultValue']);
     }
 
     public function testPassingInterfaceName(): void
@@ -98,7 +100,7 @@ class InputTypeTest extends AbstractQueryProvider
         $this->expectException(FailedResolvingInputType::class);
         $this->expectExceptionMessage("Class 'TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\InputInterface' annotated with @Input must be instantiable.");
 
-        new InputType(InputInterface::class, 'TestInput', null, false, $this->getFieldsBuilder());
+        new InputType(InputInterface::class, 'TestInput', null, $this->getFieldsBuilder());
     }
 
     public function testInputCannotBeDecorator(): void
@@ -106,13 +108,13 @@ class InputTypeTest extends AbstractQueryProvider
         $this->expectException(FailedResolvingInputType::class);
         $this->expectExceptionMessage("Input type 'TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\FooBar' cannot be a decorator.");
 
-        $input = new InputType(FooBar::class, 'FooBarInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(FooBar::class, 'FooBarInput', null, $this->getFieldsBuilder());
         $input->decorate(function () {});
     }
 
     public function testResolvesCorrectlyWithRequiredConstructParam(): void
     {
-        $input = new InputType(FooBar::class, 'FooBarInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(FooBar::class, 'FooBarInput', null, $this->getFieldsBuilder());
         $input->freeze();
         $fields = $input->getFields();
         $args = ['foo' => 'Foo'];
@@ -128,7 +130,7 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testResolvesCorrectlyWithOnlyConstruct(): void
     {
-        $input = new InputType(TestOnlyConstruct::class, 'TestOnlyConstructInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(TestOnlyConstruct::class, 'TestOnlyConstructInput', null, $this->getFieldsBuilder());
         $input->freeze();
         $fields = $input->getFields();
         $args = [
@@ -154,7 +156,6 @@ class InputTypeTest extends AbstractQueryProvider
             TestConstructorAndProperties::class,
             'TestConstructorAndPropertiesInput',
             null,
-            false,
             $this->getFieldsBuilder(),
         );
         $input->freeze();
@@ -190,7 +191,6 @@ class InputTypeTest extends AbstractQueryProvider
             TestConstructorPromotedProperties::class,
             'TestConstructorPromotedPropertiesInput',
             null,
-            false,
             $this->createFactoryContext($this->getTestObjectTypeMapper(), authorizationService: $authorizationService)->fieldsBuilder,
         );
         $input->freeze();
@@ -216,7 +216,7 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testFailsResolvingFieldWithoutRequiredConstructParam(): void
     {
-        $input = new InputType(FooBar::class, 'FooBarInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(FooBar::class, 'FooBarInput', null, $this->getFieldsBuilder());
         $input->freeze();
         $fields = $input->getFields();
         $args = ['bar' => 'Bar'];
@@ -230,7 +230,7 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testSimpleSetterAnnotated(): void
     {
-        $input = new InputType(InputWithSetter::class, 'InputWithSetterInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(InputWithSetter::class, 'InputWithSetterInput', null, $this->getFieldsBuilder());
         $input->freeze();
         $fields = $input->getFields();
         $args = [
@@ -246,9 +246,9 @@ class InputTypeTest extends AbstractQueryProvider
         $this->assertEquals(200, $result->getBar());
     }
 
-    public function testForceInputTypeWithUpdate(): void
+    public function testInputTypeIsForcedOnSetter(): void
     {
-        $input = new InputType(InputWithSetter::class, 'ForcedTypeInput', null, true, $this->getFieldsBuilder());
+        $input = new InputType(InputWithSetter::class, 'ForcedTypeInput', null, $this->getFieldsBuilder());
         $input->freeze();
 
         $fields = $input->getFields();
@@ -257,7 +257,7 @@ class InputTypeTest extends AbstractQueryProvider
 
     public function testSetterIsCalledOnceAfterAssertValid(): void
     {
-        $input = new InputType(InputCountingSetterCalls::class, 'InputCountingSetterCallsInput', null, false, $this->getFieldsBuilder());
+        $input = new InputType(InputCountingSetterCalls::class, 'InputCountingSetterCallsInput', null, $this->getFieldsBuilder());
         $input->freeze();
         $input->getFields();
         $input->assertValid();

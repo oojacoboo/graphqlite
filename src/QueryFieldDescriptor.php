@@ -14,7 +14,6 @@ use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourcePropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\Cloneable;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A class that describes a field to be created.
@@ -114,26 +113,6 @@ class QueryFieldDescriptor
     public function withAddedDescriptionItem(string $item): self
     {
         return $this->with(descriptionItems: [...$this->descriptionItems, $item]);
-    }
-
-    /**
-     * Appends raw text to the description, on a new line
-     *
-     * @deprecated Use {@see withAddedDescriptionItem()}, which renders metadata as a list after the description.
-     *     Removed in GraphQLite 9.
-     */
-    public function withAddedDescriptionLines(string $description): self
-    {
-        Deprecation::once(
-            'QueryFieldDescriptor::withAddedDescriptionLines() is deprecated; use withAddedDescriptionItem() instead. '
-            . 'Removed in GraphQLite 9.',
-        );
-
-        if (! $this->description) {
-            return $this->withDescription($description);
-        }
-
-        return $this->withDescription($this->description . "\n" . $description);
     }
 
     public function getDeprecationReason(): string|null

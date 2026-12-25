@@ -24,7 +24,7 @@ final class GlobAnnotationsCache
      *        declaring class
      * @param array<string, array{0: string, 1:class-string<object>}> $decorators
      *        An array mapping a decorator method name to an input name / declaring class
-     * @param array<string, array{0: class-string<object>, 1: bool, 2: string|null, 3: bool}> $inputs
+     * @param array<string, array{0: class-string<object>, 1: bool, 2: string|null}> $inputs
      *        An array mapping an input type name to an input name / declaring class
      */
     public function __construct(
@@ -118,7 +118,7 @@ final class GlobAnnotationsCache
             inputs: [
                 ...$this->inputs,
                 // phpcs:ignore
-                $name => [$className, $input->isDefault(), $input->getDescription(), $input->isUpdate()],
+                $name => [$className, $input->isDefault(), $input->getDescription()],
             ],
         );
     }
@@ -126,7 +126,7 @@ final class GlobAnnotationsCache
     /**
      * Returns registered inputs.
      *
-     * @return array<string, array{0: class-string<object>, 1: bool, 2: string|null, 3: bool}>
+     * @return array<string, array{0: class-string<object>, 1: bool, 2: string|null}>
      */
     public function getInputs(): array
     {

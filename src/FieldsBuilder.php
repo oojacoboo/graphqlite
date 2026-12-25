@@ -278,7 +278,6 @@ class FieldsBuilder
 
     /**
      * @param class-string<object> $className
-     * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
      *
      * @return array<string,InputField>
      *
@@ -288,7 +287,7 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    public function getInputFields(string $className, string $inputName, bool $isUpdate = false): array
+    public function getInputFields(string $className, string $inputName): array
     {
         $refClass = new ReflectionClass($className);
         $this->noticeAccessAttributesOnClass($refClass);
@@ -323,7 +322,6 @@ class FieldsBuilder
                     false,
                     $defaultProperties,
                     $inputName,
-                    $isUpdate,
                 );
             } else {
                 $fields = $this->getInputFieldsByPropertyAnnotations(
@@ -333,7 +331,6 @@ class FieldsBuilder
                     Field::class,
                     $defaultProperties,
                     $inputName,
-                    $isUpdate,
                 );
             }
 
@@ -361,7 +358,7 @@ class FieldsBuilder
         // account as well.
         $parent = $refClass->getParentClass();
         if ($parent) {
-            $parentFields = $this->getInputFields($parent->getName(), $inputName, $isUpdate);
+            $parentFields = $this->getInputFields($parent->getName(), $inputName);
             $inputFields = array_merge($inputFields, array_diff_key($parentFields, $inputFields));
         }
 
@@ -1170,7 +1167,6 @@ class FieldsBuilder
         bool $injectSource,
         array $defaultProperties,
         string|null $typeName = null,
-        bool $isUpdate = false,
     ): array
     {
         $fields = [];
@@ -1219,7 +1215,7 @@ class FieldsBuilder
                 $type = $args[$name]->getType();
                 // A setter is not called when its field is omitted, so its PHP default never becomes the GraphQL
                 // default; a field whose setter has one can only be optional by being nullable.
-                if ($type instanceof NonNull && ($isUpdate || $this->isOptionalBySetterDefault($parameters, $name))) {
+                if ($type instanceof NonNull && $this->isOptionalBySetterDefault($parameters, $name)) {
                     $type = $type->getWrappedType();
                 }
             }
@@ -1243,9 +1239,6 @@ class FieldsBuilder
                 description: $description !== null ? trim($description) : null,
                 descriptionItems: $descriptionItems,
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refMethod),
-                isUpdate: $isUpdate,
-                hasDefaultValue: $isUpdate,
-                defaultValue: $parameter->getDefaultValue(),
             );
 
             $field = $this->buildInputField($inputFieldDescriptor);
@@ -1280,7 +1273,6 @@ class FieldsBuilder
         string $annotationName,
         array $defaultProperties,
         string|null $typeName = null,
-        bool $isUpdate = false,
     ): array
     {
         $fields = [];
@@ -1309,7 +1301,6 @@ class FieldsBuilder
                 $name,
                 $inputType,
                 $defaultProperties[$refProperty->getName()] ?? null,
-                $isUpdate ? true : null,
                 $hasDefaultValue,
                 $this->hydrationAcceptsNull($refClass, $refProperty, $constructorParameter),
             );
@@ -1320,10 +1311,6 @@ class FieldsBuilder
             );
 
             $type = $inputProperty->getType();
-            if (! $inputType && $isUpdate && $type instanceof NonNull) {
-                $type = $type->getWrappedType();
-            }
-            assert($type instanceof InputType);
 
             $descriptionItems = $inputProperty->acceptsUndefined() && ! $type instanceof NonNull
                 ? $this->descriptionResolver->describeUndefined($inputProperty->refusesNull())
@@ -1348,7 +1335,6 @@ class FieldsBuilder
                 description: $description !== null ? trim($description) : null,
                 descriptionItems: $descriptionItems,
                 middlewareAnnotations: $this->annotationReader->getMiddlewareAnnotations($refProperty),
-                isUpdate: $isUpdate,
                 hasDefaultValue: $inputProperty->hasDefaultValue(),
                 defaultValue: $inputProperty->getDefaultValue(),
                 // Otherwise an omitted field leaves the property uninitialized, or the constructor without its argument

@@ -21,13 +21,11 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionDuplicate\Book as Dupl
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems\AudienceFieldMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems\AudienceInputFieldMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems\BookController;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionLegacyEnum\Era;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\UndefinedDescription\UndefinedDescriptionController;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function array_column;
@@ -129,56 +127,13 @@ class DescriptionTest extends TestCase
         $this->assertSame('Fiction works including novels and short stories.', $fictionValue->description);
     }
 
-    public function testEnumWithZeroEnumValueAttributesTriggersDeprecation(): void
-    {
-        Deprecation::forget();
-        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionLegacyEnum\Era" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
-
-        $schema = $this->buildSchema(Era::class);
-        // Force enum resolution — types are lazy-mapped until referenced.
-        $schema->getType('Era');
-    }
-
-    public function testEnumWithPartialEnumValueAttributesIsSilent(): void
-    {
-        // Genre has #[EnumValue] on Fiction and Poetry but not NonFiction. Partial annotation is
-        // deliberately OK: leaving a case unannotated is the mechanism for hiding it from the
-        // public schema after the future default flip, and therefore must not itself produce an
-        // advisory. Asserting no deprecation here locks that contract in.
-        Deprecation::forget();
-        $captured = [];
-        set_error_handler(
-            static function (int $errno, string $errstr) use (&$captured): bool {
-                if ($errno === E_USER_DEPRECATED && str_contains($errstr, 'EnumValue')) {
-                    $captured[] = $errstr;
-
-                    return true;
-                }
-
-                return false;
-            },
-            E_USER_DEPRECATED,
-        );
-
-        try {
-            $schema = $this->buildSchema(Book::class);
-            $schema->getType('Genre');
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertSame([], $captured, 'Partial #[EnumValue] annotation must not trigger the advisory notice.');
-    }
-
-    public function testUnannotatedCaseIsHiddenInOptInMode(): void
+    public function testUnannotatedCaseIsHidden(): void
     {
         $schema = $this->buildSchema(Book::class);
 
         $genreType = $schema->getType('Genre');
 
-        // Genre carries #[EnumValue] on Fiction and Poetry, which puts it in opt-in mode. The
-        // NonFiction case has no #[EnumValue] attribute, so it is now hidden from the schema
-        // entirely rather than falling back to its docblock description.
+        // NonFiction has no #[EnumValue].
         $this->assertNull($genreType->getValue('NonFiction'));
 
         $exposedNames = array_map(static fn ($value) => $value->name, $genreType->getValues());
@@ -206,7 +161,7 @@ class DescriptionTest extends TestCase
             $genreType->getValue('Fiction')->description,
         );
 
-        // NonFiction is unannotated, so opt-in mode hides it regardless of the docblock toggle.
+        // NonFiction is unannotated, so it is hidden regardless of the docblock toggle.
         $this->assertNull($genreType->getValue('NonFiction'));
     }
 

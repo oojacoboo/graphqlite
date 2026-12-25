@@ -24,9 +24,9 @@ class GlobTypeMapperCache
     private array $mapInputNameToFactory = [];
     /** @var array<string,array<int, array{0: class-string<object>, 1: string}>> Maps a GraphQL type name to one or many decorators (with the @Decorator annotation) */
     private array $mapInputNameToDecorator = [];
-    /** @var array<class-string<object>,array{0: class-string<object>, 1: string, 2: string|null, 3: bool}> Maps a domain class to the input */
+    /** @var array<class-string<object>,array{0: class-string<object>, 1: string, 2: string|null}> Maps a domain class to the input */
     private array $mapClassToInput = [];
-    /** @var array<string,array{0: class-string<object>, 1: string|null, 2: bool}> Maps a GraphQL type name to the input */
+    /** @var array<string,array{0: class-string<object>, 1: string|null}> Maps a GraphQL type name to the input */
     private array $mapNameToInput = [];
 
     /**
@@ -76,20 +76,20 @@ class GlobTypeMapperCache
             $this->mapInputNameToFactory[$inputName] = $refArray;
         }
 
-        foreach ($globAnnotationsCache->getInputs() as $inputName => [$inputClassName, $isDefault, $description, $isUpdate]) {
+        foreach ($globAnnotationsCache->getInputs() as $inputName => [$inputClassName, $isDefault, $description]) {
             if ($isDefault) {
                 if (isset($this->mapClassToInput[$inputClassName])) {
                     throw DuplicateMappingException::createForDefaultInput($className);
                 }
 
-                $this->mapClassToInput[$inputClassName] = [$className, $inputName, $description, $isUpdate];
+                $this->mapClassToInput[$inputClassName] = [$className, $inputName, $description];
             }
 
             if (isset($this->mapNameToInput[$inputName])) {
                 throw DuplicateMappingException::createForTwoInputs($inputName, $this->mapNameToInput[$inputName][0], $inputClassName);
             }
 
-            $this->mapNameToInput[$inputName] = [$inputClassName, $description, $isUpdate];
+            $this->mapNameToInput[$inputName] = [$inputClassName, $description];
         }
 
         foreach ($globAnnotationsCache->getDecorators() as $methodName => [$inputName, $declaringClass]) {
@@ -137,13 +137,13 @@ class GlobTypeMapperCache
         return $this->mapClassToFactory[$className] ?? null;
     }
 
-    /** @return array{0: class-string<object>, 1: string|null, 2: bool}|null */
+    /** @return array{0: class-string<object>, 1: string|null}|null */
     public function getInputByGraphQLInputTypeName(string $graphqlTypeName): array|null
     {
         return $this->mapNameToInput[$graphqlTypeName] ?? null;
     }
 
-    /** @return array{0: class-string<object>, 1: string, 2: string|null, 3: bool}|null */
+    /** @return array{0: class-string<object>, 1: string, 2: string|null}|null */
     public function getInputByObjectClass(string $className): array|null
     {
         return $this->mapClassToInput[$className] ?? null;

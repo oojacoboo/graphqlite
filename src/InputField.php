@@ -44,7 +44,6 @@ final class InputField extends InputObjectField
         callable $resolver,
         private bool $forConstructorHydration,
         string|null $description,
-        bool $isUpdate,
         bool $hasDefaultValue,
         mixed $defaultValue,
         private readonly bool $undefinedWhenOmitted = false,
@@ -55,7 +54,7 @@ final class InputField extends InputObjectField
             'description' => $description,
         ];
 
-        if (! (! $hasDefaultValue || $isUpdate)) {
+        if ($hasDefaultValue) {
             $config['defaultValue'] = $defaultValue;
         }
 
@@ -161,7 +160,6 @@ final class InputField extends InputObjectField
             $fieldDescriptor->getResolver(),
             $fieldDescriptor->isForConstructorHydration(),
             DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->isUpdate(),
             $fieldDescriptor->hasDefaultValue(),
             $fieldDescriptor->getDefaultValue(),
             $fieldDescriptor->isUndefinedWhenOmitted(),

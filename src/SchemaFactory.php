@@ -239,38 +239,6 @@ class SchemaFactory
     }
 
     /**
-     * Registers a namespace that can contain GraphQL controllers.
-     *
-     * @deprecated Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace().
-     *     Removed in GraphQLite 9.
-     */
-    public function addControllerNamespace(string $namespace): self
-    {
-        Deprecation::once(
-            'Using SchemaFactory::addControllerNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in '
-            . 'GraphQLite 9.',
-        );
-
-        return $this->addNamespace($namespace);
-    }
-
-    /**
-     * Registers a namespace that can contain GraphQL types.
-     *
-     * @deprecated Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace().
-     *     Removed in GraphQLite 9.
-     */
-    public function addTypeNamespace(string $namespace): self
-    {
-        Deprecation::once(
-            'Using SchemaFactory::addTypeNamespace() is deprecated in favor of SchemaFactory::addNamespace(). Removed in '
-            . 'GraphQLite 9.',
-        );
-
-        return $this->addNamespace($namespace);
-    }
-
-    /**
      * Registers a namespace that can contain GraphQL types or controllers.
      */
     public function addNamespace(string $namespace): self
@@ -406,20 +374,6 @@ class SchemaFactory
         $this->finder = $finder;
 
         return $this;
-    }
-
-    /**
-     * @deprecated setGlobTTL(null) or setGlobTTL(0) is equivalent to prodMode(), and any other values are equivalent to
-     *     devMode(). Removed in GraphQLite 9.
-     */
-    public function setGlobTTL(int|null $globTTL): self
-    {
-        Deprecation::once(
-            'Using SchemaFactory::setGlobTTL() is deprecated in favor of SchemaFactory::devMode() and SchemaFactory::prodMode(). '
-            . 'Removed in GraphQLite 9.',
-        );
-
-        return $globTTL ? $this->devMode() : $this->prodMode();
     }
 
     /**

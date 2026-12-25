@@ -588,25 +588,25 @@ input UpdateArticleInput {
 }
 
 input UpdatePostInput {
-  ""
+  "- May be omitted; null is not accepted."
   title: String
 
-  ""
+  "- May be omitted; null is not accepted."
   publishedAt: DateTime
 
-  ""
+  "- May be omitted; null is accepted."
   comment: String
 
-  ""
+  "- May be omitted; null is accepted."
   summary: String
 
-  ""
+  "- May be omitted; null is accepted."
   author: ContactInput
 
-  ""
+  "- May be omitted; null is not accepted."
   views: Int
 
-  ""
+  "- May be omitted; null is accepted."
   inaccessible: String
 }
 

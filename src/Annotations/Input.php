@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
@@ -27,30 +28,22 @@ class Input implements TypeInterface
 
     private string|null $description = null;
 
-    private bool $update;
-
     /** @param mixed[] $attributes */
     public function __construct(
         array $attributes = [],
         string|null $name = null,
         bool|null $default = null,
         string|null $description = null,
-        bool|null $update = null,
     ) {
-        if ($update !== null || array_key_exists('update', $attributes)) {
-            Deprecation::once(! ($update ?? $attributes['update'])
-                ? '#[Input(update: false)] is deprecated and refused in GraphQLite 9. Remove it; false is the default.'
-                : '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional '
-                    . 'fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not '
-                    . 'Undefined. A plain PHP default would be published and overwrite what is stored.');
+        if (array_key_exists('update', $attributes)) {
+            throw new GraphQLRuntimeException('#[Input(update: ...)] was removed in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed T|Undefined.');
         }
 
-        Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description'], refused: ['update']);
+        Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description']);
 
         $this->name = $name ?? $attributes['name'] ?? null;
         $this->default = $default ?? $attributes['default'] ?? $this->name === null;
         $this->description = $description ?? $attributes['description'] ?? null;
-        $this->update = $update ?? $attributes['update'] ?? false;
     }
 
     /**
@@ -101,17 +94,6 @@ class Input implements TypeInterface
     public function getDescription(): string|null
     {
         return $this->description;
-    }
-
-    /**
-     * Returns true if this type should behave as update resource.
-     * Such input type has all fields optional and without default value in the documentation.
-     *
-     * @deprecated Look at the types of the fields. Removed in GraphQLite 9.
-     */
-    public function isUpdate(): bool
-    {
-        return $this->update;
     }
 
     /**

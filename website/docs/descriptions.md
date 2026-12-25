@@ -155,15 +155,9 @@ is an enum value.
 
 ### Schema exposure
 
-`#[EnumValue]` also controls which cases appear in the schema, following the same opt-in model
-as `#[Field]` on classes:
-
-- **Opt-in mode**: as soon as **any** case of a `#[Type]`-mapped enum carries `#[EnumValue]`,
-  only the annotated cases are exposed; every case without the attribute is hidden. In the
-  `Genre` example above, `NonFiction` has no `#[EnumValue]`, so it does not appear in the schema.
-- **Legacy mode**: a mapped enum with **zero** `#[EnumValue]` attributes keeps every case
-  exposed, and GraphQLite emits a deprecation notice recommending you annotate the cases you
-  want exposed. GraphQLite 9 refuses such an enum. (Partial annotation triggers no notice; it is the supported way to hide a case.)
+`#[EnumValue]` also controls which cases appear in the schema, as `#[Field]` does for the members of a
+class: only the cases with the attribute are exposed. In the `Genre` example above, `NonFiction` has no
+`#[EnumValue]`, so it does not appear in the schema. An enum without the attribute on any case is refused.
 
 Add `#[EnumValue]` to every case you want in the public schema; omit it only from cases you want
 hidden, such as internal values that should never reach API consumers.

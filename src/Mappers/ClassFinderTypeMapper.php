@@ -59,7 +59,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     {
         $this->globTypeMapperCache ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
-            'classToAnnotations',
+            'classToTypesAndInputs',
             function (ReflectionClass $refClass): GlobAnnotationsCache|null {
                 if ($refClass->isEnum()) {
                     return null;
@@ -285,8 +285,8 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
 
         $input = $this->getMaps()->getInputByObjectClass($className);
         if ($input !== null) {
-            [$className, $typeName, $description, $isUpdate] = $input;
-            return $this->inputTypeGenerator->mapInput($className, $typeName, $description, $isUpdate);
+            [$className, $typeName, $description] = $input;
+            return $this->inputTypeGenerator->mapInput($className, $typeName, $description);
         }
 
         throw CannotMapTypeException::createForInputType($className);
@@ -317,8 +317,8 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
 
         $input = $this->getMaps()->getInputByGraphQLInputTypeName($typeName);
         if ($input !== null) {
-            [$className, $description, $isUpdate] = $input;
-            return $this->inputTypeGenerator->mapInput($className, $typeName, $description, $isUpdate);
+            [$className, $description] = $input;
+            return $this->inputTypeGenerator->mapInput($className, $typeName, $description);
         }
 
         throw CannotMapTypeException::createForName($typeName);

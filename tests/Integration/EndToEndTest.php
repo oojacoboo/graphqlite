@@ -2103,7 +2103,7 @@ class EndToEndTest extends IntegrationTestCase
         );
 
         $this->expectException(AccessPropertyException::class);
-        $this->expectExceptionMessage("Could not set value for property 'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Post::inaccessible'. Either make the property public or add a public setter for it like this: 'setInaccessible'");
+        $this->expectExceptionMessage("Could not set value for property 'TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\UpdatePostInput::inaccessible'. Either make the property public or add a public setter for it like this: 'setInaccessible'");
         $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
     }
 

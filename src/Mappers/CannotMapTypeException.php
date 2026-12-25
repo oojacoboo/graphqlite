@@ -20,6 +20,7 @@ use phpDocumentor\Reflection\Types\Object_;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\ExtendType;
+use UnitEnum;
 
 use function array_map;
 use function assert;
@@ -45,6 +46,12 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     public static function createForName(string $name): self
     {
         return new self('cannot find GraphQL type "' . $name . '". Check your TypeMapper configuration.');
+    }
+
+    /** @param class-string<UnitEnum> $enumClass */
+    public static function createForEnumWithoutValues(string $enumClass): self
+    {
+        return new self('cannot map enum "' . $enumClass . '": none of its cases has #[EnumValue]. Add it to every case you want in the schema.');
     }
 
     public static function createForParseError(Error $error): self
