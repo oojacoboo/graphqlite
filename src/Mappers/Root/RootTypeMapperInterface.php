@@ -26,8 +26,9 @@ use ReflectionProperty;
 interface RootTypeMapperInterface
 {
     /**
-     * @param (OutputType&GraphQLType)|null $subType The type of the items when $type is an iterable class whose docblock
-     *     also names an array, as in `Connection|User[]`. Class type mappers don't get it.
+     * @param (OutputType&GraphQLType)|null $subType The type of the items when $type is a class whose docblock names them:
+     *     an iterable class next to an array, as in `Connection|User[]`, or any other generic class, as in `Page<User>`.
+     *     Class type mappers don't get it.
      */
     public function toGraphQLOutputType(Type $type, OutputType|null $subType, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): OutputType&GraphQLType;
 

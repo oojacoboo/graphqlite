@@ -21,8 +21,7 @@ graph TD;
   classDef custom fill:#cfc,stroke:#7a7,stroke-width:2px,stroke-dasharray: 5, 5;
   subgraph RootTypeMapperInterface
     NullableTypeMapperAdapter-->CompoundTypeMapper
-    IteratorTypeMapper-->YourCustomRootTypeMapper
-    CompoundTypeMapper-->IteratorTypeMapper
+    CompoundTypeMapper-->YourCustomRootTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
     EnumTypeMapper-->PorpaginasTypeMapper
     PorpaginasTypeMapper-->BaseTypeMapper
@@ -58,12 +57,11 @@ If you want to write a custom type mapper that needs access to annotations, it n
 
 GraphQLite provides these classes implementing `RootTypeMapperInterface`:
 
-- `NullableTypeMapperAdapter`: a type mapper in charge of making GraphQL types non-nullable if the PHP type is non-nullable
-- `IteratorTypeMapper`: a type mapper in charge of iterable types (for instance: `MyIterator|User[]`)
-- `CompoundTypeMapper`: a type mapper in charge of union types
+- `NullableTypeMapperAdapter`: makes GraphQL types non-nullable if the PHP type is non-nullable. Also maps `void` and the return type of a `Closure`, and reads `Undefined` as null in inputs
+- `CompoundTypeMapper`: maps types with several members, which are union types or an iterable class with its items (for instance: `MyIterator|User[]`)
 - `EnumTypeMapper`: maps PHP native enums to GraphQL enum types
 - `PorpaginasTypeMapper`: maps a class implementing the Porpaginas `Result` interface to a [paginated type](pagination.mdx), unless the class has a type of its own
-- `BaseTypeMapper`: maps scalar types and lists. Passes the control to the "recursive type mappers" if an object is encountered.
+- `BaseTypeMapper`: maps scalar types and lists, including generic iterable classes such as `ArrayObject<int, User>`. Passes the control to the "recursive type mappers" if an object is encountered.
 - `FinalRootTypeMapper`: the last type mapper of the chain, used to throw error if no other type mapper managed to handle the type.
 
 Type mappers are organized in a chain; each type-mapper is responsible for calling the next type mapper.
@@ -73,8 +71,7 @@ graph TD;
   classDef custom fill:#cfc,stroke:#7a7,stroke-width:2px,stroke-dasharray: 5, 5;
   subgraph RootTypeMapperInterface
     NullableTypeMapperAdapter-->CompoundTypeMapper
-    CompoundTypeMapper-->IteratorTypeMapper
-    IteratorTypeMapper-->YourCustomRootTypeMapper
+    CompoundTypeMapper-->YourCustomRootTypeMapper
     YourCustomRootTypeMapper-->EnumTypeMapper
     EnumTypeMapper-->PorpaginasTypeMapper
     PorpaginasTypeMapper-->BaseTypeMapper
@@ -102,8 +99,9 @@ A type mapper that also adds fields to the types of other mappers, or decorates 
 [`TypeExtenderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeExtenderInterface.php)
 as well. All such type mappers are called for each type, and return without doing anything when nothing applies.
 
-Class type mappers do not know the item type of an iterable class, such as `User` in `Connection|User[]`. Write a root type
-mapper when you need it: it gets the item type as `$subType`.
+Class type mappers do not know the item type of a class, such as `User` in `Connection|User[]` or in `Connection<User>`. Write a
+root type mapper when you need it. It gets the class as `$type` and the item type as `$subType`, except for `Connection<User>` with
+an iterable `Connection`: that arrives as the generic type itself.
 
 GraphQLite provides 3 default implementations:
 

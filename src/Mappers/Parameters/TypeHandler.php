@@ -42,7 +42,6 @@ use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\NullableTypeMapperAdapter;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
-use TheCodingMachine\GraphQLite\Mappers\Root\UndefinedTypeMapper;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
@@ -257,10 +256,10 @@ class TypeHandler implements ParameterHandlerInterface
     {
         $nativeType = $phpdocType instanceof Nullable ? $phpdocType->getActualType() : $phpdocType;
         if ($nativeType instanceof Mixed_ && $docBlockType !== null) {
-            return UndefinedTypeMapper::containsUndefined($docBlockType);
+            return NullableTypeMapperAdapter::containsUndefined($docBlockType);
         }
 
-        return UndefinedTypeMapper::containsUndefined($phpdocType);
+        return NullableTypeMapperAdapter::containsUndefined($phpdocType);
     }
 
     private function getParameterDescriptionFromDocBlock(DocBlock $docBlock, ReflectionParameter $parameter): string|null
@@ -388,9 +387,9 @@ class TypeHandler implements ParameterHandlerInterface
         }
         $innerType = $type instanceof Nullable ? $type->getActualType() : $type;
 
-        if ($innerType instanceof Compound && UndefinedTypeMapper::containsUndefined($innerType)) {
+        if ($innerType instanceof Compound && NullableTypeMapperAdapter::containsUndefined($innerType)) {
             $innerType = NullableTypeMapperAdapter::getNonNullableType(
-                UndefinedTypeMapper::replaceUndefinedWith($innerType),
+                NullableTypeMapperAdapter::replaceUndefinedWith($innerType),
             ) ?? $innerType;
         }
 

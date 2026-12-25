@@ -56,7 +56,7 @@ input ArticleSortInput {
 }
 
 type Blog {
-  author: User
+  author: User!
   id: ID!
   posts: [PostInterface!]!
   subBlogs: [Blog!]!

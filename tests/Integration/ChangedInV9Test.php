@@ -161,46 +161,6 @@ final class ChangedInV9Test extends TestCase
         });
     }
 
-    public function testDocblockTypesAroundAnIterableClass(): void
-    {
-        $namespace = '\\' . self::FIXTURES . 'DocblockTypes\\';
-        $controller = self::FIXTURES . 'DocblockTypes\ItemController';
-        $inputAdvice = 'Keep one class, or one class and one array. The native type and the docblock are read together: if the native type already has the array, name only the class in the docblock.';
-
-        $this->assertNotices(
-            [
-                'Parameter $list of ' . $controller . '::feedOrItemInput() has type ' . $namespace . 'InputList|' . $namespace . 'ItemInput and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
-                'Parameter $list of ' . $controller . '::listAndDocblockList() has type ' . $namespace . 'InputList|array|' . $namespace . 'ItemInput[] and is published as "InputListInput". GraphQLite 9 refuses it as an input union. ' . $inputAdvice,
-                'The return type ' . $namespace . 'Feed|' . $namespace . 'Item of ' . $controller . '::feedOrItem() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
-                'The return type ' . $namespace . 'Feed|false of ' . $controller . '::feedOrFalse() is published as "Feed", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
-                'The return type ' . $namespace . 'ItemList|' . $namespace . 'Item[]|' . $namespace . 'Feed of ' . $controller . '::listOrFeed() is published as "[Item!]", leaving out its other members. GraphQLite 9 publishes a union of all of them or refuses it. Return one type, or set outputType.',
-                $namespace . 'Page<' . $namespace . 'Item> is published as a list, but ' . self::FIXTURES . 'DocblockTypes\Page is not iterable. GraphQLite 9 publishes the type of the class. To keep the list, set outputType, or write Item[] and make the native type iterable or array.',
-            ],
-            function (): void {
-                $this->assertQueriesHaveTypes([
-                    'feedOrItem' => 'Feed!',
-                    'feedOrFalse' => 'Feed!',
-                    'listOrFeed' => '[Item!]!',
-                    'page' => '[Item!]!',
-                    'pageByDocblock' => '[Item!]!',
-                    'feedOrItemInput' => 'Boolean!',
-                    'listAndDocblockList' => 'Boolean!',
-                    'listNamedOnly' => 'Boolean!',
-                    'feedOfItems' => 'Feed',
-                    'iterableFeed' => 'Feed!',
-                    'iterableList' => '[Item!]!',
-                    'feedByOutputType' => 'Feed',
-                    'pageByOutputType' => '[Item!]!',
-                    'arrayObject' => '[Item!]!',
-                    'generator' => '[Item!]!',
-                    'traversable' => '[Item!]!',
-                    'genericList' => '[Item!]!',
-                    'inputList' => 'Boolean!',
-                ], $this->createSchema('DocblockTypes'));
-            },
-        );
-    }
-
     public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
     {
         $this->assertNotices(

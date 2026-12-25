@@ -15,11 +15,8 @@ parameters:
            paths:
                - src/Mappers/Parameters/TypeHandler.php
                - src/Mappers/Root/BaseTypeMapper.php
+               - src/Mappers/Root/CompoundTypeMapper.php
                - src/Mappers/Root/PorpaginasTypeMapper.php
-        -
-           message: '#phpDocumentor\\Reflection\\PseudoTypes\\Generic#'
-           identifier: class.notFound
-           path: src/Mappers/Root/IteratorTypeMapper.php
         - "#PHPDoc tag \\@throws with type Psr\\\\Container\\\\ContainerExceptionInterface is not subtype of Throwable#"
         - "#Parameter .* of class ReflectionMethod constructor expects string(\\|null)?, object\\|string given.#"
         - "#PHPDoc tag @throws with type Psr\\\\SimpleCache\\\\InvalidArgumentException is not subtype of Throwable#"
@@ -28,12 +25,6 @@ parameters:
         -
            message: '#Parameter .* of class GraphQL\\Error\\Error constructor expects#'
            path: src/Exceptions/WebonyxErrorHandler.php
-        -
-           message: '#Thrown exceptions in a catch block must bundle the previous exception#'
-           path: src/Mappers/Root/IteratorTypeMapper.php
-        -
-           message: '#Parameter \#2 \$subType of method .* expects#'
-           path: src/Mappers/Root/IteratorTypeMapper.php
         -
            message: '#Unreachable statement - code above always terminates.#'
            path: src/Http/WebonyxGraphqlMiddleware.php

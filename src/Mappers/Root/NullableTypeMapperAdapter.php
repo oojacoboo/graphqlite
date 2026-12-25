@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers\Root;
 
+use Closure;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\NonNull;
@@ -12,25 +13,31 @@ use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type as GraphQLType;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
+use phpDocumentor\Reflection\Types\Callable_;
 use phpDocumentor\Reflection\Types\Compound;
 use phpDocumentor\Reflection\Types\Null_;
 use phpDocumentor\Reflection\Types\Nullable;
+use phpDocumentor\Reflection\Types\Object_;
+use phpDocumentor\Reflection\Types\Void_;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputObjectType;
+use TheCodingMachine\GraphQLite\Types\VoidType;
+use TheCodingMachine\GraphQLite\Undefined;
 
 use function array_filter;
 use function array_map;
 use function array_values;
 use function count;
 use function iterator_to_array;
+use function ltrim;
 
-/**
- * This root type mapper wraps types as "non nullable" if the corresponding PHPDoc type doesn't allow null.
- */
+/** The first root type mapper: takes null, void, closures and {@see Undefined} out of a type, and makes a type without null non-null */
 class NullableTypeMapperAdapter implements RootTypeMapperInterface
 {
+    private static VoidType $voidType;
+
     public function __construct(
         private readonly RootTypeMapperInterface $next,
     )
@@ -39,15 +46,21 @@ class NullableTypeMapperAdapter implements RootTypeMapperInterface
 
     public function toGraphQLOutputType(Type $type, OutputType|GraphQLType|null $subType, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): OutputType&GraphQLType
     {
-        // Let's check a "null" value in the docblock
         $isNullable = $this->isNullable($type);
+        $type = self::getNonNullableType($type) ?? throw CannotMapTypeException::createForNull();
 
-        if ($isNullable) {
-            $nonNullableType = self::getNonNullableType($type);
-            if ($nonNullableType === null) {
-                throw CannotMapTypeException::createForNull();
-            }
-            $type = $nonNullableType;
+        // Any string may name a function, so a returned string could not be told from a callable
+        if ($type instanceof Callable_) {
+            throw CannotMapTypeException::createForUnexpectedCallable();
+        }
+
+        if ($type instanceof Void_) {
+            return self::getVoidType();
+        }
+
+        $returnType = self::getClosureReturnType($type);
+        if ($returnType !== null) {
+            return $this->toGraphQLOutputType($isNullable ? new Nullable($returnType) : $returnType, null, $reflector, $docBlockObj);
         }
 
         $graphQlType = $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);
@@ -65,15 +78,16 @@ class NullableTypeMapperAdapter implements RootTypeMapperInterface
 
     public function toGraphQLInputType(Type $type, InputType|null $subType, string $argumentName, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): InputType&GraphQLType
     {
-        // Let's check a "null" value in the docblock
+        $type = self::replaceUndefinedWith($type);
         $isNullable = $this->isNullable($type);
+        $type = self::getNonNullableType($type) ?? throw CannotMapTypeException::createForNull();
 
-        if ($isNullable) {
-            $nonNullableType = self::getNonNullableType($type);
-            if ($nonNullableType === null) {
-                throw CannotMapTypeException::createForNull();
-            }
-            $type = $nonNullableType;
+        if ($type instanceof Void_) {
+            throw CannotMapTypeException::mustBeOutputType(self::getVoidType()->name);
+        }
+
+        if ($type instanceof Callable_) {
+            throw CannotMapTypeException::createForClosureAsInput();
         }
 
         $graphQlType = $this->next->toGraphQLInputType($type, $subType, $argumentName, $reflector, $docBlockObj);
@@ -99,7 +113,39 @@ class NullableTypeMapperAdapter implements RootTypeMapperInterface
      */
     public function mapNameToType(string $typeName): NamedType&GraphQLType
     {
-        return $this->next->mapNameToType($typeName);
+        return $typeName === self::getVoidType()->name ? self::getVoidType() : $this->next->mapNameToType($typeName);
+    }
+
+    private static function getVoidType(): VoidType
+    {
+        return self::$voidType ??= new VoidType();
+    }
+
+    /** What a closure such as `Closure(): Item` returns, or null when the type is not one closure */
+    private static function getClosureReturnType(Type $type): Type|null
+    {
+        $members = $type instanceof Compound ? iterator_to_array($type) : [$type];
+        $isClosure = false;
+        $signature = null;
+        foreach ($members as $member) {
+            if ($member instanceof Callable_) {
+                $signature = $member;
+            } elseif ($member instanceof Object_ && (string) $member->getFqsen() === '\\' . Closure::class) {
+                $isClosure = true;
+            }
+        }
+
+        // The native type gives the class and the docblock the signature; with a third member it is a union
+        if (! $isClosure || count($members) > 2) {
+            return null;
+        }
+
+        $returnType = $signature?->getReturnType() ?? throw CannotMapTypeException::createForMissingClosureReturnType();
+        if ($signature->getParameters()) {
+            throw CannotMapTypeException::createForUnexpectedClosureParameters();
+        }
+
+        return $returnType;
     }
 
     private function isNullable(Type $docBlockTypeHint): bool
@@ -144,5 +190,32 @@ class NullableTypeMapperAdapter implements RootTypeMapperInterface
         }
 
         return $type;
+    }
+
+    /**
+     * Replaces types like this: `int|Undefined` to `int|null`
+     */
+    public static function replaceUndefinedWith(Type $type, Type $replaceWith = new Null_()): Type
+    {
+        if ($type instanceof Object_ && ltrim((string) $type->getFqsen(), '\\') === Undefined::class) {
+            return $replaceWith;
+        }
+
+        if ($type instanceof Nullable) {
+            return new Nullable(self::replaceUndefinedWith($type->getActualType(), $replaceWith));
+        }
+
+        if ($type instanceof Compound) {
+            $types = array_map(static fn (Type $type) => self::replaceUndefinedWith($type, $replaceWith), iterator_to_array($type));
+
+            return new Compound(array_values($types));
+        }
+
+        return $type;
+    }
+
+    public static function containsUndefined(Type $type): bool
+    {
+        return (string) $type !== (string) self::replaceUndefinedWith($type);
     }
 }
