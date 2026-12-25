@@ -16,9 +16,9 @@ use Psr\SimpleCache\CacheInterface;
 use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
-use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
+use TheCodingMachine\GraphQLite\Cache\KeyCheckedCache;
 use TheCodingMachine\GraphQLite\Cache\ModificationTimes;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
@@ -423,7 +423,7 @@ class SchemaFactory
     {
         // 1. The shared services
         $cacheAdapter = new Psr16Adapter($this->cache, $this->cachePrefix());
-        $cache = new Psr16Cache($cacheAdapter);
+        $cache = new KeyCheckedCache($cacheAdapter);
         $modificationTimes = new ModificationTimes();
         $classFinder = $this->createClassFinder($cache, $modificationTimes);
         $classFinderComputedCache = $this->devMode ?
