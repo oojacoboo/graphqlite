@@ -11,6 +11,7 @@ use GraphQL\Type\Definition\Type;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -27,7 +28,6 @@ use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
-use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\Broken;
@@ -39,7 +39,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\Api
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExtension\Note;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Shared\InterfaceWithBrokenAttribute;
 
 use function array_map;
 use function basename;
@@ -55,7 +54,7 @@ use function spl_autoload_unregister;
  * Each fixture namespace also holds the nearest forms that mean the same in both, so the exact list of notices shows
  * that these stay silent.
  */
-final class ChangedInV9Test extends AbstractQueryProvider
+final class ChangedInV9Test extends TestCase
 {
     use CollectsDeprecations;
 
@@ -67,33 +66,6 @@ final class ChangedInV9Test extends AbstractQueryProvider
         foreach (glob(__DIR__ . '/../Fixtures/ChangedInV9/Attributes/A*.php') as $file) {
             class_exists(self::FIXTURES . 'Attributes\\' . basename($file, '.php'));
         }
-    }
-
-    public function testDirectivesOnAnInterface(): void
-    {
-        $this->assertNotices(
-            [
-                'Directive #[Marked] on interface ' . self::FIXTURES . 'InterfaceDirective\Shape is ignored, and refused in GraphQLite 9. Remove it, or put it on the classes that implement the interface.',
-                'Directive #[OneOf] on interface ' . self::FIXTURES . 'InterfaceDirective\Shape is ignored, and refused in GraphQLite 9. Remove it, or put it on the classes that implement the interface.',
-            ],
-            function (): void {
-                $schema = $this->createSchema('InterfaceDirective');
-
-                $this->assertSame(['shape' => ['area' => 4]], $this->query($schema, '{ shape { area } }'));
-            },
-        );
-    }
-
-    public function testAnInterfaceKeepsWorkingWithAnAttributeThatCannotBeLoaded(): void
-    {
-        // Built outside the closure, because its containers raise notices of their own.
-        $typeGenerator = $this->getTypeGenerator();
-
-        $this->assertNotices([], function () use ($typeGenerator): void {
-            $type = $typeGenerator->mapAnnotatedObject(InterfaceWithBrokenAttribute::class);
-
-            $this->assertSame('InterfaceWithBrokenAttribute', $type->name);
-        });
     }
 
     public function testSourceFieldOnAMethodThatIsNotPublic(): void

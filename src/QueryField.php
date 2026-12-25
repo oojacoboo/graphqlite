@@ -126,7 +126,7 @@ final class QueryField extends FieldDefinition
         return $type;
     }
 
-    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new QueryField($descriptor)` replaces this. */
+    /** In GraphQLite 9 `new QueryField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();
@@ -134,7 +134,7 @@ final class QueryField extends FieldDefinition
             $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
         }
 
-        return new self(
+        $field = new self(
             $fieldDescriptor->getName(),
             $fieldDescriptor->getType(),
             $arguments,
@@ -143,6 +143,10 @@ final class QueryField extends FieldDefinition
             DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
             $fieldDescriptor->getDeprecationReason(),
         );
+        $field->complexityFn = $fieldDescriptor->getComplexity();
+        $field->astNode = $fieldDescriptor->getAstNode();
+
+        return $field;
     }
 
     /**

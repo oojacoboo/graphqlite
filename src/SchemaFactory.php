@@ -24,6 +24,7 @@ use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
 use TheCodingMachine\GraphQLite\Cache\ModificationTimes;
 use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
+use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
@@ -57,19 +58,10 @@ use TheCodingMachine\GraphQLite\Mappers\Root\UndefinedTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\VoidTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
-use TheCodingMachine\GraphQLite\Middlewares\AccessFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\AccessInputFieldMiddleware;
+use TheCodingMachine\GraphQLite\Middlewares\AccessMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\DirectiveFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\DirectiveInputFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\DirectiveInputObjectTypeMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\DirectiveObjectTypeMiddleware;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeMiddlewarePipe;
-use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\CachedDocBlockFactory;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\PhpDocumentorDocBlockFactory;
 use TheCodingMachine\GraphQLite\Security\AccessCheck;
@@ -96,12 +88,10 @@ use function get_debug_type;
 use function implode;
 use function is_object;
 use function md5;
-use function method_exists;
 use function preg_replace;
 use function serialize;
 use function sprintf;
 use function str_contains;
-use function str_starts_with;
 use function substr;
 
 /**
@@ -444,14 +434,6 @@ class SchemaFactory
      */
     public function addFieldMiddleware(FieldMiddlewareInterface $fieldMiddleware): self
     {
-        if (! method_exists($fieldMiddleware, 'processField') && ! self::isBuiltInMiddleware($fieldMiddleware)) {
-            Deprecation::once(sprintf(
-                '%s has no processField(). GraphQLite 9 calls processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null '
-                . 'instead of process(). Add it, and let process() call it.',
-                get_debug_type($fieldMiddleware),
-            ));
-        }
-
         $this->fieldMiddlewares[] = $fieldMiddleware;
 
         return $this;
@@ -462,14 +444,6 @@ class SchemaFactory
      */
     public function addInputFieldMiddleware(InputFieldMiddlewareInterface $inputFieldMiddleware): self
     {
-        if (! method_exists($inputFieldMiddleware, 'processInputField') && ! self::isBuiltInMiddleware($inputFieldMiddleware)) {
-            Deprecation::once(sprintf(
-                '%s has no processInputField(). GraphQLite 9 calls processInputField(InputFieldDescriptor $field): '
-                . 'InputFieldDescriptor|null instead of process(). Add it, and let process() call it.',
-                get_debug_type($inputFieldMiddleware),
-            ));
-        }
-
         $this->inputFieldMiddlewares[] = $inputFieldMiddleware;
 
         return $this;
@@ -528,27 +502,8 @@ class SchemaFactory
         $directiveRegistry->discover();
 
         $directiveAstBuilder = new DirectiveAstBuilder($directiveRegistry);
-
-        $fieldMiddlewarePipe = new FieldMiddlewarePipe();
-        foreach ($this->fieldMiddlewares as $fieldMiddleware) {
-            $fieldMiddlewarePipe->pipe($fieldMiddleware);
-        }
-        $fieldMiddlewarePipe->pipe(new AccessFieldMiddleware($accessCheck));
-        $fieldMiddlewarePipe->pipe(new CostFieldMiddleware());
-        $fieldMiddlewarePipe->pipe(new DirectiveFieldMiddleware($directiveAstBuilder));
-
-        $inputFieldMiddlewarePipe = new InputFieldMiddlewarePipe();
-        foreach ($this->inputFieldMiddlewares as $inputFieldMiddleware) {
-            $inputFieldMiddlewarePipe->pipe($inputFieldMiddleware);
-        }
-        $inputFieldMiddlewarePipe->pipe(new AccessInputFieldMiddleware($accessCheck));
-        $inputFieldMiddlewarePipe->pipe(new DirectiveInputFieldMiddleware($directiveAstBuilder));
-
-        $objectTypeMiddlewarePipe = new ObjectTypeMiddlewarePipe();
-        $objectTypeMiddlewarePipe->pipe(new DirectiveObjectTypeMiddleware($directiveAstBuilder));
-
-        $inputObjectTypeMiddlewarePipe = new InputObjectTypeMiddlewarePipe();
-        $inputObjectTypeMiddlewarePipe->pipe(new DirectiveInputObjectTypeMiddleware($directiveAstBuilder));
+        $directiveApplier = new DirectiveApplier($directiveRegistry, $directiveAstBuilder);
+        $accessMiddleware = new AccessMiddleware($accessCheck);
 
         $compositeTypeMapper = new CompositeTypeMapper();
         $recursiveTypeMapper = new RecursiveTypeMapper($compositeTypeMapper, $namingStrategy, $namespacedCache, $typeRegistry, $annotationReader);
@@ -600,8 +555,8 @@ class SchemaFactory
             $namingStrategy,
             $topRootTypeMapper,
             $parameterMiddlewarePipe,
-            $fieldMiddlewarePipe,
-            $inputFieldMiddlewarePipe,
+            [...$this->fieldMiddlewares, $accessMiddleware, new CostFieldMiddleware(), $directiveApplier],
+            [...$this->inputFieldMiddlewares, $accessMiddleware, $directiveApplier],
             $descriptionResolver,
             $fieldAccessorPrefixes,
         );
@@ -615,9 +570,9 @@ class SchemaFactory
         $parameterMiddlewarePipe->pipe(new ContainerParameterHandler($this->container));
         $parameterMiddlewarePipe->pipe(new InjectUserParameterHandler($authenticationService));
 
-        $typeGenerator = new TypeGenerator($annotationReader, $namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $objectTypeMiddlewarePipe, $directiveRegistry);
+        $typeGenerator = new TypeGenerator($annotationReader, $namingStrategy, $typeRegistry, $this->container, $recursiveTypeMapper, $fieldsBuilder, $docBlockFactory, $descriptionResolver, $directiveApplier);
         $inputTypeUtils = new InputTypeUtils($annotationReader, $namingStrategy);
-        $inputTypeGenerator = new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $annotationReader, $docBlockFactory, $descriptionResolver, $inputObjectTypeMiddlewarePipe, $directiveRegistry);
+        $inputTypeGenerator = new InputTypeGenerator($inputTypeUtils, $fieldsBuilder, $this->inputTypeValidator, $annotationReader, $docBlockFactory, $descriptionResolver, $directiveApplier);
 
         if ($this->namespaces) {
             $compositeTypeMapper->addTypeMapper(new ClassFinderTypeMapper(
@@ -713,23 +668,6 @@ class SchemaFactory
             'Passing a ClassBoundCache to SchemaFactory is deprecated and removed in GraphQLite 9. Choose prodMode() or '
             . 'devMode(), or wrap the PSR-16 cache you pass.',
         );
-    }
-
-    /** Whether the middleware is GraphQLite's own, with the notice for those GraphQLite 9 removes */
-    private static function isBuiltInMiddleware(FieldMiddlewareInterface|InputFieldMiddlewareInterface $middleware): bool
-    {
-        if (! str_starts_with($middleware::class, __NAMESPACE__ . '\\Middlewares\\')) {
-            return false;
-        }
-
-        if (! $middleware instanceof CostFieldMiddleware) {
-            Deprecation::removed(
-                $middleware::class,
-                'Add your own middlewares to SchemaFactory one by one; it already adds those of GraphQLite.',
-            );
-        }
-
-        return true;
     }
 
     private function createClassFinder(ModificationTimes $modificationTimes): ClassFinder

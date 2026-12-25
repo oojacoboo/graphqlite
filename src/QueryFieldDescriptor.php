@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use Closure;
+use GraphQL\Language\AST\FieldDefinitionNode;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
@@ -29,6 +31,7 @@ class QueryFieldDescriptor
      * @param callable $resolver
      * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
+     * @param (Closure(int, array<string, mixed>): int)|null $complexity
      */
     public function __construct(
         private readonly string $name,
@@ -41,6 +44,8 @@ class QueryFieldDescriptor
         private readonly string|null $deprecationReason = null,
         private readonly MiddlewareAnnotations $middlewareAnnotations = new MiddlewareAnnotations([]),
         private readonly array $descriptionItems = [],
+        private readonly Closure|null $complexity = null,
+        private readonly FieldDefinitionNode|null $astNode = null,
     )
     {
     }
@@ -163,5 +168,28 @@ class QueryFieldDescriptor
     public function withResolver(callable $resolver): self
     {
         return $this->with(resolver: $resolver);
+    }
+
+    /** @return (Closure(int, array<string, mixed>): int)|null */
+    public function getComplexity(): Closure|null
+    {
+        return $this->complexity;
+    }
+
+    /** @param Closure(int, array<string, mixed>): int $complexity Given the complexity of the child fields, and the arguments */
+    public function withComplexity(Closure $complexity): self
+    {
+        return $this->with(complexity: $complexity);
+    }
+
+    /** Read from the published field by server-side code; the directives of the field are added to it */
+    public function getAstNode(): FieldDefinitionNode|null
+    {
+        return $this->astNode;
+    }
+
+    public function withAstNode(FieldDefinitionNode $astNode): self
+    {
+        return $this->with(astNode: $astNode);
     }
 }

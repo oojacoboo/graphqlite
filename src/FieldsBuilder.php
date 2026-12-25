@@ -41,9 +41,7 @@ use TheCodingMachine\GraphQLite\Mappers\Parameters\ParameterMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MagicPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
@@ -96,7 +94,12 @@ class FieldsBuilder
     /** @var array<class-string<object>, true> The classes that have no misplaced access attribute, nor their parents */
     private array $withoutAccessAttributes = [];
 
-    /** Built by {@see SchemaFactory}. */
+    /**
+     * Built by {@see SchemaFactory}.
+     *
+     * @param list<FieldMiddlewareInterface> $fieldMiddlewares In this order; the first wraps the resolver innermost
+     * @param list<InputFieldMiddlewareInterface> $inputFieldMiddlewares In this order; the first wraps the resolver innermost
+     */
     public function __construct(
         private readonly AnnotationReader $annotationReader,
         private readonly RecursiveTypeMapperInterface $recursiveTypeMapper,
@@ -106,8 +109,8 @@ class FieldsBuilder
         private readonly NamingStrategyInterface $namingStrategy,
         private readonly RootTypeMapperInterface $rootTypeMapper,
         private readonly ParameterMiddlewareInterface $parameterMapper,
-        private readonly FieldMiddlewareInterface $fieldMiddleware,
-        private readonly InputFieldMiddlewareInterface $inputFieldMiddleware,
+        private readonly array $fieldMiddlewares,
+        private readonly array $inputFieldMiddlewares,
         private readonly DescriptionResolver $descriptionResolver,
         private readonly FieldAccessorPrefixes $fieldAccessorPrefixes,
     )
@@ -1291,54 +1294,29 @@ class FieldsBuilder
     }
 
     /** The field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
-    private function buildField(QueryFieldDescriptor $descriptor): FieldDefinition|null
+    private function buildField(QueryFieldDescriptor $field): FieldDefinition|null
     {
-        $handler = new class implements FieldHandlerInterface {
-            /** @var list<FieldDefinition> */
-            public array $built = [];
-
-            public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition
-            {
-                return $this->built[] = QueryField::fromFieldDescriptor($fieldDescriptor);
+        foreach ($this->fieldMiddlewares as $middleware) {
+            $field = $middleware->processField($field);
+            if ($field === null) {
+                return null;
             }
-        };
-
-        $field = $this->fieldMiddleware->process($descriptor, $handler);
-        if ($field !== null && ! in_array($field, $handler->built, true)) {
-            self::noticeReplacedField($descriptor->getName());
         }
 
-        return $field;
+        return QueryField::fromFieldDescriptor($field);
     }
 
     /** The input field the middlewares and directives make of the descriptor, or null when one of them leaves it out */
-    private function buildInputField(InputFieldDescriptor $descriptor): InputField|null
+    private function buildInputField(InputFieldDescriptor $field): InputField|null
     {
-        $handler = new class implements InputFieldHandlerInterface {
-            /** @var list<InputField> */
-            public array $built = [];
-
-            public function handle(InputFieldDescriptor $inputFieldDescriptor): InputField
-            {
-                return $this->built[] = InputField::fromFieldDescriptor($inputFieldDescriptor);
+        foreach ($this->inputFieldMiddlewares as $middleware) {
+            $field = $middleware->processInputField($field);
+            if ($field === null) {
+                return null;
             }
-        };
-
-        $field = $this->inputFieldMiddleware->process($descriptor, $handler);
-        if ($field !== null && ! in_array($field, $handler->built, true)) {
-            self::noticeReplacedField($descriptor->getName());
         }
 
-        return $field;
-    }
-
-    private static function noticeReplacedField(string $fieldName): void
-    {
-        Deprecation::once(sprintf(
-            'A middleware or directive replaced field "%s" with one it built itself, which GraphQLite 9 does not allow. '
-            . 'Change the descriptor instead, with withType(), withResolver() and the other with*() methods.',
-            $fieldName,
-        ));
+        return InputField::fromFieldDescriptor($field);
     }
 
     /**

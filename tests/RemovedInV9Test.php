@@ -25,19 +25,13 @@ use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\InputField;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
-use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
-use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\NamingStrategy;
-use TheCodingMachine\GraphQLite\ObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 use Throwable;
@@ -114,12 +108,6 @@ final class RemovedInV9Test extends TestCase
     public function testTypesThatExtensionsMustNameAreNotTagged(): void
     {
         $types = [
-            FieldHandlerInterface::class,
-            InputFieldHandlerInterface::class,
-            ObjectTypeHandlerInterface::class,
-            InputObjectTypeHandlerInterface::class,
-            ObjectTypeDescriptor::class,
-            InputObjectTypeDescriptor::class,
             RootTypeMapperFactoryContext::class,
             TypeInterface::class,
             MiddlewareAnnotations::class,

@@ -6,13 +6,11 @@ namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
 use ArrayObject;
 use GraphQL\GraphQL;
-use GraphQL\Type\Definition\FieldDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -121,11 +119,6 @@ final class AccessOrderTest extends TestCase
             /** @param ArrayObject<int, string> $calls */
             public function __construct(private readonly string $name, private readonly ArrayObject $calls)
             {
-            }
-
-            public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
-            {
-                return $fieldHandler->handle($this->processField($queryFieldDescriptor));
             }
 
             public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor

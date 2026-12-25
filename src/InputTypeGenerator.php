@@ -9,13 +9,10 @@ use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeMiddlewareInterface;
+use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\InputType;
 use TheCodingMachine\GraphQLite\Types\InputTypeValidatorInterface;
-use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputObjectType;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
@@ -42,8 +39,7 @@ class InputTypeGenerator
         private AnnotationReader $annotationReader,
         private DocBlockFactory $docBlockFactory,
         private DescriptionResolver $descriptionResolver,
-        private InputObjectTypeMiddlewareInterface $inputObjectTypeMiddleware,
-        private DirectiveRegistry $directiveRegistry,
+        private DirectiveApplier $directiveApplier,
     ) {
     }
 
@@ -72,7 +68,7 @@ class InputTypeGenerator
             /** @var class-string $factoryClass */
             $factoryClass = $factory;
 
-            $decorated = $this->runInputObjectMiddleware(new ReflectionClass($factoryClass), $type);
+            $decorated = $this->directiveApplier->applyToInputObjectType($type, new ReflectionClass($factoryClass));
             assert($decorated instanceof ResolvableMutableInputObjectType);
             $this->factoryCache[$inputName] = $decorated;
         }
@@ -115,33 +111,12 @@ class InputTypeGenerator
                 $this->inputTypeValidator,
             );
 
-            $decorated = $this->runInputObjectMiddleware(new ReflectionClass($className), $type);
+            $decorated = $this->directiveApplier->applyToInputObjectType($type, new ReflectionClass($className));
             assert($decorated instanceof InputType);
             $this->inputCache[$inputName] = $decorated;
         }
 
         return $this->inputCache[$inputName];
-    }
-
-    /** @param ReflectionClass<object> $refClass */
-    private function runInputObjectMiddleware(ReflectionClass $refClass, MutableInputObjectType $type): MutableInputObjectType
-    {
-        $directives = $this->directiveRegistry->inputObjectTypeDirectives($refClass);
-        if ($directives === []) {
-            return $type;
-        }
-
-        $descriptor = new InputObjectTypeDescriptor($refClass, $type, $directives);
-
-        return $this->inputObjectTypeMiddleware->process(
-            $descriptor,
-            new class implements InputObjectTypeHandlerInterface {
-                public function handle(InputObjectTypeDescriptor $descriptor): MutableInputObjectType
-                {
-                    return $descriptor->getType();
-                }
-            },
-        );
     }
 
     public static function canBeInstantiatedWithoutParameter(ReflectionFunctionAbstract $refMethod, bool $skipFirstArgument): bool

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives;
 
 use Attribute;
+use ReflectionClass;
 use TheCodingMachine\GraphQLite\Directives\BehavioralInputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 
 /** User replacement for the bundled `OneOf` (`@oneOf`, `builtIn: true`). */
@@ -23,9 +22,8 @@ final class CustomOneOfOverride implements BehavioralInputObjectTypeDirective
         );
     }
 
-    public function applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType
+    public function applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType
     {
-        $type = $next->handle($descriptor);
         $type->isOneOf = true;
         return $type;
     }

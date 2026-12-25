@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Middlewares;
 
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Annotations\Cost;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
@@ -16,23 +15,19 @@ use function is_int;
  */
 class CostFieldMiddleware implements FieldMiddlewareInterface
 {
-    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
+    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor
     {
-        $costAttribute = $queryFieldDescriptor->getMiddlewareAnnotations()->getAnnotationByType(Cost::class);
-
-        if (! $costAttribute) {
-            return $fieldHandler->handle($queryFieldDescriptor);
-        }
-
-        $field = $fieldHandler->handle(
-            $queryFieldDescriptor->withAddedDescriptionItem($this->buildCostDescription($costAttribute)),
-        );
-
-        if (! $field) {
+        $costAttribute = $field->getAttributes()->get(Cost::class);
+        if ($costAttribute === null) {
             return $field;
         }
 
-        $field->complexityFn = static function (int $childrenComplexity, array $fieldArguments) use ($costAttribute): int {
+        $field = $field->withAddedDescriptionItem($this->buildCostDescription($costAttribute));
+        if ($field->getComplexity() !== null) {
+            return $field;
+        }
+
+        return $field->withComplexity(static function (int $childrenComplexity, array $fieldArguments) use ($costAttribute): int {
             if (! $costAttribute->multipliers) {
                 return $costAttribute->complexity + $childrenComplexity;
             }
@@ -56,9 +51,7 @@ class CostFieldMiddleware implements FieldMiddlewareInterface
             }
 
             return $cost;
-        };
-
-        return $field;
+        });
     }
 
     private function buildCostDescription(Cost $costAttribute): string

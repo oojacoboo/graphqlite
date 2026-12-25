@@ -17,7 +17,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContain
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 /**
- * Drives the built-in directives end to end: through the directive middleware, into the SDL, and
+ * Drives the built-in directives end to end: from the attribute, into the SDL, and
  * through query execution. `#[OneOf]` sets webonyx's `isOneOf` flag (validated at runtime) and
  * `#[Deprecated]` sets the field's deprecation reason.
  */

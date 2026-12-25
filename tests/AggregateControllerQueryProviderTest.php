@@ -8,8 +8,6 @@ use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\AggregateControllerQueryProvider;
 use TheCodingMachine\GraphQLite\AggregateQueryProvider;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewarePipe;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
@@ -122,8 +120,8 @@ class AggregateControllerQueryProviderTest extends AbstractQueryProvider
             new NamingStrategy(),
             $this->getRootTypeMapper(),
             $this->getParameterMiddlewarePipe(),
-            new FieldMiddlewarePipe(),
-            new InputFieldMiddlewarePipe(),
+            [],
+            [],
             new DescriptionResolver(true),
             new FieldAccessorPrefixes(),
         ];

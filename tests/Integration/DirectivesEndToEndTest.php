@@ -19,6 +19,7 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesOnInterface\Marked;
 
 use function array_filter;
 use function assert;
@@ -301,6 +302,21 @@ final class DirectivesEndToEndTest extends TestCase
 
         $this->assertNotNull($envelope->getValue('Open'));
         $this->assertNull($envelope->getValue('Sealed'));
+    }
+
+    public function testRejectsDirectiveOnAnInterface(): void
+    {
+        $schema = $this->buildSchema('DirectivesOnInterface');
+        $refusal = 'Directive "' . Marked::class . '" cannot be used on INTERFACE; it is declared for OBJECT.';
+
+        foreach (['first', 'second'] as $attempt) {
+            try {
+                $schema->assertValid();
+                $this->fail($attempt . ' attempt was accepted');
+            } catch (InvalidDirectiveException $e) {
+                $this->assertSame($refusal, $e->getMessage(), $attempt);
+            }
+        }
     }
 
     public function testRejectsMisplacedDirectiveOnAHiddenEnumCase(): void

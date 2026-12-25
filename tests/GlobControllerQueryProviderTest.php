@@ -14,8 +14,6 @@ use TheCodingMachine\GraphQLite\Discovery\KcsClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
 use TheCodingMachine\GraphQLite\GlobControllerQueryProvider;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewarePipe;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
@@ -90,8 +88,8 @@ class GlobControllerQueryProviderTest extends AbstractQueryProvider
             new NamingStrategy(),
             $this->getRootTypeMapper(),
             $this->getParameterMiddlewarePipe(),
-            new FieldMiddlewarePipe(),
-            new InputFieldMiddlewarePipe(),
+            [],
+            [],
             new DescriptionResolver(true),
             new FieldAccessorPrefixes(),
         ) extends FieldsBuilder {

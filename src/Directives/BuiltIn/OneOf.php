@@ -6,10 +6,9 @@ namespace TheCodingMachine\GraphQLite\Directives\BuiltIn;
 
 use Attribute;
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
+use ReflectionClass;
 use TheCodingMachine\GraphQLite\Directives\BehavioralInputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
-use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 
 /**
@@ -32,9 +31,8 @@ final class OneOf implements BehavioralInputObjectTypeDirective
         );
     }
 
-    public function applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType
+    public function applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType
     {
-        $type = $next->handle($descriptor);
         $type->isOneOf = true;
 
         return $type;

@@ -31,11 +31,8 @@ use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryContext;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperFactoryInterface;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
-use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewarePipe;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -45,8 +42,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems\AudienceFieldMiddleware;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems\AudienceInputFieldMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Controllers\ContactController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Comment;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Company;
@@ -78,8 +73,6 @@ class SchemaFactoryTest extends TestCase
 
         $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration');
         $factory->addQueryProvider(new AggregateQueryProvider([]));
-        $factory->addFieldMiddleware(new FieldMiddlewarePipe());
-        $factory->addInputFieldMiddleware(new InputFieldMiddlewarePipe());
 
         $schema = $factory->createSchema();
 
@@ -322,35 +315,6 @@ class SchemaFactoryTest extends TestCase
             $schema,
             $queryString,
         );
-    }
-
-    public function testMiddlewareWithoutTheMethodOfVersion9IsDeprecated(): void
-    {
-        $notices = $this->collectDeprecations(function (): void {
-            $this->createFactory()
-                ->addFieldMiddleware(new AudienceFieldMiddleware())
-                ->addInputFieldMiddleware(new AudienceInputFieldMiddleware());
-        });
-
-        $this->assertSame([
-            AudienceFieldMiddleware::class . ' has no processField(). GraphQLite 9 calls processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null instead of process(). Add it, and let process() call it.',
-            AudienceInputFieldMiddleware::class . ' has no processInputField(). GraphQLite 9 calls processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null instead of process(). Add it, and let process() call it.',
-        ], $notices);
-    }
-
-    public function testMiddlewaresOfGraphQLiteAreDeprecated(): void
-    {
-        $notices = $this->collectDeprecations(function (): void {
-            $this->createFactory()
-                ->addFieldMiddleware(new FieldMiddlewarePipe())
-                ->addFieldMiddleware(new CostFieldMiddleware())
-                ->addInputFieldMiddleware(new InputFieldMiddlewarePipe());
-        });
-
-        $this->assertSame([
-            FieldMiddlewarePipe::class . ' is deprecated and removed in GraphQLite 9. Add your own middlewares to SchemaFactory one by one; it already adds those of GraphQLite.',
-            InputFieldMiddlewarePipe::class . ' is deprecated and removed in GraphQLite 9. Add your own middlewares to SchemaFactory one by one; it already adds those of GraphQLite.',
-        ], $notices);
     }
 
     public function testRootTypeMapperFactoryForTheOldContextIsDeprecated(): void

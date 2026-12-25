@@ -370,7 +370,7 @@ class DescriptionTest extends TestCase
         $schema = $this->buildSchema(BookController::class);
         $query = $schema->getQueryType();
 
-        // Items keep the middleware pipe order: user middlewares, then #[Cost]
+        // Items keep the order of the middlewares: user middlewares, then #[Cost]
         $this->assertSame(
             "Paginated list of Books, optionally filtered\n"
                 . "\n"

@@ -6,11 +6,9 @@ namespace TheCodingMachine\GraphQLite\Directives\BuiltIn;
 
 use Attribute;
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
 
@@ -39,13 +37,13 @@ final class Deprecated implements BehavioralFieldDirective, BehavioralEnumValueD
         );
     }
 
-    public function applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): FieldDefinition|null
+    public function applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor
     {
         // An explicit reason wins; a bare #[Deprecated] keeps an existing docblock deprecation
         // reason, falling back to webonyx's default when there's neither.
-        $reason = $this->reason ?? $descriptor->getDeprecationReason() ?? WebonyxDirective::DEFAULT_DEPRECATION_REASON;
+        $reason = $this->reason ?? $field->getDeprecationReason() ?? WebonyxDirective::DEFAULT_DEPRECATION_REASON;
 
-        return $next->handle($descriptor->withDeprecationReason($reason));
+        return $field->withDeprecationReason($reason);
     }
 
     public function applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase

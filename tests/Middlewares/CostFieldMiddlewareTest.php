@@ -2,13 +2,10 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Middlewares;
 
-use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Runner\Version;
 use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Annotations\Cost;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
@@ -19,30 +16,30 @@ class CostFieldMiddlewareTest extends TestCase
 {
     public function testIgnoresFieldsWithoutCustomCost(): void
     {
-        $field = $this->stubField();
+        $descriptor = $this->stubDescriptor([]);
 
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([]), $this->stubFieldHandler($field));
-
-        self::assertSame($field, $result);
+        self::assertSame($descriptor, (new CostFieldMiddleware())->processField($descriptor));
     }
 
-    public function testIgnoresNullField(): void
+    public function testLeavesAComplexityThatIsSetAlready(): void
     {
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([]), $this->stubFieldHandler(null));
+        $complexity = static fn (): int => 50;
+        $descriptor = $this->stubDescriptor([new Cost()])->withComplexity($complexity);
 
-        self::assertNull($result);
+        $result = (new CostFieldMiddleware())->processField($descriptor);
+
+        self::assertSame($complexity, $result->getComplexity());
+        self::assertCount(1, $result->getDescriptionItems());
     }
 
     #[DataProvider('setsComplexityFunctionProvider')]
     public function testSetsComplexityFunction(int $expectedComplexity, Cost $cost): void
     {
-        $field = $this->stubField();
+        $complexity = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]))->getComplexity();
 
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([$cost]), $this->stubFieldHandler($field));
+        self::assertNotNull($complexity);
 
-        self::assertNotNull($result->complexityFn);
-
-        $resultComplexity = ($result->complexityFn)(8, [
+        $resultComplexity = $complexity(8, [
             'take' => 10,
             'null' => null,
         ]);
@@ -81,19 +78,9 @@ class CostFieldMiddlewareTest extends TestCase
     #[DataProvider('addsCostInDescriptionProvider')]
     public function testAddsCostInDescription(string $expectedDescription, Cost $cost): void
     {
-        if (Version::series() === '8.5') {
-            $this->markTestSkipped('Broken on PHPUnit 8.');
-        }
+        $result = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]));
 
-        $queryFieldDescriptor = $this->createMock(QueryFieldDescriptor::class);
-        $queryFieldDescriptor->method('getMiddlewareAnnotations')
-            ->willReturn(new MiddlewareAnnotations([$cost]));
-        $queryFieldDescriptor->expects($this->once())
-            ->method('withAddedDescriptionItem')
-            ->with($expectedDescription)
-            ->willReturnSelf();
-
-        (new CostFieldMiddleware())->process($queryFieldDescriptor, $this->stubFieldHandler(null));
+        self::assertSame([$expectedDescription], $result->getDescriptionItems());
     }
 
     public static function addsCostInDescriptionProvider(): iterable
@@ -128,27 +115,5 @@ class CostFieldMiddlewareTest extends TestCase
             originalResolver: new ServiceResolver($resolver),
             middlewareAnnotations: new MiddlewareAnnotations($annotations),
         );
-    }
-
-    private function stubFieldHandler(FieldDefinition|null $field): FieldHandlerInterface
-    {
-        return new class ($field) implements FieldHandlerInterface {
-            public function __construct(private readonly FieldDefinition|null $field)
-            {
-            }
-
-            public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition|null
-            {
-                return $this->field;
-            }
-        };
-    }
-
-    private function stubField(): FieldDefinition
-    {
-        return new FieldDefinition([
-            'name' => 'test',
-            'resolve' => function () {},
-        ]);
     }
 }

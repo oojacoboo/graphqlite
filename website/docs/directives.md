@@ -325,18 +325,18 @@ foreach ($type->getField('costPrice')->astNode->directives as $directive) {
 
 To make a directive *do* something, implement the behavioral variant of its interface:
 
-| Interface                            | Method                                                                                                         |
-|--------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| `BehavioralFieldDirective`           | `applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): ?FieldDefinition`               |
-| `BehavioralInputFieldDirective`      | `applyToInputField(InputFieldDescriptor $descriptor, InputFieldHandlerInterface $next): ?InputField`          |
-| `BehavioralObjectTypeDirective`      | `applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType`    |
-| `BehavioralInputObjectTypeDirective` | `applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType` |
-| `BehavioralEnumTypeDirective`        | `applyToEnumType(EnumType $type): EnumType`                                                                    |
-| `BehavioralEnumValueDirective`       | `applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase`                                                    |
+| Interface                            | Method                                                                                                    |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| `BehavioralFieldDirective`           | `applyToField(QueryFieldDescriptor $field): ?QueryFieldDescriptor`                                        |
+| `BehavioralInputFieldDirective`      | `applyToInputField(InputFieldDescriptor $field): ?InputFieldDescriptor`                                   |
+| `BehavioralObjectTypeDirective`      | `applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType`                   |
+| `BehavioralInputObjectTypeDirective` | `applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType`    |
+| `BehavioralEnumTypeDirective`        | `applyToEnumType(EnumType $type): EnumType`                                                               |
+| `BehavioralEnumValueDirective`       | `applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase`                                               |
 
-These methods run while the schema is built. The first four work like
-[field middlewares](field-middlewares.md): change the descriptor, then pass it to `$next`, or change
-what `$next` returns. The two enum methods take no `$next`: see [Changing an enum](#changing-an-enum).
+These methods run while the schema is built. Each gets what was built so far and returns what to use. The
+first two work like [field middlewares](field-middlewares.md): they get the descriptor of the field, and can
+return `null` to leave the field out of the schema.
 When an element carries several behavioral directives, they run in the order they are declared.
 
 #### Wrapping a field resolver
@@ -345,10 +345,8 @@ The most common use is wrapping the resolver of a field:
 
 ```php
 use Attribute;
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY)]
@@ -359,17 +357,17 @@ final class Uppercase implements BehavioralFieldDirective
         return new DirectiveDefinition(name: 'uppercase');
     }
 
-    public function applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): FieldDefinition|null
+    public function applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
     {
-        $resolver = $descriptor->getResolver();
+        $resolver = $field->getResolver();
 
-        return $next->handle($descriptor->withResolver(
+        return $field->withResolver(
             static function (...$args) use ($resolver): mixed {
                 $value = $resolver(...$args);
 
                 return is_string($value) ? strtoupper($value) : $value;
             },
-        ));
+        );
     }
 }
 ```
@@ -384,13 +382,14 @@ public function greeting(): string
 ```
 
 While the schema is built, field and input field directives run after the middlewares you registered
-and after the `#[Logged]`, `#[Right]` and `#[Security]` middlewares. If one of those hides the field,
-the directive doesn't run.
+and after `#[Logged]`, `#[Right]`, `#[Security]` and `#[Cost]`. If one of your middlewares leaves the
+field out, the directive doesn't run. A directive that sets the complexity with `withComplexity()` replaces
+the one of `#[Cost]`.
 
-At request time the order is reversed. Those middlewares enforce their checks by wrapping the
-resolver, and a directive that wraps the resolver with `withResolver()` wraps theirs, so its wrapper
-runs first. Code placed before the call to the wrapped resolver (`$resolver(...$args)` above) runs
-before the `#[Logged]`, `#[Right]` and `#[Security]` checks, even for a user who will be refused.
+At request time the order is reversed. The access checks wrap the resolver, and a directive that wraps the
+resolver with `withResolver()` wraps theirs, so its wrapper runs first. Code placed before the call to
+the wrapped resolver (`$resolver(...$args)` above) runs before the `#[Logged]`, `#[Right]` and
+`#[Security]` checks, even for a user who will be refused.
 Code placed after the call only runs once the checks pass. On a field, it also runs when a check is
 set to fail with a fallback value (`#[FailWith]`, `#[Security(failWith: ...)]`), and receives that
 value; input fields have no fallback, so a refused check throws before it. Keep side effects after the
@@ -398,7 +397,8 @@ call, or repeat the check yourself.
 
 #### Changing a type
 
-Type-level hooks receive the built webonyx type. Call `$next` and adjust what it returns:
+Type-level hooks receive the built webonyx type and the PHP class that carries the directive. For an input
+type made by a `#[Factory]`, that is the class of the factory. Change the type and return it:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -409,9 +409,8 @@ final class Experimental implements BehavioralObjectTypeDirective
         return new DirectiveDefinition(name: 'experimental');
     }
 
-    public function applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType
+    public function applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType
     {
-        $type = $next->handle($descriptor);
         $type->description = trim(($type->description ?? '') . "\n\nExperimental: may change without notice.");
 
         return $type;
@@ -424,9 +423,7 @@ type: see `TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf` for a complete 
 
 #### Changing an enum
 
-Enums have no resolver to wrap, so their hooks take no `$next`. They are plain transforms: they get
-what was built and return what to use. `applyToEnumType()` gets the built enum type.
-`applyToEnumValue()` gets one case's resolved metadata, before the enum type is built from it:
+`applyToEnumType()` gets the built enum type. `applyToEnumValue()` gets one case's resolved metadata, before the enum type is built from it:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS_CONSTANT)]
@@ -476,7 +473,7 @@ final class MyOneOf implements BehavioralInputObjectTypeDirective
         );
     }
 
-    public function applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType
+    public function applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType
     {
         // ...
     }
@@ -490,7 +487,8 @@ otherwise it throws an `InvalidDirectiveException`. Its arguments must match web
 ### Limitations
 
 - Only the six locations above can be applied from PHP. Directives on arguments, interfaces, unions,
-  scalars and the schema are not supported yet.
+  scalars and the schema are not supported yet. A directive on an interface with a `#[Type]` is refused
+  with an `InvalidDirectiveException`; put it on the classes that implement the interface.
 - Arguments are limited to `string`, `int`, `float` and `bool`. Enums, lists and input objects are
   not supported yet.
 - Executable directives (the ones clients put in their queries, such as `@skip`) cannot be defined.

@@ -144,7 +144,7 @@ final class InputField extends InputObjectField
         return $property->getValue($source) !== null;
     }
 
-    /** In GraphQLite 9 a middleware returns the descriptor, and elsewhere `new InputField($descriptor)` replaces this. */
+    /** In GraphQLite 9 `new InputField($descriptor)` replaces this. */
     public static function fromFieldDescriptor(InputFieldDescriptor $fieldDescriptor): self
     {
         $arguments = $fieldDescriptor->getParameters();
@@ -152,7 +152,7 @@ final class InputField extends InputObjectField
             $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
         }
 
-        return new self(
+        $field = new self(
             $fieldDescriptor->getName(),
             $fieldDescriptor->getType(),
             $arguments,
@@ -164,6 +164,11 @@ final class InputField extends InputObjectField
             $fieldDescriptor->getDefaultValue(),
             $fieldDescriptor->isUndefinedWhenOmitted(),
         );
+        $field->astNode = $fieldDescriptor->getAstNode();
+        // The input type builds its fields again from their config
+        $field->config['astNode'] = $field->astNode;
+
+        return $field;
     }
 
     /**

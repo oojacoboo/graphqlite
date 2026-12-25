@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use GraphQL\Language\AST\InputValueDefinitionNode;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
@@ -45,6 +46,7 @@ class InputFieldDescriptor
         private readonly mixed $defaultValue = null,
         private readonly bool $undefinedWhenOmitted = false,
         private readonly array $descriptionItems = [],
+        private readonly InputValueDefinitionNode|null $astNode = null,
     )
     {
     }
@@ -203,5 +205,16 @@ class InputFieldDescriptor
     public function withResolver(callable $resolver): self
     {
         return $this->with(resolver: $resolver);
+    }
+
+    /** Read from the published field by server-side code; the directives of the field are added to it */
+    public function getAstNode(): InputValueDefinitionNode|null
+    {
+        return $this->astNode;
+    }
+
+    public function withAstNode(InputValueDefinitionNode $astNode): self
+    {
+        return $this->with(astNode: $astNode);
     }
 }

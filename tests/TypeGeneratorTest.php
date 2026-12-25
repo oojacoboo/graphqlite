@@ -3,10 +3,11 @@
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use Psr\Container\ContainerInterface;
+use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
+use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
-use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeMiddlewarePipe;
 use TheCodingMachine\GraphQLite\MissingAnnotationException;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\LazyContainer;
@@ -80,6 +81,10 @@ class TypeGeneratorTest extends AbstractQueryProvider
             },
         ]);
 
+        $directiveRegistry = new DirectiveRegistry(
+            $this->getAnnotationReader(),
+            new DirectiveClassFinder(new StaticClassFinder([]), $this->getClassFinderComputedCache()),
+        );
         $typeGenerator = new TypeGenerator(
             $this->getAnnotationReader(),
             new NamingStrategy(),
@@ -89,11 +94,7 @@ class TypeGeneratorTest extends AbstractQueryProvider
             $this->getFieldsBuilder(),
             $this->getDocBlockFactory(),
             new DescriptionResolver(true),
-            new ObjectTypeMiddlewarePipe(),
-            new DirectiveRegistry(
-                $this->getAnnotationReader(),
-                new DirectiveClassFinder(new StaticClassFinder([]), $this->getClassFinderComputedCache()),
-            ),
+            new DirectiveApplier($directiveRegistry, new DirectiveAstBuilder($directiveRegistry)),
         );
 
         $this->assertSame($reentrantlyRegistered, $typeGenerator->mapAnnotatedObject(TypeFoo::class));

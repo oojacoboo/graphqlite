@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\InterfaceDirective;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesOnInterface;
 
 use TheCodingMachine\GraphQLite\Annotations\Query;
 

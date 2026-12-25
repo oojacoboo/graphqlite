@@ -24,7 +24,6 @@ use TheCodingMachine\GraphQLite\AggregateQueryProvider;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\LazyQueryProviderInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
@@ -247,11 +246,9 @@ class LazyRootFieldsTest extends TestCase
     {
         $controllers = [PlainController::class, TestControllerWithDuplicateQuery1::class, TestControllerWithDuplicateQuery2::class];
         $dropOne = new class implements FieldMiddlewareInterface {
-            public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
+            public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
             {
-                return str_contains($queryFieldDescriptor->getOriginalResolver()->toString(), 'DuplicateQuery1')
-                    ? null
-                    : $fieldHandler->handle($queryFieldDescriptor);
+                return str_contains($field->getOriginalResolver()->toString(), 'DuplicateQuery1') ? null : $field;
             }
         };
 
@@ -505,16 +502,16 @@ class LazyRootFieldsTest extends TestCase
             {
             }
 
-            public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null
+            public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
             {
-                $this->built[] = $queryFieldDescriptor->getName();
-                if ($queryFieldDescriptor->getAttributes()->get(LeaveOut::class) !== null) {
+                $this->built[] = $field->getName();
+                if ($field->getAttributes()->get(LeaveOut::class) !== null) {
                     return null;
                 }
 
-                $renameTo = $queryFieldDescriptor->getMiddlewareAnnotations()->getAnnotationByType(RenameTo::class);
+                $renameTo = $field->getMiddlewareAnnotations()->getAnnotationByType(RenameTo::class);
 
-                return $fieldHandler->handle($renameTo ? $queryFieldDescriptor->withName($renameTo->name) : $queryFieldDescriptor);
+                return $renameTo ? $field->withName($renameTo->name) : $field;
             }
         };
 

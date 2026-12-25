@@ -26,7 +26,7 @@ use ReflectionClass;
  * webonyx's `SchemaPrinter` don't expose a custom directive's applications, only its definition;
  * `@deprecated` and `@oneOf` show there through the type's own properties. GraphQLite doesn't
  * otherwise set `astNode`, so this builds just enough of the node to carry the directives, with
- * arguments encoded via {@see AST::astFromValue}.
+ * arguments encoded via {@see AST::astFromValue}. A field keeps the node a middleware gave it.
  *
  * @internal
  */
@@ -79,24 +79,41 @@ final class DirectiveAstBuilder
         ]);
     }
 
-    /** @param list<DirectiveNode> $directiveNodes */
-    public static function buildFieldDefinitionNode(string $name, array $directiveNodes): FieldDefinitionNode
-    {
+    /**
+     * @param list<DirectiveNode> $directiveNodes
+     * @param FieldDefinitionNode|null $node The node a middleware gave the field; its own directives come first
+     */
+    public static function buildFieldDefinitionNode(
+        string $name,
+        array $directiveNodes,
+        FieldDefinitionNode|null $node = null,
+    ): FieldDefinitionNode {
         return new FieldDefinitionNode([
             'name' => new NameNode(['value' => $name]),
-            'type' => new NamedTypeNode(['name' => new NameNode(['value' => 'Unknown'])]),
-            'arguments' => new NodeList([]),
-            'directives' => new NodeList($directiveNodes),
+            'type' => $node->type ?? new NamedTypeNode(['name' => new NameNode(['value' => 'Unknown'])]),
+            'arguments' => $node->arguments ?? new NodeList([]),
+            'directives' => new NodeList([...$node->directives ?? [], ...$directiveNodes]),
+            'description' => $node?->description,
+            'loc' => $node?->loc,
         ]);
     }
 
-    /** @param list<DirectiveNode> $directiveNodes */
-    public static function buildInputValueDefinitionNode(string $name, array $directiveNodes): InputValueDefinitionNode
-    {
+    /**
+     * @param list<DirectiveNode> $directiveNodes
+     * @param InputValueDefinitionNode|null $node The node a middleware gave the input field; its own directives come first
+     */
+    public static function buildInputValueDefinitionNode(
+        string $name,
+        array $directiveNodes,
+        InputValueDefinitionNode|null $node = null,
+    ): InputValueDefinitionNode {
         return new InputValueDefinitionNode([
             'name' => new NameNode(['value' => $name]),
-            'type' => new NamedTypeNode(['name' => new NameNode(['value' => 'Unknown'])]),
-            'directives' => new NodeList($directiveNodes),
+            'type' => $node->type ?? new NamedTypeNode(['name' => new NameNode(['value' => 'Unknown'])]),
+            'defaultValue' => $node?->defaultValue,
+            'directives' => new NodeList([...$node->directives ?? [], ...$directiveNodes]),
+            'description' => $node?->description,
+            'loc' => $node?->loc,
         ]);
     }
 
