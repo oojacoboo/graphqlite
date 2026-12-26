@@ -15,6 +15,7 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\DocBlock\Tags\Return_;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use Psr\SimpleCache\InvalidArgumentException;
+use Reflection;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
@@ -61,18 +62,25 @@ use TheCodingMachine\GraphQLite\Types\TypeResolver;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
+use WeakMap;
 
 use function array_column;
 use function array_diff_key;
 use function array_filter;
+use function array_intersect;
+use function array_intersect_key;
 use function array_key_exists;
 use function array_shift;
 use function array_slice;
 use function assert;
 use function count;
 use function in_array;
+use function is_a;
 use function is_string;
+use function is_subclass_of;
 use function reset;
+use function str_starts_with;
+use function substr;
 use function trim;
 
 use const PHP_EOL;
@@ -86,6 +94,13 @@ class FieldsBuilder
 
     /** @var array<class-string<object>, true> The classes that have no misplaced access attribute, nor their parents */
     private array $withoutAccessAttributes = [];
+
+    /**
+     * Where each field was read: the class, the member or source field, and whether its "for" names the type it is on
+     *
+     * @var WeakMap<FieldDefinition|InputField, array{class: class-string, member: string, isForType: bool}>
+     */
+    private WeakMap $origins;
 
     /**
      * Built by {@see SchemaFactory}.
@@ -114,6 +129,7 @@ class FieldsBuilder
             $this->docBlockFactory,
             $this->descriptionResolver,
         );
+        $this->origins = new WeakMap();
     }
 
     /**
@@ -198,10 +214,7 @@ class FieldsBuilder
      */
     public function getFields(object $controller, string|null $typeName = null): array
     {
-        return [
-            ...$this->getFieldsByAttribute($controller, Field::class, true, $typeName),
-            ...$this->getFieldsFromSourceFields($controller),
-        ];
+        return $this->withSourceFields($controller, $this->getFieldsByAttribute($controller, Field::class, true, $typeName));
     }
 
     /**
@@ -226,10 +239,84 @@ class FieldsBuilder
             fn (ReflectionMethod|ReflectionProperty $member): array => $this->getInputFieldsOfMember($refClass, $member, $defaultProperties, $inputName),
         );
 
-        // The walk does not see the private properties of a parent class
         $parent = $refClass->getParentClass();
+        if ($parent === false) {
+            return $inputFields;
+        }
 
-        return $parent === false ? $inputFields : $inputFields + $this->getInputFields($parent->getName(), $inputName);
+        $parentFields = $this->getInputFields($parent->getName(), $inputName);
+        foreach (array_intersect_key($parentFields, $inputFields) as $name => $parentField) {
+            $originClassName = $this->findOtherOriginClass($inputFields[$name], $parentField);
+            if ($originClassName === null || ! is_a($parent->getName(), $originClassName, true) || ! $this->canHydrateWithParentField($name, $inputFields[$name], $parentField, $refClass)) {
+                continue;
+            }
+
+            $inputFields[$name] = $parentField;
+        }
+
+        // The walk does not see the private properties of a parent class
+        return $inputFields + $parentFields;
+    }
+
+    /**
+     * Whether a class can be hydrated with the input field of its parent class in place of its own
+     *
+     * It can when the value reaches it the way it reaches the parent class: through a constructor parameter of the
+     * same type, through the same setter, or through a property that can be written on the class. Its own field
+     * stays when that field fills a constructor parameter the class requires.
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function canHydrateWithParentField(string $name, InputField $field, InputField $parentField, ReflectionClass $refClass): bool
+    {
+        $parentClass = $refClass->getParentClass();
+        assert($parentClass !== false);
+
+        $parameter = $this->findConstructorParameter($refClass, $name);
+        if ($parentField->forConstructorHydration()) {
+            $parentParameter = $this->findConstructorParameter($parentClass, $name);
+
+            return $parameter !== null
+                && $parentParameter !== null
+                && (string) $parameter->getType() === (string) $parentParameter->getType();
+        }
+
+        if ($field->forConstructorHydration() && $parameter !== null && ! $parameter->isOptional()) {
+            return false;
+        }
+
+        $parentOrigin = $this->origins[$parentField] ?? null;
+        if ($parentOrigin === null || ! str_starts_with($parentOrigin['member'], '$')) {
+            return true;
+        }
+
+        // What PropertyAccessor::setValue() does with an object of the class.
+        $propertyName = substr($parentOrigin['member'], 1);
+        $setter = PropertyAccessor::findSetter($refClass->getName(), $propertyName);
+        if ($setter !== PropertyAccessor::findSetter($parentClass->getName(), $propertyName)) {
+            return false;
+        }
+
+        if ($setter !== null) {
+            return true;
+        }
+
+        if (! $refClass->hasProperty($propertyName) || ! $refClass->getProperty($propertyName)->isPublic()) {
+            return $refClass->hasMethod('__call');
+        }
+
+        $modifiers = Reflection::getModifierNames($refClass->getProperty($propertyName)->getModifiers());
+
+        return array_intersect($modifiers, ['readonly', 'private(set)', 'protected(set)', 'virtual']) === [];
+    }
+
+    private function setMemberOrigin(FieldDefinition|InputField $field, ReflectionMethod|ReflectionProperty $member, AbstractGraphQLElement $attribute, string|null $typeName): void
+    {
+        $this->origins[$field] = [
+            'class' => $member->getDeclaringClass()->getName(),
+            'member' => $member instanceof ReflectionMethod ? $member->getName() . '()' : '$' . $member->getName(),
+            'isForType' => $attribute instanceof Field && in_array($typeName, $attribute->getFor() ?? [], true),
+        ];
     }
 
     /**
@@ -247,10 +334,40 @@ class FieldsBuilder
      */
     public function getSelfFields(string $className, string|null $typeName = null): array
     {
-        return [
-            ...$this->getFieldsByAttribute($className, Field::class, false, $typeName),
-            ...$this->getFieldsFromSourceFields($className),
-        ];
+        return $this->withSourceFields($className, $this->getFieldsByAttribute($className, Field::class, false, $typeName));
+    }
+
+    /**
+     * The class a field was read from, when the field its parent serves under the same name is another definition
+     *
+     * Null when both are one definition, when the field was not read from a class, and when its "for" names the type.
+     *
+     * @internal
+     *
+     * @return class-string|null
+     */
+    public function findOtherOriginClass(FieldDefinition|InputField $field, FieldDefinition|InputField $parentField): string|null
+    {
+        $origin = $this->origins[$field] ?? null;
+        if ($origin === null || $origin['isForType']) {
+            return null;
+        }
+
+        return $this->isSameDefinition($field, $parentField) ? null : $origin['class'];
+    }
+
+    /**
+     * Whether two fields are one object, or were read from the same member or source field
+     *
+     * @internal
+     */
+    public function isSameDefinition(FieldDefinition|InputField $field, FieldDefinition|InputField $otherField): bool
+    {
+        $origin = $this->origins[$field] ?? null;
+        $otherOrigin = $this->origins[$otherField] ?? null;
+
+        return $field === $otherField
+            || ($origin !== null && $otherOrigin !== null && $origin['class'] === $otherOrigin['class'] && $origin['member'] === $otherOrigin['member']);
     }
 
     /**
@@ -476,6 +593,7 @@ class FieldsBuilder
                     : DuplicateMappingException::createForQueryInOneProperty($name, $member);
             }
 
+            $this->setMemberOrigin($field, $member, $attribute, $typeName);
             $fields[$name] = $field;
         }
 
@@ -543,9 +661,59 @@ class FieldsBuilder
     }
 
     /**
-     * The fields of the #[SourceField] and #[MagicField] attributes of a type class
+     * Adds the fields of the #[SourceField] and #[MagicField] attributes of a class line, those of the nearest class first
+     *
+     * A source field takes the place of a #[Field] member of the same name, unless a class below the
+     * one carrying the attribute declares that member.
      *
      * @param object|class-string $controller An object may list further ones in getSourceFields()
+     * @param array<string, FieldDefinition> $memberFields
+     *
+     * @return array<string, FieldDefinition>
+     *
+     * @throws CannotMapTypeExceptionInterface
+     * @throws ReflectionException
+     * @throws FieldNotFoundException
+     * @throws InvalidArgumentException
+     *
+     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
+     */
+    private function withSourceFields(object|string $controller, array $memberFields): array
+    {
+        $refClass = new ReflectionClass($controller);
+        // A middleware may have changed the name a member field is published under
+        $publishedMemberFields = array_column($memberFields, null, 'name');
+
+        $fields = [];
+        for ($declaringClass = $refClass; $declaringClass !== false; $declaringClass = $declaringClass->getParentClass()) {
+            $classFields = $this->getFieldsFromSourceFields(AttributeReader::all($declaringClass, SourceField::class), $refClass);
+            foreach ($classFields as $name => $field) {
+                $memberOrigin = isset($publishedMemberFields[$name]) ? $this->origins[$publishedMemberFields[$name]] ?? null : null;
+                if ($memberOrigin !== null && is_subclass_of($memberOrigin['class'], $declaringClass->getName())) {
+                    unset($classFields[$name]);
+                    continue;
+                }
+
+                $this->origins[$field] = ['class' => $declaringClass->getName(), 'member' => '@' . $name, 'isForType' => false];
+            }
+
+            $fields += $classFields;
+        }
+
+        if ($controller instanceof FromSourceFieldsInterface) {
+            $declaringClassName = $refClass->getMethod('getSourceFields')->getDeclaringClass()->getName();
+            foreach ($this->getFieldsFromSourceFields($controller->getSourceFields(), $refClass) as $name => $field) {
+                $this->origins[$field] = ['class' => $declaringClassName, 'member' => 'getSourceFields()', 'isForType' => false];
+                $fields[$name] = $field;
+            }
+        }
+
+        return [...$memberFields, ...$fields];
+    }
+
+    /**
+     * @param SourceField[] $sourceFields
+     * @param ReflectionClass<object> $refClass The type class that has the source fields, or a class below it
      *
      * @return array<string, QueryField> By the published name; the last one of a name wins
      *
@@ -556,14 +724,8 @@ class FieldsBuilder
      *
      * @phpstan-ignore-next-line - simple-cache < 2.0 issue
      */
-    private function getFieldsFromSourceFields(object|string $controller): array
+    private function getFieldsFromSourceFields(array $sourceFields, ReflectionClass $refClass): array
     {
-        $refClass = new ReflectionClass($controller);
-        $sourceFields = $this->getSourceFields($refClass);
-        if ($controller instanceof FromSourceFieldsInterface) {
-            $sourceFields = [...$sourceFields, ...$controller->getSourceFields()];
-        }
-
         if (empty($sourceFields)) {
             return [];
         }
@@ -614,21 +776,6 @@ class FieldsBuilder
         }
 
         return $fields;
-    }
-
-    /**
-     * The #[SourceField] and #[MagicField] attributes of a type class, then those of its parents
-     *
-     * @param ReflectionClass<object> $refClass
-     *
-     * @return list<SourceField>
-     */
-    private function getSourceFields(ReflectionClass $refClass): array
-    {
-        $sourceFields = AttributeReader::all($refClass, SourceField::class);
-        $parent = $refClass->getParentClass();
-
-        return $parent === false ? $sourceFields : [...$sourceFields, ...$this->getSourceFields($parent)];
     }
 
     /**
@@ -881,6 +1028,7 @@ class FieldsBuilder
                 continue;
             }
 
+            $this->setMemberOrigin($field, $member, $attribute, $inputName);
             $fields[$descriptor->getName()] = $field;
         }
 

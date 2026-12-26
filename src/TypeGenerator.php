@@ -23,12 +23,15 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
+use WeakMap;
 
 use function array_column;
+use function array_filter;
 use function class_implements;
 use function get_parent_class;
 use function gettype;
 use function interface_exists;
+use function is_a;
 use function is_object;
 
 /**
@@ -49,6 +52,13 @@ class TypeGenerator
      */
     private array $explicitDescriptionSources = [];
 
+    /**
+     * The class each object type reads its own fields from: the PHP class it maps, or its type class
+     *
+     * @var WeakMap<MutableObjectType, class-string<object>>
+     */
+    private WeakMap $fieldsClassNames;
+
     /** Built by {@see SchemaFactory}. */
     public function __construct(
         private NamingStrategyInterface $namingStrategy,
@@ -61,6 +71,7 @@ class TypeGenerator
         private DirectiveApplier $directiveApplier,
     )
     {
+        $this->fieldsClassNames = new WeakMap();
     }
 
     /**
@@ -131,7 +142,10 @@ class TypeGenerator
         }
 
         if ($type instanceof MutableObjectType) {
-            return $this->directiveApplier->applyToObjectType($type, $refTypeClass);
+            $type = $this->directiveApplier->applyToObjectType($type, $refTypeClass);
+            $this->fieldsClassNames[$type] = $annotatedObject === null ? $className : $annotatedObject::class;
+
+            return $type;
         }
 
         // No directive interface covers the INTERFACE location, so every directive here is misplaced.
@@ -154,14 +168,19 @@ class TypeGenerator
         return new MutableObjectType([
             'name' => $typeName,
             'fields' => function () use ($typeName, $className, $annotatedObject): array {
-                $parentClass = get_parent_class($className);
-                $parentType = $parentClass !== false && $this->recursiveTypeMapper->findClosestMatchingParent($parentClass) !== null
-                    ? $this->recursiveTypeMapper->mapClassToType($parentClass)
-                    : null;
+                $parentClassName = $this->findParentClassWithType($className);
+                $parentType = $parentClassName !== null ? $this->recursiveTypeMapper->mapClassToType($parentClassName) : null;
 
                 $fields = $this->getAnnotatedFields($typeName, $className, $annotatedObject);
                 if ($parentType !== null) {
-                    $fields = [...$parentType->getFields(), ...$fields];
+                    $parentFields = $parentType->getFields();
+                    $ownFields = array_filter($fields, function (FieldDefinition $field) use ($parentFields, $parentClassName): bool {
+                        $parentField = $parentFields[$field->name] ?? null;
+                        $originClassName = $parentField !== null ? $this->fieldsBuilder->findOtherOriginClass($field, $parentField) : null;
+
+                        return $originClassName === null || ! $this->isSettledAbove($parentClassName, $parentField, $originClassName);
+                    });
+                    $fields = [...$parentFields, ...$ownFields];
                 }
 
                 // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
@@ -178,6 +197,63 @@ class TypeGenerator
             },
             'interfaces' => fn (): array => $isDefault ? $this->recursiveTypeMapper->findInterfaces($className) : [],
         ], $className);
+    }
+
+    /**
+     * The closest class above that has a type
+     *
+     * @param class-string<object> $className
+     *
+     * @return class-string<object>|null
+     */
+    private function findParentClassWithType(string $className): string|null
+    {
+        $parentClassName = get_parent_class($className);
+
+        return $parentClassName === false ? null : $this->recursiveTypeMapper->findClosestMatchingParent($parentClassName);
+    }
+
+    /**
+     * Whether the types above a type already chose the field they serve over a definition read from a class
+     *
+     * They did when that class is the class of the topmost type of the line to serve that field's definition or is
+     * above it, or when the type class of one of the types above is that class or extends it. A definition nearer
+     * than that stays with the type that read it.
+     *
+     * @param class-string<object> $parentClassName The class of the parent type.
+     * @param FieldDefinition $parentField The field the parent type serves.
+     * @param class-string $originClassName The class the other definition of the field was read from.
+     */
+    private function isSettledAbove(string $parentClassName, FieldDefinition $parentField, string $originClassName): bool
+    {
+        // A type class can read the definition again below a type that replaced it, so the whole line is walked
+        $definingClassName = $parentClassName;
+        for ($className = $this->findParentClassWithType($parentClassName); $className !== null; $className = $this->findParentClassWithType($className)) {
+            $fieldAbove = $this->recursiveTypeMapper->mapClassToType($className)->findField($parentField->name);
+            if ($fieldAbove === null || ! $this->fieldsBuilder->isSameDefinition($fieldAbove, $parentField)) {
+                continue;
+            }
+
+            $definingClassName = $className;
+        }
+
+        if (is_a($definingClassName, $originClassName, true)) {
+            return true;
+        }
+
+        for ($className = $parentClassName; $className !== null; $className = $this->findParentClassWithType($className)) {
+            // A type built by hand has no fields class and inherits nothing: the types above it chose nothing for the line
+            $fieldsClassName = $this->fieldsClassNames[$this->recursiveTypeMapper->mapClassToType($className)] ?? null;
+            if ($fieldsClassName === null) {
+                break;
+            }
+
+            if ($fieldsClassName !== $className && is_a($fieldsClassName, $originClassName, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

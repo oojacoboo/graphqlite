@@ -71,6 +71,11 @@ Because the class is extended, a GraphQL `ContactInterface` interface is created
 The GraphQL `User` type will also automatically implement this `ContactInterface`. The interface contains all the fields
 available in the `Contact` type.
 
+If a field of `Contact` is replaced, by a [type extension](extend-type.mdx) or by a class in between that declares it
+again on the same method or property or with `#[SourceField]`, the types of the classes below inherit the replacement,
+along with its `#[Logged]`, `#[Right]` or `#[Security]` attributes. A class that declares the field again in one of
+those two ways uses its own declaration, and has to repeat those attributes.
+
 ## Mapping interfaces
 
 If you want to create a pure GraphQL interface, you can also add a `#[Type]` attribute on a PHP interface.
