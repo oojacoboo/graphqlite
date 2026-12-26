@@ -7,7 +7,7 @@ sidebar_label: Migrating
 ## Migrating from v8.5 to v8.6
 
 Most applications need no change. Check these points first if you have a custom scalar, a field middleware that hides or renames
-fields, or one schema that serves many requests: no notice tells you about them.
+fields, one schema that serves many requests, or types whose classes extend each other: no notice tells you about them.
 
 ### Custom scalars are parsed once
 
@@ -38,6 +38,24 @@ as it is.
 - A request that names an unknown type builds the whole schema before it is answered. One that names a query, mutation or
   subscription that does not exist, or that a middleware renamed or hid, builds all of these. If something it builds has an
   error, the request reports that error.
+
+### A type keeps the field that replaced an inherited one
+
+A type whose class is two or more levels below the class that declares a field served that field as it is declared there, even
+when a type extension or a class in between had replaced it. A field guarded by `#[Logged]`, `#[Right]` or `#[Security]` on the
+replacement could be read through the child type without the guard. The same was true for input types. 8.6 serves the
+replacement, with its guard. See [inheritance](inheritance-interfaces.mdx).
+
+- The child type now has the type, the arguments and the description of the replacement. If that type differs from the one the
+  field had, the printed schema changes, and an interface that declares the field with the old type no longer validates.
+- If the replacement has no guard and the replaced field had one, the field is open on the child type, as it already was on its
+  parent type.
+- When a class and a class above it declare a `#[SourceField]` of the same name, the one of the lower class is used. 8.5 used the
+  one of the class above.
+- A method or property with `#[Field]` now wins over a `#[SourceField]` of the same name on a class above it. In 8.5 the source
+  field won.
+- A child input type takes the default value and the nullability of the input field that replaces its own. It keeps its own
+  field when its constructor or its setter could not take the parent's.
 
 ### Smaller changes
 
