@@ -178,7 +178,7 @@ class TypeGenerator
                         $parentField = $parentFields[$field->name] ?? null;
                         $originClassName = $parentField !== null ? $this->fieldsBuilder->findOtherOriginClass($field, $parentField) : null;
 
-                        return $originClassName === null || ! $this->isSettledAbove($parentClassName, $parentField, $originClassName);
+                        return $parentField === null || $originClassName === null || ! $this->isSettledAbove($parentClassName, $parentField, $originClassName);
                     });
                     $fields = [...$parentFields, ...$ownFields];
                 }
