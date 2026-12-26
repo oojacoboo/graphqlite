@@ -13,6 +13,7 @@ use GraphQL\Type\Definition\Type;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use Psr\SimpleCache\InvalidArgumentException;
+use Reflection;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -63,9 +64,12 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
 use Throwable;
+use WeakMap;
 
+use function array_column;
 use function array_diff_key;
 use function array_fill_keys;
+use function array_intersect;
 use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
@@ -77,11 +81,15 @@ use function count;
 use function get_debug_type;
 use function get_parent_class;
 use function in_array;
+use function is_a;
 use function is_string;
+use function is_subclass_of;
 use function key;
 use function reset;
 use function rtrim;
 use function sprintf;
+use function str_starts_with;
+use function substr;
 use function trim;
 
 use const PHP_EOL;
@@ -95,6 +103,13 @@ class FieldsBuilder
 
     /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
     private array $checkedForAccessAttributes = [];
+
+    /**
+     * Where each field was read: the class, the member or source field, and whether its "for" names the type it is on
+     *
+     * @var WeakMap<FieldDefinition|InputField, array{class: class-string, member: string, isForType: bool}>
+     */
+    private WeakMap $origins;
 
     /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
     public function __construct(
@@ -119,6 +134,7 @@ class FieldsBuilder
             $this->docBlockFactory,
             $this->descriptionResolver,
         );
+        $this->origins = new WeakMap();
     }
 
     /**
@@ -260,17 +276,14 @@ class FieldsBuilder
 
         $refClass = new ReflectionClass($controller);
 
-        $sourceFields = $this->annotationReader->getSourceFields($refClass);
+        $fields = $this->withFieldsFromSourceAnnotations($fieldAnnotations, $refClass);
 
         if ($controller instanceof FromSourceFieldsInterface) {
-            $sourceFields = [...$sourceFields, ...$controller->getSourceFields()];
-        }
-
-        $fieldsFromSourceFields = $this->getQueryFieldsFromSourceFields($sourceFields, $refClass);
-
-        $fields = $fieldAnnotations;
-        foreach ($fieldsFromSourceFields as $field) {
-            $fields[$field->name] = $field;
+            $declaringClass = $refClass->getMethod('getSourceFields')->getDeclaringClass()->getName();
+            foreach ($this->getQueryFieldsFromSourceFields($controller->getSourceFields(), $refClass) as $field) {
+                $this->origins[$field] = ['class' => $declaringClass, 'member' => 'getSourceFields()', 'isForType' => false];
+                $fields[$field->name] = $field;
+            }
         }
 
         return $fields;
@@ -362,6 +375,14 @@ class FieldsBuilder
         $parent = $refClass->getParentClass();
         if ($parent) {
             $parentFields = $this->getInputFields($parent->getName(), $inputName, $isUpdate);
+            foreach (array_intersect_key($parentFields, $inputFields) as $name => $parentField) {
+                $originClassName = $this->findOtherOriginClass($inputFields[$name], $parentField);
+                if ($originClassName === null || ! is_a($parent->getName(), $originClassName, true) || ! $this->canHydrateWithParentField($name, $inputFields[$name], $parentField, $refClass)) {
+                    continue;
+                }
+
+                $inputFields[$name] = $parentField;
+            }
             $inputFields = array_merge($inputFields, array_diff_key($parentFields, $inputFields));
         }
 
@@ -390,18 +411,102 @@ class FieldsBuilder
             $typeName,
         );
 
-        $refClass = new ReflectionClass($className);
+        return $this->withFieldsFromSourceAnnotations($fieldAnnotations, new ReflectionClass($className));
+    }
 
-        $sourceFields = $this->annotationReader->getSourceFields($refClass);
-
-        $fieldsFromSourceFields = $this->getQueryFieldsFromSourceFields($sourceFields, $refClass);
-
-        $fields = $fieldAnnotations;
-        foreach ($fieldsFromSourceFields as $field) {
-            $fields[$field->name] = $field;
+    /**
+     * The class a field was read from, when the field its parent serves under the same name is another definition
+     *
+     * Null when both are one definition, when the field was not read from a class, and when its "for" names the type.
+     *
+     * @internal
+     *
+     * @return class-string|null
+     */
+    public function findOtherOriginClass(FieldDefinition|InputField $field, FieldDefinition|InputField $parentField): string|null
+    {
+        $origin = $this->origins[$field] ?? null;
+        if ($origin === null || $origin['isForType']) {
+            return null;
         }
 
-        return $fields;
+        return $this->isSameDefinition($field, $parentField) ? null : $origin['class'];
+    }
+
+    /**
+     * Whether two fields are one object, or were read from the same member or source field
+     *
+     * @internal
+     */
+    public function isSameDefinition(FieldDefinition|InputField $field, FieldDefinition|InputField $otherField): bool
+    {
+        $origin = $this->origins[$field] ?? null;
+        $otherOrigin = $this->origins[$otherField] ?? null;
+
+        return $field === $otherField
+            || ($origin !== null && $otherOrigin !== null && $origin['class'] === $otherOrigin['class'] && $origin['member'] === $otherOrigin['member']);
+    }
+
+    /**
+     * Whether a class can be hydrated with the input field of its parent class in place of its own
+     *
+     * It can when the value reaches it the way it reaches the parent class: through a constructor parameter of the
+     * same type, through the same setter, or through a property that can be written on the class. Its own field
+     * stays when that field fills a constructor parameter the class requires.
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private function canHydrateWithParentField(string $name, InputField $field, InputField $parentField, ReflectionClass $refClass): bool
+    {
+        $parentClass = $refClass->getParentClass();
+        assert($parentClass !== false);
+
+        $parameter = $this->findConstructorParameter($refClass, $name);
+        if ($parentField->forConstructorHydration()) {
+            $parentParameter = $this->findConstructorParameter($parentClass, $name);
+
+            return $parameter !== null
+                && $parentParameter !== null
+                && (string) $parameter->getType() === (string) $parentParameter->getType();
+        }
+
+        if ($field->forConstructorHydration() && $parameter !== null && ! $parameter->isOptional()) {
+            return false;
+        }
+
+        $parentOrigin = $this->origins[$parentField] ?? null;
+        if ($parentOrigin === null || ! str_starts_with($parentOrigin['member'], '$')) {
+            return true;
+        }
+
+        // What PropertyAccessor::setValue() does with an object of the class.
+        $propertyName = substr($parentOrigin['member'], 1);
+        $setter = PropertyAccessor::findSetter($refClass->getName(), $propertyName);
+        if ($setter !== PropertyAccessor::findSetter($parentClass->getName(), $propertyName)) {
+            return false;
+        }
+
+        if ($setter !== null) {
+            return true;
+        }
+
+        if (! $refClass->hasProperty($propertyName) || ! $refClass->getProperty($propertyName)->isPublic()) {
+            return $refClass->hasMethod('__call');
+        }
+
+        $modifiers = Reflection::getModifierNames($refClass->getProperty($propertyName)->getModifiers());
+
+        return array_intersect($modifiers, ['readonly', 'private(set)', 'protected(set)', 'virtual']) === [];
+    }
+
+    /** To call with the field the middlewares returned, which may not be the one that was built. */
+    private function setMemberOrigin(FieldDefinition|InputField $field, ReflectionMethod|ReflectionProperty $member, AbstractGraphQLElement $annotation, string|null $typeName): void
+    {
+        $this->origins[$field] = [
+            'class' => $member->getDeclaringClass()->getName(),
+            'member' => $member instanceof ReflectionMethod ? $member->getName() . '()' : '$' . $member->getName(),
+            'isForType' => $annotation instanceof Field && in_array($typeName, $annotation->getFor() ?? [], true),
+        ];
     }
 
     /**
@@ -669,6 +774,7 @@ class FieldsBuilder
             if (isset($fields[$name])) {
                 throw DuplicateMappingException::createForQueryInOneMethod($name, $refMethod);
             }
+            $this->setMemberOrigin($field, $refMethod, $queryAnnotation, $typeName);
             $fields[$name] = $field;
         }
 
@@ -756,10 +862,54 @@ class FieldsBuilder
             if (isset($fields[$name])) {
                 throw DuplicateMappingException::createForQueryInOneProperty($name, $refProperty);
             }
+            $this->setMemberOrigin($field, $refProperty, $queryAnnotation, $typeName);
             $fields[$name] = $field;
         }
 
         return $fields;
+    }
+
+    /**
+     * Adds the fields of the #[SourceField] and #[MagicField] attributes of a class line, those of the nearest class first
+     *
+     * A source field takes the place of a #[Field] member of the same name, unless a class below the
+     * one carrying the attribute declares that member.
+     *
+     * @param array<string, FieldDefinition> $memberFields
+     * @param ReflectionClass<object> $refClass
+     *
+     * @return array<string, FieldDefinition>
+     *
+     * @throws CannotMapTypeExceptionInterface
+     * @throws ReflectionException
+     * @throws InvalidArgumentException
+     *
+     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
+     */
+    private function withFieldsFromSourceAnnotations(array $memberFields, ReflectionClass $refClass): array
+    {
+        // A middleware may have changed the name a member field is published under
+        $publishedMemberFields = array_column($memberFields, null, 'name');
+        $fields = [];
+
+        for ($declaringClass = $refClass; $declaringClass !== false; $declaringClass = $declaringClass->getParentClass()) {
+            $sourceFields = $this->annotationReader->getClassAnnotations($declaringClass, SourceFieldInterface::class, false);
+
+            $classFields = [];
+            foreach ($this->getQueryFieldsFromSourceFields($sourceFields, $refClass) as $field) {
+                $memberOrigin = isset($publishedMemberFields[$field->name]) ? $this->origins[$publishedMemberFields[$field->name]] ?? null : null;
+                if ($memberOrigin !== null && is_subclass_of($memberOrigin['class'], $declaringClass->getName())) {
+                    continue;
+                }
+
+                $this->origins[$field] = ['class' => $declaringClass->getName(), 'member' => '@' . $field->name, 'isForType' => false];
+                $classFields[$field->name] = $field;
+            }
+
+            $fields += $classFields;
+        }
+
+        return [...$memberFields, ...$fields];
     }
 
     /**
@@ -1254,6 +1404,7 @@ class FieldsBuilder
                 continue;
             }
 
+            $this->setMemberOrigin($field, $refMethod, $fieldAnnotations, $typeName);
             $fields[$name] = $field;
         }
 
@@ -1362,6 +1513,7 @@ class FieldsBuilder
                 continue;
             }
 
+            $this->setMemberOrigin($field, $refProperty, $annotation, $typeName);
             $fields[$name] = $field;
         }
 
