@@ -13,7 +13,6 @@ use GraphQL\Type\Definition\Type;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\DocBlock\Tags\Var_;
 use Psr\SimpleCache\InvalidArgumentException;
-use Reflection;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -69,7 +68,6 @@ use WeakMap;
 use function array_column;
 use function array_diff_key;
 use function array_fill_keys;
-use function array_intersect;
 use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
@@ -99,6 +97,13 @@ use const PHP_EOL;
  */
 class FieldsBuilder
 {
+    /**
+     * The modifiers of a property that can't be set from outside its class: readonly, virtual, protected(set), private(set)
+     *
+     * The last three are numbers: their constants start with PHP 8.4, and PHP names the two set modifiers only since 8.5.
+     */
+    private const UNSETTABLE_MODIFIERS = ReflectionProperty::IS_READONLY | 512 | 2048 | 4096;
+
     private TypeHandler $typeMapper;
 
     /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
@@ -494,9 +499,7 @@ class FieldsBuilder
             return $refClass->hasMethod('__call');
         }
 
-        $modifiers = Reflection::getModifierNames($refClass->getProperty($propertyName)->getModifiers());
-
-        return array_intersect($modifiers, ['readonly', 'private(set)', 'protected(set)', 'virtual']) === [];
+        return ($refClass->getProperty($propertyName)->getModifiers() & self::UNSETTABLE_MODIFIERS) === 0;
     }
 
     /** To call with the field the middlewares returned, which may not be the one that was built. */

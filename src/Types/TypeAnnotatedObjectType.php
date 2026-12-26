@@ -61,7 +61,7 @@ class TypeAnnotatedObjectType extends MutableObjectType
                     foreach ($fields as $name => $field) {
                         $parentField = $parentFields[$field->name] ?? null;
                         $originClassName = $parentField !== null ? $fieldsBuilder->findOtherOriginClass($field, $parentField) : null;
-                        if ($originClassName !== null && self::isSettledAbove($parentType, $parentField, $originClassName, $fieldsBuilder, $recursiveTypeMapper)) {
+                        if ($parentField !== null && $originClassName !== null && self::isSettledAbove($parentType, $parentField, $originClassName, $fieldsBuilder, $recursiveTypeMapper)) {
                             continue;
                         }
 
