@@ -150,8 +150,10 @@ $result = GraphQL::executeQuery($schema, $query, null, new Context(), $variableV
 ### Disabling autoloading
 
 GraphQLite uses `kcs/class-finder` to find all classes that have GraphQLite attributes. By default, it uses
-autoloading under the hood. But if you have an older codebase that contains classes with incorrect or missing
-namespaces, you may need to use `include_once` instead. To do so, you can overwrite the finder using `setFinder()`:
+autoloading under the hood, and loads only the files where Composer looks for the classes of the namespaces you added.
+But if you have an older codebase that contains classes with incorrect or missing namespaces, you may need to use
+`include_once` instead, which includes every file under the Composer prefixes that share the first segment of those
+namespaces. To do so, you can overwrite the finder using `setFinder()`:
 
 ```php
 use Kcs\ClassFinder\Finder\ComposerFinder;

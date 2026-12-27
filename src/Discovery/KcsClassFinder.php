@@ -4,23 +4,29 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Discovery;
 
+use Closure;
 use Kcs\ClassFinder\Finder\FinderInterface;
 use ReflectionClass;
 use Traversable;
 
 final class KcsClassFinder implements VersionedClassFinder
 {
+    /** @param (Closure(string): bool)|null $pathFilter Kept by {@see withPathFilter()}, which replaces any other filter of the finder */
     public function __construct(
         private FinderInterface $finder,
         private readonly string $hash,
         private readonly SnapshotFileFinder|null $fileFinder = null,
+        private readonly Closure|null $pathFilter = null,
     ) {
     }
 
     public function withPathFilter(callable $filter): ClassFinder
     {
+        $pathFilter = $this->pathFilter;
         $that = clone $this;
-        $that->finder = (clone $that->finder)->pathFilter($filter);
+        $that->finder = (clone $that->finder)->pathFilter(
+            $pathFilter === null ? $filter : static fn (string $path): bool => $pathFilter($path) && $filter($path),
+        );
 
         return $that;
     }
