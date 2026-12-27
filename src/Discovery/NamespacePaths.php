@@ -59,7 +59,9 @@ final class NamespacePaths
             return true;
         }
 
-        foreach ($this->directories ??= $this->directories() as $directory) {
+        $this->directories ??= $this->directories();
+
+        foreach ($this->directories as $directory) {
             if (str_starts_with($path, $directory)) {
                 return true;
             }
