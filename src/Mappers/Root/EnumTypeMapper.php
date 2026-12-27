@@ -39,10 +39,9 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use UnitEnum;
 
 use function array_filter;
-use function array_map;
-use function array_values;
 use function assert;
 use function enum_exists;
+use function in_array;
 use function ltrim;
 
 /** Maps an enum class to a GraphQL type */
@@ -284,20 +283,33 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
                 return [$this->getTypeName($classReflection) => $className];
             },
-            static function (array $entries): array {
-                $classes = [];
-
-                foreach (array_filter($entries) as $entry) {
-                    foreach ($entry as $typeName => $className) {
-                        $classes[$typeName][$className] = $className;
-                    }
-                }
-
-                return array_map(array_values(...), $classes);
-            },
+            static fn (array $entries): array => self::classesByName($entries),
         );
 
         return $this->nameToClassMapping;
+    }
+
+    /**
+     * @param array<string, array<string, class-string<UnitEnum>>|null> $entries By file: the name and class of its enum
+     *
+     * @return array<string, list<class-string<UnitEnum>>>
+     */
+    private static function classesByName(array $entries): array
+    {
+        $classes = [];
+
+        foreach (array_filter($entries) as $entry) {
+            foreach ($entry as $typeName => $className) {
+                // In dev mode a class reached by two paths is found twice.
+                if (in_array($className, $classes[$typeName] ?? [], true)) {
+                    continue;
+                }
+
+                $classes[$typeName][] = $className;
+            }
+        }
+
+        return $classes;
     }
 
     private static function isDeclaredForSchema(ReflectionEnum $reflectionEnum): bool
