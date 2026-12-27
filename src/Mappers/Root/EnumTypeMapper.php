@@ -12,6 +12,7 @@ use GraphQL\Type\Definition\Type as GraphQLType;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use phpDocumentor\Reflection\Types\Object_;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionEnumUnitCase;
@@ -30,6 +31,7 @@ use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\EnumType;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
@@ -37,7 +39,7 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use UnitEnum;
 
 use function array_filter;
-use function array_merge;
+use function array_map;
 use function array_values;
 use function assert;
 use function enum_exists;
@@ -50,7 +52,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
     private array $cacheByClass = [];
     /** @var array<string, EnumType> */
     private array $cacheByName = [];
-    /** @var array<string, class-string<UnitEnum>> */
+    /** @var array<string, list<class-string<UnitEnum>>> */
     private array $nameToClassMapping;
 
     /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
@@ -241,45 +243,76 @@ class EnumTypeMapper implements RootTypeMapperInterface
      */
     public function mapNameToType(string $typeName): NamedType&GraphQLType
     {
-        // This is a hack to make sure "$schema->assertValid()" returns true.
-        // The mapNameToType will fail if the mapByClassName method was not called before.
-        // This is actually not an issue in real life scenarios where enum types are never queried by type name.
+        // An enum that a field has already mapped answers first.
         if (isset($this->cacheByName[$typeName])) {
             return $this->cacheByName[$typeName];
         }
 
-        $nameToClassMapping = $this->getNameToClassMapping();
-        if (isset($this->nameToClassMapping[$typeName])) {
-            $className = $nameToClassMapping[$typeName];
-            $type = $this->mapByClassName($className);
-            assert($type !== null);
-            return $type;
+        $classNames = $this->getNameToClassMapping()[$typeName] ?? null;
+        if ($classNames === null) {
+            return $this->next->mapNameToType($typeName);
         }
 
-        return $this->next->mapNameToType($typeName);
+        if (isset($classNames[1])) {
+            throw DuplicateMappingException::createForTypeName($typeName, $classNames[0], $classNames[1]);
+        }
+
+        $type = $this->mapByClassName($classNames[0]);
+        assert($type !== null);
+
+        return $type;
     }
 
     /**
-     * Go through all classes in the defined namespaces and loads the cache.
+     * The enums of the defined namespaces that are declared for the schema, by GraphQL name.
      *
-     * @return array<string, class-string<UnitEnum>>
+     * A plain PHP enum, with no #[Type] and no case with #[EnumValue], is left out: it would answer for the type that
+     * has its name. Two enums under one name are both kept, and refused when that name is looked up.
+     *
+     * @return array<string, list<class-string<UnitEnum>>>
      */
     private function getNameToClassMapping(): array
     {
         $this->nameToClassMapping ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
-            'enum_name_to_class',
+            'enum_name_to_classes',
             function (ReflectionClass $classReflection): array|null {
                 $className = $classReflection->getName();
-                if (! enum_exists($className)) {
+                if (! enum_exists($className) || ! self::isDeclaredForSchema(new ReflectionEnum($className))) {
                     return null;
                 }
 
                 return [$this->getTypeName($classReflection) => $className];
             },
-            static fn (array $entries) => array_merge(...array_values(array_filter($entries))),
+            static function (array $entries): array {
+                $classes = [];
+
+                foreach (array_filter($entries) as $entry) {
+                    foreach ($entry as $typeName => $className) {
+                        $classes[$typeName][$className] = $className;
+                    }
+                }
+
+                return array_map(array_values(...), $classes);
+            },
         );
 
         return $this->nameToClassMapping;
+    }
+
+    private static function isDeclaredForSchema(ReflectionEnum $reflectionEnum): bool
+    {
+        // Only whether the attribute is there: building it here would let one broken enum stop every lookup by name.
+        if ($reflectionEnum->getAttributes(TypeAttribute::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
+            return true;
+        }
+
+        foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
+            if ($reflectionEnumCase->getAttributes(EnumValue::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
 use GraphQL\Type\Definition\EnumType;
+use GraphQL\Type\Definition\ObjectType;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
@@ -19,6 +21,10 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure\PublishStatus;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\WeekdayController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNames\Department;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Billing;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Lease;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\StatusController;
 
 use function array_map;
 
@@ -85,6 +91,32 @@ class EnumExposureTest extends TestCase
             } catch (CannotMapTypeException $e) {
                 $this->assertSame($expected, $e->getMessage());
             }
+        }
+    }
+
+    public function testPlainEnumDoesNotAnswerForATypeOfItsName(): void
+    {
+        $schema = $this->buildSchema(Department::class);
+
+        // Asked by name before any field has made the type, as a client's `__type(name:)` does.
+        $this->assertInstanceOf(ObjectType::class, $schema->getType('Department'));
+        $schema->assertValid();
+    }
+
+    public function testTwoEnumsUnderOneNameAreRefused(): void
+    {
+        $schema = $this->buildSchema(StatusController::class);
+
+        // Another name is still found: only the shared one is refused.
+        $this->assertInstanceOf(ObjectType::class, $schema->getType('Invoice'));
+
+        try {
+            $schema->getType('Status');
+            $this->fail('Both enums were mapped');
+        } catch (DuplicateMappingException $e) {
+            $this->assertStringStartsWith("The type 'Status' is created by 2 different classes: ", $e->getMessage());
+            $this->assertStringContainsString("'" . Billing\Status::class . "'", $e->getMessage());
+            $this->assertStringContainsString("'" . Lease\Status::class . "'", $e->getMessage());
         }
     }
 }

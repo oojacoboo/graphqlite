@@ -287,6 +287,8 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `$factory->setGlobTTL(null)`, `setGlobTTL(2)` | `$factory->prodMode()`, `$factory->devMode()` |
 | notice | `#[Input(update: true)]` | A separate `#[Input]` class with <code>public string&#124;Undefined $title = Undefined::VALUE</code>. Apply only what is not `Undefined`. Don't use plain defaults: they are published and overwrite stored data. `update: false` raises a notice too; remove it. |
 | notice | An enum without `#[EnumValue]` exposes every case | `#[EnumValue]` on every case to expose |
+| none | A PHP enum with no GraphQLite attribute is found by its short name, as by `__type(name: "Department")` or the type of a query variable, ahead of a type of that name | In 9 only an enum with `#[Type]` or a case with `#[EnumValue]` is found by name |
+| none | Two enums have one GraphQL name, and a lookup by name finds the last one | In 9 looking up that name throws `DuplicateMappingException` when both have `#[Type]` or a case with `#[EnumValue]`. Name one of them: `#[Type(name: 'LeaseStatus')]`. |
 | none | The class scans are cached under the keys of 8.6 | In 9 under new ones. Nothing in your code; the first request scans again. |
 | notice | `#[Field(prefetchMethod: 'prefetchTags')] getTags($tags)` | `#[Field] getTags(#[Prefetch('prefetchTags')] $tags)`, with `prefetchTags()` public, and static unless the container has its class; or `#[Prefetch([TagLoader::class, 'prefetchTags'])]` |
 | tag | `#[Field([], 'title', null, null, 'PostInput')]` | `#[Field(name: 'title', for: 'PostInput')]`. If you only drop the `[]`, the value of `for` becomes the description in 9, without an error. |
