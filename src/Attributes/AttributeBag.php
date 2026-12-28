@@ -52,7 +52,7 @@ final class AttributeBag
         $found = [];
         if ($this->element !== null) {
             foreach ($this->element->getAttributes() as $position => $attribute) {
-                $newName = AttributeReader::findNewName($attribute->getName());
+                $newName = AttributeReader::findNewName($attribute->getName(), $this->element);
                 if ($newName !== null) {
                     throw OldAttributeNameException::on($attribute->getName(), $newName, $this->element);
                 }

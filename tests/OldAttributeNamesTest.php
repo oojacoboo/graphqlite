@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 use ReflectionClassConstant;
+use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -21,6 +22,7 @@ use TheCodingMachine\GraphQLite\Annotations;
 use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
+use TheCodingMachine\GraphQLite\Mappers\Root\EnumTypeMapper;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNames\SecretController;
@@ -80,11 +82,11 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
         yield 'enum case' => [static fn () => new ReflectionEnumUnitCase(OldCase::class, 'Value'), 'EnumValue', OldCase::class . '::Value'];
     }
 
-    /** `#[Annotations\Logged]` that was left below an import that is gone or renamed resolves to another namespace */
+    /** `#[Annotations\Logged]` that was left below an import that is gone or renamed resolves to the namespace of its file */
     #[TestWith(['logged', 'TheCodingMachine\GraphQLite\Tests\Annotations\Logged', 'TheCodingMachine\GraphQLite\Attributes\Logged'])]
-    #[TestWith(['root', 'Annotations\Security', 'TheCodingMachine\GraphQLite\Attributes\Security'])]
+    #[TestWith(['title', 'TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNames\Shared\Annotations\Logged', 'TheCodingMachine\GraphQLite\Attributes\Logged'])]
     #[TestWith(['otherCase', 'thecodingmachine\graphqlite\annotations\Right', 'TheCodingMachine\GraphQLite\Attributes\Right'])]
-    public function testANameThatResolvesToAnotherAnnotationsNamespaceIsRefused(string $method, string $writtenName, string $newName): void
+    public function testANameThatResolvesToTheNamespaceOfItsFileIsRefused(string $method, string $writtenName, string $newName): void
     {
         $this->expectException(OldAttributeNameException::class);
         $this->expectExceptionMessage('#[' . $writtenName . '] on ' . LeftBehind::class . '::' . $method . '(): this class does not exist in GraphQLite 9, '
@@ -93,11 +95,25 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
         AttributeReader::first(new ReflectionMethod(LeftBehind::class, $method), Attributes\Field::class);
     }
 
+    /** By its GraphQL name an enum is found without a lookup by class, which would leave one with old names out as a plain PHP enum */
+    #[TestWith([OldCase::class, '#[TheCodingMachine\GraphQLite\Annotations\EnumValue] on ' . OldCase::class . '::Value: '])]
+    #[TestWith([OldEnum::class, '#[TheCodingMachine\GraphQLite\Annotations\Type] on ' . OldEnum::class . ': '])]
+    public function testAnEnumWithAnOldNameIsRefusedWhenItIsLookedUpByName(string $enum, string $message): void
+    {
+        $isDeclaredForSchema = new ReflectionMethod(EnumTypeMapper::class, 'isDeclaredForSchema');
+
+        $this->expectException(OldAttributeNameException::class);
+        $this->expectExceptionMessage($message);
+
+        $isDeclaredForSchema->invoke(null, new ReflectionEnum($enum));
+    }
+
     /** As PHP skips them: attributes of a package that is not installed, and names GraphQLite never had */
     #[TestWith(['notInstalled'])]
     #[TestWith(['neverExisted'])]
     #[TestWith(['ofAnApplication'])]
     #[TestWith(['ofAnotherPackage'])]
+    #[TestWith(['ofAPackageWithTheSameShortName'])]
     public function testOtherAttributesWithoutAClassAreSkipped(string $method): void
     {
         $refMethod = new ReflectionMethod(Skipped::class, $method);
@@ -177,17 +193,19 @@ enum OldCase
     case Value;
 }
 
+#[Annotations\Type(name: 'Old')]
+enum OldEnum
+{
+    case Value;
+}
+
 class LeftBehind
 {
+    use Fixtures\OldAttributeNames\Shared\TitleTrait;
+
     #[Attributes\Field]
     #[namespace\Annotations\Logged]
     public function logged(): void
-    {
-    }
-
-    #[Attributes\Field]
-    #[\Annotations\Security('is_logged()')]
-    public function root(): void
     {
     }
 
@@ -221,6 +239,12 @@ class Skipped
     #[Attributes\Field]
     #[\TheCodingMachine\GraphQLite\Validator\Annotations\Assertion]
     public function ofAnotherPackage(): void
+    {
+    }
+
+    #[Attributes\Field]
+    #[\Vendor\Package\Annotations\Security('ROLE_ADMIN')]
+    public function ofAPackageWithTheSameShortName(): void
     {
     }
 

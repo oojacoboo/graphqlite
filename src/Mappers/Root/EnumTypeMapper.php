@@ -315,12 +315,14 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
     private static function isDeclaredForSchema(ReflectionEnum $reflectionEnum): bool
     {
+        AttributeReader::refuseOldNames($reflectionEnum);
         // Only whether the attribute is there: building it here would let one broken enum stop every lookup by name.
         if ($reflectionEnum->getAttributes(TypeAttribute::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
             return true;
         }
 
         foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
+            AttributeReader::refuseOldNames($reflectionEnumCase);
             if ($reflectionEnumCase->getAttributes(EnumValue::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
                 return true;
             }

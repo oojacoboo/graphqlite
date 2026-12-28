@@ -15,8 +15,10 @@ use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 
 use function array_map;
 use function class_exists;
+use function in_array;
 use function preg_match;
 use function stripos;
+use function strtolower;
 
 /** Reads PHP attributes, matching subclasses */
 final class AttributeReader
@@ -83,7 +85,7 @@ final class AttributeReader
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
     ): void {
         foreach ($element->getAttributes() as $attribute) {
-            $newName = self::findNewName($attribute->getName());
+            $newName = self::findNewName($attribute->getName(), $element);
             if ($newName !== null) {
                 throw OldAttributeNameException::on($attribute->getName(), $newName, $element);
             }
@@ -93,21 +95,36 @@ final class AttributeReader
     /**
      * The name in the Attributes namespace of an attribute that PHP would skip, as its class in an Annotations namespace is gone
      *
-     * That is GraphQLite 8's namespace, or the one `#[Annotations\Logged]` resolves to below an import that was renamed or removed.
+     * That namespace is GraphQLite 8's, or the one of the class the attribute is written in: `#[Annotations\Logged]` resolves to
+     * it below an import that was renamed or removed. A class of that name in any other namespace belongs to another package.
      *
      * @internal
      *
+     * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     *
      * @return class-string<object>|null
+     *
+     * @template C of object
      */
-    public static function findNewName(string $attributeName): string|null
-    {
-        if (stripos($attributeName, 'Annotations\\') === false || preg_match('/(?:^|\\\\)Annotations\\\\(\w+)$/i', $attributeName, $match) !== 1) {
+    public static function findNewName(
+        string $attributeName,
+        ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
+    ): string|null {
+        if (stripos($attributeName, 'Annotations\\') === false || preg_match('/^(?:(.+)\\\\)?Annotations\\\\(\w+)$/i', $attributeName, $match) !== 1) {
             return null;
         }
 
-        $newName = __NAMESPACE__ . '\\Attributes\\' . $match[1];
+        $newName = __NAMESPACE__ . '\\Attributes\\' . $match[2];
+        if (! class_exists($newName) || class_exists($attributeName)) {
+            return null;
+        }
 
-        return class_exists($newName) && ! class_exists($attributeName) ? $newName : null;
+        $class = $element instanceof ReflectionClass ? $element : $element->getDeclaringClass();
+        // A member that comes from a trait is declared by the class that uses the trait
+        $writtenIn = $class === null ? [] : [$class, ...$class->getTraits()];
+        $namespaces = [__NAMESPACE__, ...array_map(static fn (ReflectionClass $class): string => $class->getNamespaceName(), $writtenIn)];
+
+        return in_array(strtolower($match[1]), array_map(strtolower(...), $namespaces), true) ? $newName : null;
     }
 
     /**

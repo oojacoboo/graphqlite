@@ -186,7 +186,8 @@ new cache keys. In dev mode every scan runs once more. The upgrade itself does n
 Upgrade to 8.6 first: it already accepts most of the new forms, and tells you about most of the old ones.
 
 1. Require `^8.6` and [clear the notices](#seeing-every-notice). Then read the rows of the tables below that are marked `tag`,
-   `new` or `none`: no notice tells you about those.
+   `new` or `none`: no notice tells you about those. Change [the names of the attributes](#the-attributes-namespace) everywhere
+   too, also where no notice points at one.
 2. Run `composer update webonyx/graphql-php` while you are still on version 8. GraphQLite 9 requires `^15.52.1`.
 3. Save the printed schema with the script above: `php print-schema.php > schema-8.graphql`.
 4. List the [`Impl` types that leave the schema](#impl-types-that-leave-the-schema), and check that no client names one.
@@ -203,14 +204,16 @@ The attributes move from `TheCodingMachine\GraphQLite\Annotations` to `TheCoding
 8.6, where they are the same class. GraphQLite 9 has only the new names, so change them while you are on 8.6.
 
 8.6 raises a notice when it reads an attribute with an old name: once for each name, with the first place it was found, so search
-your code for the others. An old name in a type hint, a `catch`, a `getAttributes()` call or the list of a `#[SourceField]` raises
-none.
+your code for the others. An old name in a type hint, a `catch`, an `extends`, a `getAttributes()` call or the list of a
+`#[SourceField]` raises none. Neither does an attribute that GraphQLite has no use for where it stands, such as `#[Logged]` on a
+method that is not a field.
 
 PHP skips an attribute whose class does not exist, so in 9 an old `#[Security]` would be skipped without an error, and its field
 left open. GraphQLite 9 therefore throws `OldAttributeNameException` when a class, method, property, parameter or enum case that it
-reads has an attribute with an old name. Nothing reports the other places: in 9 a `catch`, an `instanceof` or a `getAttributes()`
-call with an old name matches nothing, a type hint accepts nothing, and `new Annotations\Logged()` in the list of a
-`#[SourceField]` fails with "Class not found".
+reads has an attribute with an old name, whether it has a use for that attribute or not. In the other places an old name fails in
+9 with "Class not found" (an `extends`, `new Annotations\Logged()` in the list of a `#[SourceField]`, `getAttributes()` with
+`IS_INSTANCEOF`, `AttributeReader`), or it fails without a word: a `catch`, an `instanceof` and a `getAttributes()` call without
+`IS_INSTANCEOF` match nothing, and a type hint accepts nothing.
 
 :::caution
 
@@ -238,7 +241,8 @@ grep -rl 'TheCodingMachine\\GraphQLite\\Annotations' src tests \
   together. On 8.6 PHP ignores an attribute whose class does not exist, so a field that keeps `#[Annotations\Logged]` below a
   changed import loses its check without an error. GraphQLite 9 refuses that attribute too.
 - The command leaves out the interfaces and classes that have no name in the new namespace. The table for extension authors says
-  what replaces them. If one of them is in a grouped `use`, split that line first.
+  what replaces them. If one of them is in a grouped `use`, split that line first. In a file whose import you changed to
+  `Attributes as Annotations`, import them from the old namespace by their own name.
 - Two exceptions also have a new short name, which you change by hand: `TooManyAnnotationsException` becomes
   `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`. The command gives the first
   one its new namespace only, and a `catch` of a name that does not exist never matches, so search for both names.
