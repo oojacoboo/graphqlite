@@ -29,7 +29,6 @@ use TheCodingMachine\GraphQLite\Discovery\Cache\HardClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\Cache\SnapshotClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Discovery\KcsClassFinder;
-use TheCodingMachine\GraphQLite\Discovery\NamespacePaths;
 use TheCodingMachine\GraphQLite\Discovery\SnapshotFileFinder;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
@@ -89,8 +88,6 @@ use function array_reverse;
 use function array_walk_recursive;
 use function assert;
 use function implode;
-use function is_array;
-use function is_callable;
 use function is_object;
 use function md5;
 use function preg_replace;
@@ -671,7 +668,6 @@ class SchemaFactory
         $finder = (clone ($this->finder ?? new ComposerFinder()));
         $hash = md5(implode(',', $this->namespaces));
         $snapshotFileFinder = null;
-        $namespaceFilter = null;
 
         foreach ($this->namespaces as $namespace) {
             $finder = $finder->inNamespace($namespace);
@@ -682,40 +678,17 @@ class SchemaFactory
         // as that may be expensive for larger projects or non-native filesystems.
         // In dev mode the list is also kept between requests, for as long as the names in the directories are the same.
         if ($finder instanceof ComposerFinder) {
-            $loader = self::finderSetting($finder, 'loader');
-            assert($loader instanceof ClassLoader);
-
             if ($this->devMode) {
                 $hash = md5(serialize(self::finderSettings($finder)));
+                $loader = (new ReflectionProperty($finder, 'loader'))->getValue($finder);
+                assert($loader instanceof ClassLoader);
                 $snapshotFileFinder = new SnapshotFileFinder($this->cache, $hash, $modificationTimes, $loader);
             }
 
             $finder = $finder->withFileFinder($snapshotFileFinder ?? new CachedFileFinder(new DefaultFileFinder(), new ArrayAdapter()));
-
-            // On its own the finder loads every class that shares the first segment of a namespace. The namespaces are
-            // the finder's, which may have come with some of its own. A finder that includes the files itself is left
-            // alone: a file outside the namespaces may hold a class that one inside them extends.
-            if (self::finderSetting($finder, 'useAutoloading') === true) {
-                $namespaces = self::finderSetting($finder, 'namespaces');
-                assert(is_array($namespaces));
-                $namespaceFilter = (new NamespacePaths($loader, $namespaces))->includesFile(...);
-                $ownFilter = self::finderSetting($finder, 'pathFilterCallback');
-                assert($ownFilter === null || is_callable($ownFilter));
-
-                $finder = $finder->pathFilter(
-                    $ownFilter === null ? $namespaceFilter : static fn (string $path): bool => $namespaceFilter($path) && $ownFilter($path),
-                );
-            }
         }
 
-        // In dev mode the cache sets a path filter for each file, in place of the finder's own. The namespaces are kept.
-        return new KcsClassFinder($finder, $hash, $snapshotFileFinder, $namespaceFilter);
-    }
-
-    /** The finder has no getters for its settings. */
-    private static function finderSetting(ComposerFinder $finder, string $name): mixed
-    {
-        return (new ReflectionProperty($finder, $name))->getValue($finder);
+        return new KcsClassFinder($finder, $hash, $snapshotFileFinder);
     }
 
     /**
