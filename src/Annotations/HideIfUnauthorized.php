@@ -19,7 +19,7 @@ class HideIfUnauthorized implements MiddlewareAnnotationInterface
     public function __construct()
     {
         Deprecation::once(
-            '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or '
+            '#[HideIfUnauthorized] is deprecated and removed in GraphQLite 9, where the field stays in the schema. Remove it, and #[Logged], #[Right] or '
             . '#[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
         );
     }

@@ -170,7 +170,7 @@ final class DeprecatedFormsTest extends TestCase
         ];
         yield 'FailWith' => [
             static fn () => new FailWith(['value' => null]),
-            '#[FailWith([\'value\' => ...])] is deprecated and refused in GraphQLite 9. Pass the value itself: #[FailWith(value: ...)].',
+            '#[FailWith([\'value\' => ...])] is deprecated: in GraphQLite 9 the array itself is the answer. Pass the value itself: #[FailWith(value: ...)].',
             static fn () => new FailWith(value: null),
         ];
         yield 'Autowire' => [
@@ -260,7 +260,7 @@ final class DeprecatedFormsTest extends TestCase
         ];
         yield 'HideIfUnauthorized' => [
             static fn () => new HideIfUnauthorized(),
-            ['#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.'],
+            ['#[HideIfUnauthorized] is deprecated and removed in GraphQLite 9, where the field stays in the schema. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.'],
         ];
         yield 'for on Autowire' => [static fn () => new Autowire(for: '$mailer'), [self::forNotice('Autowire', 'mailer')]];
         yield 'for on Autowire with an identifier' => [
@@ -328,15 +328,6 @@ final class DeprecatedFormsTest extends TestCase
             new UseInputType('ID');
             new SourceField(name: 'price', attributes: [new Logged()]);
             new MagicField(name: 'price', phpType: 'int', attributes: [new Logged()]);
-        }));
-    }
-
-    /** GraphQLite 9 refuses this fallback in every form, so there is no form to recommend */
-    public function testFallbackWithOnlyAValueKeyRaisesNothing(): void
-    {
-        $this->assertSame([], $this->collectDeprecations(function (): void {
-            $this->assertSame(['value' => 1], (new FailWith(['value' => ['value' => 1]]))->getValue());
-            $this->assertSame(['value' => 1], (new FailWith(value: ['value' => 1]))->getValue());
         }));
     }
 

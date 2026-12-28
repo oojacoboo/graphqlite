@@ -9,7 +9,6 @@ use BadMethodCallException;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
-use function array_keys;
 use function class_alias;
 use function is_array;
 
@@ -38,14 +37,9 @@ class FailWith implements MiddlewareAnnotationInterface
             return;
         }
 
-        if (is_array($this->value) && array_keys($this->value) === ['value']) {
-            // GraphQLite 9 refuses this fallback in every form.
-            return;
-        }
-
         Deprecation::once(
-            '#[FailWith([\'value\' => ...])] is deprecated and refused in GraphQLite 9. Pass the value itself: '
-            . '#[FailWith(value: ...)].',
+            '#[FailWith([\'value\' => ...])] is deprecated: in GraphQLite 9 the array itself is the answer. Pass the value '
+            . 'itself: #[FailWith(value: ...)].',
         );
     }
 

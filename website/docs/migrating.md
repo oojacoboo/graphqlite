@@ -298,11 +298,13 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | notice | `$factory->setGlobTTL(null)`, `setGlobTTL(2)` | `$factory->prodMode()`, `$factory->devMode()` |
 | notice | `#[Input(update: true)]` | A separate `#[Input]` class with <code>public string&#124;Undefined $title = Undefined::VALUE</code>. Apply only what is not `Undefined`. Don't use plain defaults: they are published and overwrite stored data. `update: false` raises a notice too; remove it. |
 | notice | An enum without `#[EnumValue]` exposes every case | `#[EnumValue]` on every case to expose |
+| none | A PHP enum with no GraphQLite attribute is found by its short name, as by `__type(name: "Department")` or the type of a query variable, ahead of a type of that name | In 9 only an enum with `#[Type]` or a case with `#[EnumValue]` is found by name |
+| none | Two enums have one GraphQL name, and a lookup by name finds the last one | In 9 looking up that name throws `DuplicateMappingException` when both have `#[Type]` or a case with `#[EnumValue]`. Name one of them: `#[Type(name: 'LeaseStatus')]`. |
 | none | The class scans are cached under the keys of 8.6 | In 9 under new ones. Nothing in your code; the first request scans again. |
 | notice | `#[Field(prefetchMethod: 'prefetchTags')] getTags($tags)` | `#[Field] getTags(#[Prefetch('prefetchTags')] $tags)`, with `prefetchTags()` public, and static unless the container has its class; or `#[Prefetch([TagLoader::class, 'prefetchTags'])]` |
 | tag | `#[Field([], 'title', null, null, 'PostInput')]` | `#[Field(name: 'title', for: 'PostInput')]`. If you only drop the `[]`, the value of `for` becomes the description in 9, without an error. |
 | notice | `new BasicAutoWiringContainer(...)`, `new LazyContainer([...])`, `new EmptyContainer()` | Any PSR-11 container, such as `new Picotainer([...])` |
-| notice | `#[Query] #[Logged] #[HideIfUnauthorized]` | `#[Query] #[Logged]`, which answers with an error instead; or a field middleware that returns `null` |
+| notice | `#[Query] #[Logged] #[HideIfUnauthorized]` | `#[Query] #[Logged]`, which answers with an error instead; or a field middleware that returns `null`. In 9 the attribute does not exist. PHP skips it without an error, so the field and its input types are listed in the schema for everybody, and `#[Logged]`, `#[Right]` or `#[Security]` still refuses the request. In the list of a `#[SourceField]` it fails with "Class not found". |
 | notice | `#[Logged] class OrderType` (ignored) | `#[Logged]` on each method and property. Check these fields: they were never protected. `#[Right]` and `#[Security]` alike. For subclasses of the three, [not every one is reported](#subclasses-of-the-attributes). |
 | notice | A directive on a `#[Type]` interface (ignored) | Remove it, or put it on the classes that implement the interface. [Not every one is reported](#subclasses-of-the-attributes). |
 | notice | `#[SourceField(name: 'total')]` that finds a private `total()` | Make the method public, or name a public one with `sourceName:` |
@@ -342,8 +344,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `#[Query([], 'products')]`, and an empty array as the first argument of any other attribute | `#[Query(name: 'products')]`: remove the `[]` and name the arguments after it |
 | none | `#[Security(data: '...')]`, `#[Autowire(params: 'id')]` | `#[Security('...')]`, `#[Autowire('id')]`. Name the arguments after the expression: in 9 the second one is `failWith`, so `#[Security('...', null)]` answers null where it denied. |
 | none | `default: null`, `useEnumValues: null` or `external: null` on `#[Type]`, `default: null` on `#[Factory]`, `update: null` on `#[Input]`, `prefetchMethod: null` on `#[Field]`, `annotations: []` on `#[SourceField]` and `#[MagicField]`, `for: null` on `#[Autowire]`, `#[HideParameter]` and `#[UseInputType]` | Leave the argument out. In 9 PHP refuses it. |
-| notice | `#[FailWith(['value' => null])]` | `#[FailWith(value: null)]` or `#[FailWith(null)]` |
-| none | `#[FailWith(value: ['value' => 1])]`, an array whose only key is `value` | In 9 this is refused in every form. Rename the key or add another one. |
+| notice | `#[FailWith(['value' => null])]` | `#[FailWith(value: null)]` or `#[FailWith(null)]`. In 9 the array itself is the answer, without an error. |
 | none | `#[FailWith(values: null)]` | `#[FailWith(value: null)]` or `#[FailWith(null)]` |
 | none | `#[FailWith('a', 'b')]` answers `'b'` | `#[FailWith(value: 'b')]`. In 9 the second argument is ignored and the answer is `'a'`. |
 | notice | `#[Factory(['name' => 'X'])]` | `#[Factory(name: 'X', default: false)]`. Without `default: false` it becomes the default factory of its class. |
@@ -470,6 +471,7 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | tag | `$typeHandler->mapPropertyType($property, $doc, false)` | In 9 `mapPropertyType($property, $doc)`; `mapInputProperty()` for inputs |
 | tag | `$context->getPrefetchBuffer($parameter)->register(...)` | `#[Prefetch]`; the buffer becomes internal |
 | tag | `$context->reset()` | Use a new context for each operation |
+| none | `parent::__construct()` in a subclass of `Context` | In 9 remove the call: `Context` has no constructor, and PHP fails with "Cannot call constructor". |
 | none | Added fields print before those of a hand-built type | In 9 after them. Print sorted, or update the stored schema. |
 | notice | A field is added twice to a hand-built type, and the last one wins | In 9 the first one wins. Keep the field in one `#[ExtendType]` class, the one with `#[Logged]`, `#[Right]` or `#[Security]` if only one has it, and register that class once: not scanned and also passed to a `StaticClassListTypeMapperFactory`. |
 | tag | `new Mappers\PorpaginasTypeMapper($mapper)` | `SchemaFactory`, or in 9 `new Mappers\Root\PorpaginasTypeMapper($next, $mapper, $typeRegistry)` above `BaseTypeMapper` |
