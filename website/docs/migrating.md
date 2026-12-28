@@ -4,183 +4,6 @@ title: Migrating
 sidebar_label: Migrating
 ---
 
-## Migrating from v8.5 to v8.6
-
-Most applications need no change. Check these points first if you have a custom scalar, a field middleware that hides or renames
-fields, one schema that serves many requests, or types whose classes extend each other: no notice tells you about them.
-
-### Custom scalars are parsed once
-
-GraphQLite 8.5 called `parseValue()` a second time on a value that was already parsed. 8.6 passes the parsed value to your method
-as it is.
-
-- If the `parseLiteral()` of your scalar returns the raw string, return `$this->parseValue($valueNode->value)` instead. Otherwise
-  a value written in the query reaches your method unconverted and unchecked. See
-  [what your scalar's parse methods must return](custom-types.mdx#what-your-scalars-parse-methods-must-return).
-- Declare a PHP default as the value your method expects. With `#[UseInputType('Float!')] mixed $x = 1`, an omitted argument is
-  now the integer 1, where it was a float.
-- A class that extends `DateTimeType` and overrides `parseLiteral()` must declare the return type `DateTimeImmutable`. Otherwise PHP
-  refuses to load the class.
-- An invalid `DateTime` is answered with a message, such as `DateTime cannot represent "not a date"`, instead of "Internal server
-  error".
-
-### A request builds only what it uses
-
-- An error in one controller or type only fails introspection and the requests that use it.
-  [Call `$schema->assertValid()`](internals.md#checking-the-whole-schema) in your tests or in your deployment to find it.
-- A field middleware sees a query, mutation or subscription when a request uses it, no longer all of them on every request, and
-  can see one twice. See [hidden fields](field-middlewares.md#descriptions-and-hidden-fields).
-- If a middleware renames such a field to the name another one declares, a request for that name now runs the field that declares
-  it, without the `#[Logged]`, `#[Right]` or `#[Security]` of the renamed one. In 8.5 the last one declared won. Your middleware must
-  return `null` for the field you want to replace.
-- If requests share one `Schema`, call `$schema->getTypeMap()` when the worker starts. Otherwise the first request that uses a query,
-  mutation or subscription decides for all later ones whether it is hidden.
-- A request that names an unknown type builds the whole schema before it is answered. One that names a query, mutation or
-  subscription that does not exist, or that a middleware renamed or hid, builds all of these. If something it builds has an
-  error, the request reports that error.
-
-### A type keeps the field that replaced an inherited one
-
-A type whose class is two or more levels below the class that declares a field served that field as it is declared there, even
-when a type extension or a class in between had replaced it. A field guarded by `#[Logged]`, `#[Right]` or `#[Security]` on the
-replacement could be read through the child type without the guard. The same was true for input types. 8.6 serves the
-replacement, with its guard. See [inheritance](inheritance-interfaces.mdx).
-
-- The child type now has the type, the arguments and the description of the replacement. If that type differs from the one the
-  field had, the printed schema changes, and an interface that declares the field with the old type no longer validates.
-- If the replacement has no guard and the replaced field had one, the field is open on the child type, as it already was on its
-  parent type.
-- When a class and a class above it declare a `#[SourceField]` of the same name, the one of the lower class is used. 8.5 used the
-  one of the class above.
-- A method or property with `#[Field]` now wins over a `#[SourceField]` of the same name on a class above it. In 8.5 the source
-  field won.
-- A child input type takes the default value and the nullability of the input field that replaces its own. It keeps its own
-  field when its constructor or its setter could not take the parent's.
-
-### Smaller changes
-
-- `#[SourceField]` and `#[MagicField]` apply the attributes in a plain list given as their first argument, such as
-  `attributes: [new Logged()]`. 8.5 ignored the list and published the field without its guard. A list that starts with an
-  attribute object and also holds something that is not an attribute of a field (`null`, a string, or a parameter attribute such as
-  `HideParameter`) throws a `BadMethodCallException`.
-- `KcsClassFinder` is final. Implement `ClassFinder`, or wrap a `KcsClassFinder`.
-- In dev mode, changes are looked for once per `createSchema()`, so a process that serves many requests has to call it for each one.
-  A namespace directory that PHP can't read is an error, where 8.5 skipped it. Fields and types can print in another order. See
-  [dev mode and prod mode](other-frameworks.mdx#dev-mode-and-prod-mode).
-- New methods can clash with those of a subclass, which PHP then refuses to load. The classes most likely to be extended got
-  `findQuery()`, `findMutation()` and `findSubscription()` on `AggregateQueryProvider`; `getFields()` on `AggregateQueryProvider` and
-  `AggregateControllerQueryProvider`; `getOperation()`, `getOperationNames()` and `getOperations()` on `FieldsBuilder`;
-  `setMappedClassName()` on `MutableObjectType` and `MutableInterfaceType`; `savepoint()` on these two and on
-  `MutableInputObjectType`; `getAttributes()` on `SourceField`, `MagicField` and the two field descriptors; `getParameterAttributes()`
-  on `SourceField`; and `get()` and `all()` on `MiddlewareAnnotations` and `ParameterAnnotations`. Internal classes such as
-  `RecursiveTypeMapper`, `TypeRegistry` and `AnnotationReader` have new methods too.
-
-## Deprecated in 8.6
-
-GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
-does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
-move one change at a time. No notice changes your schema.
-Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
-raised once however many classes use it, so search your code for the others.
-
-If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too, and the request that
-raises one fails. A process that keeps one `Schema` across requests should build a new `Schema` after such a failure.
-
-### Seeing every notice
-
-Some notices come only while GraphQLite scans your classes, so a warm cache hides them. Others come when a field or a type is
-built, and a request builds only those it uses, so running your queries does not show them all. This script builds the whole schema
-on an empty cache and writes the notices to the error output. The schema it prints is used
-[when you upgrade to version 9](#migrating-from-v8-to-v9).
-
-```php title="print-schema.php"
-use GraphQL\Utils\SchemaPrinter;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\SchemaFactory;
-
-require __DIR__ . '/vendor/autoload.php';
-
-error_reporting(E_ALL);
-set_error_handler(static function (int $level, string $message): bool {
-    fwrite(STDERR, $message . "\n");
-
-    return true;
-}, E_USER_DEPRECATED);
-
-// Configure the factory as your application does, but with an empty cache
-$factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), $container);
-$factory->addNamespace('App');
-
-$schema = $factory->createSchema();
-$schema->assertValid();
-
-echo SchemaPrinter::doPrint($schema, ['sortTypes' => true, 'sortFields' => true]);
-```
-
-If your framework builds the `SchemaFactory` for you, clear the GraphQLite cache instead, turn on `E_USER_DEPRECATED`, and
-call `$schema->assertValid()` on the schema it gives you.
-
-Other notices come only while a query runs: when operations share a context, when an object without a `#[Type]`
-is returned for an interface, and when your own code calls something that is removed. Your test suite finds those:
-
-```console
-$ vendor/bin/phpunit --display-deprecations
-```
-
-For this run, set `ignoreIndirectDeprecations="false"` on the `<source>` element of your `phpunit.xml`. GraphQLite raises the
-notices from its own code, and the configuration that PHPUnit generates sets this option to `true`, which hides them.
-
-Classes, methods and arguments that raise no notice are tagged `@deprecated`, or their docblock says what changes. PHPStan lists
-the tagged ones when `phpstan/phpstan-deprecation-rules` is installed.
-
-### Subclasses of the attributes
-
-8.6 reports the use of a class that extends one of GraphQLite's attributes only when PHP has loaded that class already, so some
-uses raise no notice. Search your code for classes that extend `Query`, `Mutation`, `Subscription`, `Type`, `ExtendType`,
-`Factory`, `Decorate`, `UseInputType`, `Logged`, `Right` or `Security`, and look them up in the tables below. Look first for those
-that extend `Query`, `Mutation` or `Subscription`: version 9 publishes operations that 8.6 leaves out. Directives on an interface
-are reported in the same way.
-
-### New forms that work in 8.6
-
-- The attributes have a second name in the `TheCodingMachine\GraphQLite\Attributes` namespace, such as `Attributes\Query`. Both
-  names are the same class, and GraphQLite 9 keeps only this one. [How to change them all at once](#the-attributes-namespace).
-- `#[SourceField]` and `#[MagicField]` take their attributes in `attributes:`, and `#[SourceField]` takes those of a parameter in
-  `parameterAttributes:`. See [external type declaration](external-type-declaration.mdx#authentication-and-authorization).
-- Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
-  returns an `AttributeBag`, or with `AttributeReader`. See [field middlewares](field-middlewares.md#attributes-parsing).
-- A field middleware can have `processField()`, and an input field middleware `processInputField()`. See
-  [supporting GraphQLite 9](field-middlewares.md#supporting-graphqlite-9).
-- A query provider can have `getFields(Operation $operation)`, and a type mapper can implement `TypeExtenderInterface`.
-- The factory contexts have public properties, such as `$context->recursiveTypeMapper`.
-- [Any object can be the GraphQL context](other-frameworks.mdx#graphqlite-context), and the PSR-15 middleware builder creates a new
-  one for each operation.
-- A directive needs no `locations:`; they [follow from the interfaces](directives.md#locations-and-interfaces) of its class.
-- `@return Closure(): ?Item` is accepted next to `Closure(): Item`.
-
-:::caution
-
-Require `^8.6` in your `composer.json` before you write `attributes:` on a `#[SourceField]` or `#[MagicField]`. GraphQLite 8.5
-ignores the list without an error, so a field with `attributes: [new Logged()]` is public there.
-
-:::
-
-### Fixed in 8.6
-
-A type that a request first loaded by name, through a fragment for instance, missed the fields that `#[ExtendType]` adds to a parent
-class that has no `#[Type]`. When the extension redefined a field to guard it, the unguarded field was served. The type now has
-the same fields however it is loaded. This does not cover a type that your own `TypeMapperInterface` builds without passing its PHP
-class to `MutableObjectType` or `MutableInterfaceType`: pass the class. A field that extends an unmapped child class, or that a type
-mapper adds through `extendTypeForName()` alone to a default type, can no longer be queried through a fragment.
-
-A custom scalar whose `parseValue()` refuses a value it has already parsed now works. So does a query whose fragment on a union, or
-on a type that GraphQLite generates for an interface, stands before the operation. `#[ExtendType(class: '\App\Product')]` works
-with a leading backslash, as the array form did. Two more fixes are marked `fixed` in the tables below.
-
-The first request after the upgrade scans your classes for controllers and `#[ExtendType]` once more, because the results have
-new cache keys. In dev mode every scan runs once more. The upgrade itself does not require you to clear the cache.
-
 ## Migrating from v8 to v9
 
 GraphQLite 9 is not released yet. This section lists what it changes, so that you can prepare on 8.6.
@@ -189,7 +12,7 @@ GraphQLite 9 is not released yet. This section lists what it changes, so that yo
    `new` or `none`: no notice tells you about those. Change [the names of the attributes](#the-attributes-namespace) everywhere
    too, also where no notice points at one.
 2. Run `composer update webonyx/graphql-php` while you are still on version 8. GraphQLite 9 requires `^15.52.1`.
-3. Save the printed schema with the script above: `php print-schema.php > schema-8.graphql`.
+3. Save the schema that [`print-schema.php`](#seeing-every-notice) prints: `php print-schema.php > schema-8.graphql`.
 4. List the [`Impl` types that leave the schema](#impl-types-that-leave-the-schema), and check that no client names one.
 5. Require `^9.0` and change what the tables mark with "In 9".
 6. Clear the GraphQLite cache and print the schema again: `php print-schema.php > schema-9.graphql`. Compare the two files,
@@ -489,6 +312,185 @@ Using `SchemaFactory` avoids every row of this table that is about a constructor
 | none | `new FieldsBuilder($annotationReader, ...)` and seven other constructors | `SchemaFactory` needs no change. By hand, leave the reader out in 9. |
 | tag | `InvalidDirectiveException::phpTargetMissingForLocation()`, `interfaceWithoutMatchingLocation()`, `locationWithoutMatchingInterface()`, `noLocations()` and `unsupportedLocations()` | An exception of your own. In 9 `notUsableAtLocation()` and `locationsOutsideBuiltIn()` take the names of locations, such as `'OBJECT'`. |
 | tag | `$directiveRegistry->objectTypeDirectives($class)` and the three lookups for inputs, enums and enum values | In 9 `$directiveRegistry->directivesOn($class, ObjectTypeDirective::class)` |
+
+## Migrating from v8.5 to v8.6
+
+Most applications need no change. Check these points first if you have a custom scalar, a field middleware that hides or renames
+fields, one schema that serves many requests, or types whose classes extend each other: no notice tells you about them.
+
+### Custom scalars are parsed once
+
+GraphQLite 8.5 called `parseValue()` a second time on a value that was already parsed. 8.6 passes the parsed value to your method
+as it is.
+
+- If the `parseLiteral()` of your scalar returns the raw string, return `$this->parseValue($valueNode->value)` instead. Otherwise
+  a value written in the query reaches your method unconverted and unchecked. See
+  [what your scalar's parse methods must return](custom-types.mdx#what-your-scalars-parse-methods-must-return).
+- Declare a PHP default as the value your method expects. With `#[UseInputType('Float!')] mixed $x = 1`, an omitted argument is
+  now the integer 1, where it was a float.
+- A class that extends `DateTimeType` and overrides `parseLiteral()` must declare the return type `DateTimeImmutable`. Otherwise PHP
+  refuses to load the class.
+- An invalid `DateTime` is answered with a message, such as `DateTime cannot represent "not a date"`, instead of "Internal server
+  error".
+
+### A request builds only what it uses
+
+- An error in one controller or type only fails introspection and the requests that use it.
+  [Call `$schema->assertValid()`](internals.md#checking-the-whole-schema) in your tests or in your deployment to find it.
+- A field middleware sees a query, mutation or subscription when a request uses it, no longer all of them on every request, and
+  can see one twice. See [hidden fields](field-middlewares.md#descriptions-and-hidden-fields).
+- If a middleware renames such a field to the name another one declares, a request for that name now runs the field that declares
+  it, without the `#[Logged]`, `#[Right]` or `#[Security]` of the renamed one. In 8.5 the last one declared won. Your middleware must
+  return `null` for the field you want to replace.
+- If requests share one `Schema`, call `$schema->getTypeMap()` when the worker starts. Otherwise the first request that uses a query,
+  mutation or subscription decides for all later ones whether it is hidden.
+- A request that names an unknown type builds the whole schema before it is answered. One that names a query, mutation or
+  subscription that does not exist, or that a middleware renamed or hid, builds all of these. If something it builds has an
+  error, the request reports that error.
+
+### A type keeps the field that replaced an inherited one
+
+A type whose class is two or more levels below the class that declares a field served that field as it is declared there, even
+when a type extension or a class in between had replaced it. A field guarded by `#[Logged]`, `#[Right]` or `#[Security]` on the
+replacement could be read through the child type without the guard. The same was true for input types. 8.6 serves the
+replacement, with its guard. See [inheritance](inheritance-interfaces.mdx).
+
+- The child type now has the type, the arguments and the description of the replacement. If that type differs from the one the
+  field had, the printed schema changes, and an interface that declares the field with the old type no longer validates.
+- If the replacement has no guard and the replaced field had one, the field is open on the child type, as it already was on its
+  parent type.
+- When a class and a class above it declare a `#[SourceField]` of the same name, the one of the lower class is used. 8.5 used the
+  one of the class above.
+- A method or property with `#[Field]` now wins over a `#[SourceField]` of the same name on a class above it. In 8.5 the source
+  field won.
+- A child input type takes the default value and the nullability of the input field that replaces its own. It keeps its own
+  field when its constructor or its setter could not take the parent's.
+
+### Smaller changes
+
+- `#[SourceField]` and `#[MagicField]` apply the attributes in a plain list given as their first argument, such as
+  `attributes: [new Logged()]`. 8.5 ignored the list and published the field without its guard. A list that starts with an
+  attribute object and also holds something that is not an attribute of a field (`null`, a string, or a parameter attribute such as
+  `HideParameter`) throws a `BadMethodCallException`.
+- `KcsClassFinder` is final. Implement `ClassFinder`, or wrap a `KcsClassFinder`.
+- In dev mode, changes are looked for once per `createSchema()`, so a process that serves many requests has to call it for each one.
+  A namespace directory that PHP can't read is an error, where 8.5 skipped it. Fields and types can print in another order. See
+  [dev mode and prod mode](other-frameworks.mdx#dev-mode-and-prod-mode).
+- New methods can clash with those of a subclass, which PHP then refuses to load. The classes most likely to be extended got
+  `findQuery()`, `findMutation()` and `findSubscription()` on `AggregateQueryProvider`; `getFields()` on `AggregateQueryProvider` and
+  `AggregateControllerQueryProvider`; `getOperation()`, `getOperationNames()` and `getOperations()` on `FieldsBuilder`;
+  `setMappedClassName()` on `MutableObjectType` and `MutableInterfaceType`; `savepoint()` on these two and on
+  `MutableInputObjectType`; `getAttributes()` on `SourceField`, `MagicField` and the two field descriptors; `getParameterAttributes()`
+  on `SourceField`; and `get()` and `all()` on `MiddlewareAnnotations` and `ParameterAnnotations`. Internal classes such as
+  `RecursiveTypeMapper`, `TypeRegistry` and `AnnotationReader` have new methods too.
+
+## Deprecated in 8.6
+
+GraphQLite 8.6 prepares for GraphQLite 9, which is not released yet. It raises an `E_USER_DEPRECATED` notice where your code
+does something that version 9 refuses or treats differently, and it already accepts most of version 9's new forms, so you can
+move one change at a time. No notice changes your schema.
+Each notice names the class, field or attribute it is about, and is raised once per process. One that names only an attribute is
+raised once however many classes use it, so search your code for the others.
+
+If your error handler turns `E_USER_DEPRECATED` into exceptions, it now does so for these notices too, and the request that
+raises one fails. A process that keeps one `Schema` across requests should build a new `Schema` after such a failure.
+
+### Seeing every notice
+
+Some notices come only while GraphQLite scans your classes, so a warm cache hides them. Others come when a field or a type is
+built, and a request builds only those it uses, so running your queries does not show them all. This script builds the whole schema
+on an empty cache and writes the notices to the error output. The schema it prints is used
+[when you upgrade to version 9](#migrating-from-v8-to-v9).
+
+```php title="print-schema.php"
+use GraphQL\Utils\SchemaPrinter;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+
+require __DIR__ . '/vendor/autoload.php';
+
+error_reporting(E_ALL);
+set_error_handler(static function (int $level, string $message): bool {
+    fwrite(STDERR, $message . "\n");
+
+    return true;
+}, E_USER_DEPRECATED);
+
+// Configure the factory as your application does, but with an empty cache
+$factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), $container);
+$factory->addNamespace('App');
+
+$schema = $factory->createSchema();
+$schema->assertValid();
+
+echo SchemaPrinter::doPrint($schema, ['sortTypes' => true, 'sortFields' => true]);
+```
+
+If your framework builds the `SchemaFactory` for you, clear the GraphQLite cache instead, turn on `E_USER_DEPRECATED`, and
+call `$schema->assertValid()` on the schema it gives you.
+
+Other notices come only while a query runs: when operations share a context, when an object without a `#[Type]`
+is returned for an interface, and when your own code calls something that is removed. Your test suite finds those:
+
+```console
+$ vendor/bin/phpunit --display-deprecations
+```
+
+For this run, set `ignoreIndirectDeprecations="false"` on the `<source>` element of your `phpunit.xml`. GraphQLite raises the
+notices from its own code, and the configuration that PHPUnit generates sets this option to `true`, which hides them.
+
+Classes, methods and arguments that raise no notice are tagged `@deprecated`, or their docblock says what changes. PHPStan lists
+the tagged ones when `phpstan/phpstan-deprecation-rules` is installed.
+
+### Subclasses of the attributes
+
+8.6 reports the use of a class that extends one of GraphQLite's attributes only when PHP has loaded that class already, so some
+uses raise no notice. Search your code for classes that extend `Query`, `Mutation`, `Subscription`, `Type`, `ExtendType`,
+`Factory`, `Decorate`, `UseInputType`, `Logged`, `Right` or `Security`, and look them up in
+[the tables for version 9](#reading-the-tables). Look first for those
+that extend `Query`, `Mutation` or `Subscription`: version 9 publishes operations that 8.6 leaves out. Directives on an interface
+are reported in the same way.
+
+### New forms that work in 8.6
+
+- The attributes have a second name in the `TheCodingMachine\GraphQLite\Attributes` namespace, such as `Attributes\Query`. Both
+  names are the same class, and GraphQLite 9 keeps only this one. [How to change them all at once](#the-attributes-namespace).
+- `#[SourceField]` and `#[MagicField]` take their attributes in `attributes:`, and `#[SourceField]` takes those of a parameter in
+  `parameterAttributes:`. See [external type declaration](external-type-declaration.mdx#authentication-and-authorization).
+- Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
+  returns an `AttributeBag`, or with `AttributeReader`. See [field middlewares](field-middlewares.md#attributes-parsing).
+- A field middleware can have `processField()`, and an input field middleware `processInputField()`. See
+  [supporting GraphQLite 9](field-middlewares.md#supporting-graphqlite-9).
+- A query provider can have `getFields(Operation $operation)`, and a type mapper can implement `TypeExtenderInterface`.
+- The factory contexts have public properties, such as `$context->recursiveTypeMapper`.
+- [Any object can be the GraphQL context](other-frameworks.mdx#graphqlite-context), and the PSR-15 middleware builder creates a new
+  one for each operation.
+- A directive needs no `locations:`; they [follow from the interfaces](directives.md#locations-and-interfaces) of its class.
+- `@return Closure(): ?Item` is accepted next to `Closure(): Item`.
+
+:::caution
+
+Require `^8.6` in your `composer.json` before you write `attributes:` on a `#[SourceField]` or `#[MagicField]`. GraphQLite 8.5
+ignores the list without an error, so a field with `attributes: [new Logged()]` is public there.
+
+:::
+
+### Fixed in 8.6
+
+A type that a request first loaded by name, through a fragment for instance, missed the fields that `#[ExtendType]` adds to a parent
+class that has no `#[Type]`. When the extension redefined a field to guard it, the unguarded field was served. The type now has
+the same fields however it is loaded. This does not cover a type that your own `TypeMapperInterface` builds without passing its PHP
+class to `MutableObjectType` or `MutableInterfaceType`: pass the class. A field that extends an unmapped child class, or that a type
+mapper adds through `extendTypeForName()` alone to a default type, can no longer be queried through a fragment.
+
+A custom scalar whose `parseValue()` refuses a value it has already parsed now works. So does a query whose fragment on a union, or
+on a type that GraphQLite generates for an interface, stands before the operation. `#[ExtendType(class: '\App\Product')]` works
+with a leading backslash, as the array form did. Two more fixes are marked `fixed` in
+[the tables for version 9](#reading-the-tables).
+
+The first request after the upgrade scans your classes for controllers and `#[ExtendType]` once more, because the results have
+new cache keys. In dev mode every scan runs once more. The upgrade itself does not require you to clear the cache.
 
 ## Migrating from v4.0 to v4.1
 
