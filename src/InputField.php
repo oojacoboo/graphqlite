@@ -48,7 +48,7 @@ final class InputField extends InputObjectField
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $this->resolve = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
+        $this->resolve = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument): mixed {
             $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $result = $resolver($source, ...$toPassArgs);

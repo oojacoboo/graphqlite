@@ -32,7 +32,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
      * @var callable-array&array{object|class-string, string}
      * @psalm-var callable-array{0: object|class-string, 1: string}
      */
-    private $resolve;
+    private array $resolve;
     /** @var array<string, ParameterInterface>|null */
     private array|null $parameters = null;
     /**

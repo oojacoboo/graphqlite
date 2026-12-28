@@ -30,9 +30,9 @@ final class ParameterMiddlewarePipe implements ParameterMiddlewareInterface
      * Executes the internal pipeline, passing $handler as the "final
      * handler" in cases when the pipeline exhausts itself.
      */
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $parameterMapper): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
-        return (new Next($this->pipeline, $parameterMapper))->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
+        return (new Next($this->pipeline, $next))->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
     }
 
     /**

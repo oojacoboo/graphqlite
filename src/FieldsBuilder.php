@@ -545,9 +545,10 @@ class FieldsBuilder
     private function getAttributesForType(ReflectionMethod|ReflectionProperty $member, string $attributeClass, string|null $typeName): array
     {
         return array_filter(AttributeReader::all($member, $attributeClass), static function (AbstractGraphQLElement $attribute) use ($typeName): bool {
-            $for = $attribute instanceof Field ? $attribute->getFor() : null;
+            $for = ($attribute instanceof Field ? $attribute->getFor() : null) ?? [];
 
-            return ! $typeName || ! $for || in_array($typeName, $for);
+            // An empty string and '0' count as "no type", as null does
+            return in_array($typeName, [null, '', '0'], true) || $for === [] || in_array($typeName, $for);
         });
     }
 
@@ -580,7 +581,8 @@ class FieldsBuilder
 
             $outputType = $attribute->getOutputType();
             try {
-                $type = $outputType ? $this->typeResolver->mapNameToOutputType($outputType) : null;
+                // An empty string and '0' count as "not given"
+                $type = in_array($outputType, [null, '', '0'], true) ? null : $this->typeResolver->mapNameToOutputType($outputType);
             } catch (CannotMapTypeExceptionInterface $e) {
                 if ($member instanceof ReflectionMethod) {
                     $e->addReturnInfo($member);
@@ -631,7 +633,7 @@ class FieldsBuilder
             $varTags = $docBlock->getTagsByName('var');
             $varTag = reset($varTags);
             if ($varTag) {
-                $docBlockDescription .= PHP_EOL . $varTag->getDescription();
+                $docBlockDescription .= PHP_EOL . (string) $varTag->getDescription();
             }
 
             $type ??= $this->typeMapper->mapPropertyType($member, $docBlock);
@@ -639,7 +641,7 @@ class FieldsBuilder
             $originalResolver = new SourcePropertyResolver($member);
             $resolver = $service === null
                 ? $originalResolver
-                : static fn () => PropertyAccessor::getValue($service, $member->getName());
+                : static fn (): mixed => PropertyAccessor::getValue($service, $member->getName());
         } else {
             $type ??= $this->typeMapper->mapReturnType($member, $docBlock);
             $refParameters = $member->getParameters();
@@ -1051,7 +1053,12 @@ class FieldsBuilder
     private function describeSetter(ReflectionMethod $refMethod, Field $attribute): InputFieldDescriptor
     {
         $docBlock = $this->docBlockFactory->create($refMethod);
-        $name = $attribute->getName() ?: $this->namingStrategy->getInputFieldNameFromMethodName($refMethod->getName());
+        $name = $attribute->getName();
+        // An empty string and '0' count as "not given"
+        if (in_array($name, [null, '', '0'], true)) {
+            $name = $this->namingStrategy->getInputFieldNameFromMethodName($refMethod->getName());
+        }
+
         $description = $this->descriptionResolver->resolve($attribute->getDescription(), self::getDocBlockDescription($docBlock));
 
         $refParameters = $refMethod->getParameters();
@@ -1059,7 +1066,8 @@ class FieldsBuilder
         $parameters = $this->mapParameters($refMethod, $refParameters, $docBlock);
 
         $inputType = $attribute->getInputType();
-        if ($inputType) {
+        // An empty string and '0' count as "not given"
+        if (! in_array($inputType, [null, '', '0'], true)) {
             try {
                 $type = $this->typeResolver->mapNameToInputType($inputType);
             } catch (CannotMapTypeExceptionInterface $e) {
@@ -1106,7 +1114,12 @@ class FieldsBuilder
         array $defaultProperties,
     ): InputFieldDescriptor
     {
-        $name = $attribute->getName() ?: $refProperty->getName();
+        $name = $attribute->getName();
+        // An empty string and '0' count as "not given"
+        if (in_array($name, [null, '', '0'], true)) {
+            $name = $refProperty->getName();
+        }
+
         $constructorParameter = $this->findConstructorParameter($refClass, $name);
         $hasDefaultValue = $this->hasDefaultValue($refProperty, $defaultProperties);
         $inputProperty = $this->typeMapper->mapInputProperty(

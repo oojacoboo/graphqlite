@@ -15,6 +15,8 @@ use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
+use function in_array;
+
 /**
  * A GraphQL field that maps to a PHP method automatically.
  *
@@ -37,16 +39,18 @@ final class QueryField extends FieldDefinition
             'astNode' => $descriptor->getAstNode(),
         ];
         $description = DescriptionResolver::appendItems($descriptor->getDescription(), $descriptor->getDescriptionItems());
-        if ($description) {
+        // An empty string and '0' count as "not given", for the description and for the deprecation reason
+        if (! in_array($description, [null, '', '0'], true)) {
             $config['description'] = $description;
         }
-        if ($descriptor->getDeprecationReason()) {
-            $config['deprecationReason'] = $descriptor->getDeprecationReason();
+        $deprecationReason = $descriptor->getDeprecationReason();
+        if (! in_array($deprecationReason, [null, '', '0'], true)) {
+            $config['deprecationReason'] = $deprecationReason;
         }
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
+        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument): mixed {
             $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {

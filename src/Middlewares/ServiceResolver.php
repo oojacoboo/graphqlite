@@ -11,7 +11,10 @@ use function get_class;
  */
 final class ServiceResolver implements ResolverInterface
 {
-    /** @var callable-array&array{0:object, 1:string} */
+    /**
+     * @var callable
+     * @psalm-var callable-array&array{0:object, 1:string}
+     */
     private $callable;
 
     /**

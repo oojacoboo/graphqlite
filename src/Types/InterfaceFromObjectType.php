@@ -23,7 +23,7 @@ class InterfaceFromObjectType extends InterfaceType
                 return $type->getFields();
             },
             'description' => $type->description,
-            'resolveType' => static function ($value) use ($typeMapper) {
+            'resolveType' => static function (mixed $value) use ($typeMapper) {
                 if (! is_object($value)) {
                     throw new InvalidArgumentException('Expected object for resolveType. Got: "' . gettype($value) . '"');
                 }

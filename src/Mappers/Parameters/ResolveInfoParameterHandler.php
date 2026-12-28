@@ -15,7 +15,7 @@ use TheCodingMachine\GraphQLite\Parameters\ResolveInfoParameter;
 
 class ResolveInfoParameterHandler implements ParameterMiddlewareInterface
 {
-    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $parameterMapper): ParameterInterface
+    public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes, ParameterHandlerInterface $next): ParameterInterface
     {
         $type = $parameter->getType();
 
@@ -23,6 +23,6 @@ class ResolveInfoParameterHandler implements ParameterMiddlewareInterface
             return new ResolveInfoParameter();
         }
 
-        return $parameterMapper->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
+        return $next->mapParameter($parameter, $docBlock, $paramTagType, $attributes);
     }
 }

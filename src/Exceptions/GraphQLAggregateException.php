@@ -35,6 +35,7 @@ class GraphQLAggregateException extends Exception implements GraphQLAggregateExc
         $this->exceptions[] = $exception;
         $this->message .= "\n" . $exception->getMessage();
         // By convention, the aggregated code is the highest code of all exceptions
+        /** @psalm-suppress PossiblyInvalidPropertyAssignmentValue PHP leaves the code untyped, and a PDOException has a string one */
         $this->code = max(array_map(static fn (Throwable $exception) => $exception->getCode(), $this->exceptions));
     }
 

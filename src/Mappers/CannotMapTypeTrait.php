@@ -83,8 +83,9 @@ trait CannotMapTypeTrait
     private static function extendTypeToString(ExtendType $extendType): string
     {
         $argument = 'class: "' . ($extendType->getClass() ?? '') . '"';
-        if ($extendType->getName() !== null) {
-            $argument = 'name: "' . $extendType->getName() . '"';
+        $name = $extendType->getName();
+        if ($name !== null) {
+            $argument = 'name: "' . $name . '"';
         }
 
         return '#[ExtendType(' . $argument . ')]';
