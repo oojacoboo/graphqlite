@@ -9,6 +9,12 @@
             "email": "d.negrier@thecodingmachine.com"
         }
     ],
+    "repositories": [
+        {
+            "type": "git",
+            "url": "https://github.com/oojacoboo/class-finder.git"
+        }
+    ],
     "require": {
         "composer-runtime-api": "^2.0",
         "php": ">=8.2",
@@ -23,8 +29,9 @@
         "psr/simple-cache": "^1.0.1 || ^2 || ^3",
         "symfony/cache": "^4.3 || ^5 || ^6 || ^7 || ^8",
         "symfony/expression-language": "^4 || ^5 || ^6 || ^7 || ^8",
+        "thecodingmachine/safe": "^1.0 || ^2.0 || ^3.0",
         "webonyx/graphql-php": "^v15.38.3",
-        "kcs/class-finder": "^0.6.0"
+        "kcs/class-finder": "^0.6.0 || 0.7.0 || dev-perf/skip-classes-outside-namespaces as 0.7.0"
     },
     "require-dev": {
         "beberlei/porpaginas": "^2.0",
