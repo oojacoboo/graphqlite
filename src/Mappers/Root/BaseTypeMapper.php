@@ -72,7 +72,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
         }
 
         if ($type instanceof Object_) {
-            /** @var class-string<object> $fqcn */
+            /** @var class-string $fqcn */
             $fqcn = (string) $type->getFqsen();
             $className = ltrim($fqcn, '\\');
 
@@ -132,6 +132,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
             return GraphQLType::listOf($innerType);
         }
         if ($type instanceof Object_ && ! $type instanceof Generic) {
+            /** @var class-string $className */
             $className = ltrim((string) $type->getFqsen(), '\\');
 
             return $this->recursiveTypeMapper->mapClassToInputType($className);

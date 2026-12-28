@@ -14,10 +14,10 @@ use function ltrim;
 #[Attribute(Attribute::TARGET_CLASS)]
 class Type
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private readonly string|null $class;
 
-    /** @param class-string<object>|null $class */
+    /** @param class-string|null $class */
     public function __construct(
         string|null $class = null,
         private readonly string|null $name = null,
@@ -25,7 +25,7 @@ class Type
         private readonly bool $useEnumValues = false,
         private readonly string|null $description = null,
     ) {
-        /** @var class-string<object>|null $class */
+        /** @var class-string|null $class */
         $class = $class === null ? null : ltrim($class, '\\');
         $this->class = $class;
     }
@@ -33,7 +33,7 @@ class Type
     /**
      * The class that the type describes, as the attribute names it; null when it is the class that has the attribute
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     public function getClass(): string|null
     {

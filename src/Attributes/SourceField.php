@@ -9,6 +9,7 @@ use BadMethodCallException;
 use TheCodingMachine\GraphQLite\AttributeReader;
 
 use function get_debug_type;
+use function in_array;
 use function is_object;
 use function sprintf;
 
@@ -33,7 +34,8 @@ class SourceField
         array $attributes = [],
         private array $parameterAttributes = [],
     ) {
-        if ($outputType && $phpType) {
+        // An empty string and '0' count as "not given"
+        if (! in_array($outputType, [null, '', '0'], true) && ! in_array($phpType, [null, '', '0'], true)) {
             throw new BadMethodCallException('In a #[SourceField] attribute, you cannot use the outputType and the phpType at the same time. For instance: "#[SourceField(name: \'phone\', outputType: \'String!\')]" or "#[SourceField(name: \'phone\', phpType: \'string\')]"');
         }
 

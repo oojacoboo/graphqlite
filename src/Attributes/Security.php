@@ -8,6 +8,8 @@ use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
+use function in_array;
+
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Security
 {
@@ -48,8 +50,8 @@ class Security
         int|null $statusCode = null,
         private readonly array|object|null $rule = null,
     ) {
-        // An empty expression has always counted as "no expression"; keep that.
-        if (! $expression) {
+        // An empty expression and '0' have always counted as "no expression"; keep that.
+        if (in_array($expression, ['', '0'], true)) {
             $expression = null;
         }
 
@@ -74,8 +76,9 @@ class Security
         $this->statusCode = $statusCode ?? 403;
         // Deliberately reads the raw arguments rather than $this->message: an attribute passing
         // failWith together with a message has always been an error, and storing the message
-        // unresolved must not change which combinations are rejected.
-        if ($this->failWithIsSet && ($message || $statusCode)) {
+        // unresolved must not change which combinations are rejected. An empty message, '0' and the
+        // status code 0 count as "not given".
+        if ($this->failWithIsSet && (! in_array($message, [null, '', '0'], true) || ! in_array($statusCode, [null, 0], true))) {
             throw new BadMethodCallException('A #[Security] attribute that has "failWith" attribute set cannot have a message or a statusCode attribute.');
         }
     }

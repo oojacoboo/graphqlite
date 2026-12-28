@@ -134,7 +134,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      *
      * @param ReflectionClass<object> $refClass The class that has the attribute
      *
-     * @return class-string<object>
+     * @return class-string
      */
     private static function getTypeClass(TypeAttribute $type, ReflectionClass $refClass): string
     {
@@ -204,7 +204,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     /** @throws CannotMapTypeExceptionInterface */
     private function assertTypesCanBeExtended(GlobExtendTypeMapperCache $typeExtensions): void
     {
-        /** @var class-string<object> $className */
+        /** @var class-string $className */
         foreach ($typeExtensions->getExtensionsByClass() as $className => $extendingClasses) {
             if ($this->recursiveTypeMapper->findClosestMatchingParent($className) !== null) {
                 continue;
@@ -239,7 +239,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      */
     private function readExtendType(array $extendingClasses): array
     {
-        /** @var class-string<object> $extendingClassName */
+        /** @var class-string $extendingClassName */
         $extendingClassName = array_key_first($extendingClasses);
         $extendingClass = new ReflectionClass($extendingClassName);
         $extendType = AttributeReader::first($extendingClass, ExtendType::class);
@@ -248,14 +248,14 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         return [$extendingClass, $extendType];
     }
 
-    /** @return array<int,class-string<object>> */
+    /** @return array<int,class-string> */
     public function getSupportedClasses(): array
     {
         return $this->getMaps()->getSupportedClasses();
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return MutableObjectType|MutableInterfaceType|null
      *
@@ -269,7 +269,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return (ResolvableMutableInputInterface&InputObjectType)|null
      */
@@ -329,7 +329,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
      *
      * @throws CannotMapTypeExceptionInterface

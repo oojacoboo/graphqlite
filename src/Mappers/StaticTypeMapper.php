@@ -95,14 +95,14 @@ final class StaticTypeMapper implements TypeMapperInterface
         ] + $config + $type->config);
     }
 
-    /** @return array<int,class-string<object>> */
+    /** @return array<int,class-string> */
     public function getSupportedClasses(): array
     {
         return array_keys($this->types);
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return MutableObjectType|MutableInterfaceType|null
      */
@@ -112,7 +112,7 @@ final class StaticTypeMapper implements TypeMapperInterface
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return (ResolvableMutableInputInterface&InputObjectType)|null
      */

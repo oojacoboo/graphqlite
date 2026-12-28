@@ -44,7 +44,7 @@ final class QueryField extends FieldDefinition
             $config['deprecationReason'] = $descriptor->getDeprecationReason();
         }
 
-        $wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
+        $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
         $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument) {
             $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);

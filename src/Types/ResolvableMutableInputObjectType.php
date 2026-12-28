@@ -28,14 +28,17 @@ use function is_callable;
  */
 class ResolvableMutableInputObjectType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var callable&array{object|string, string} */
+    /**
+     * @var callable-array&array{object|class-string, string}
+     * @psalm-var callable-array{0: object|class-string, 1: string}
+     */
     private $resolve;
     /** @var array<string, ParameterInterface>|null */
     private array|null $parameters = null;
     /**
      * The list of decorator callables to be applied.
      *
-     * @var array<int, callable&array<int, object|string>>
+     * @var array<int, callable>
      */
     private array $decorators = [];
     /**
@@ -46,6 +49,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
      */
     private array $decoratorsParameters = [];
 
+    /** @param object|class-string $factory */
     public function __construct(
         string $name,
         private FieldsBuilder $fieldsBuilder,
@@ -97,7 +101,9 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     private function getParametersForDecorator(int $key): array
     {
         if (! isset($this->decoratorsParameters[$key])) {
-            $method = new ReflectionMethod($this->decorators[$key][0], $this->decorators[$key][1]);
+            /** @var array{object|class-string, string} $decorator */
+            $decorator = $this->decorators[$key];
+            $method = new ReflectionMethod($decorator[0], $decorator[1]);
             $this->decoratorsParameters[$key] = $this->fieldsBuilder->getParametersForDecorator($method);
         }
 

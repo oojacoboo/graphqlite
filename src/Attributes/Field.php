@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
+use function in_array;
+
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Field extends AbstractGraphQLElement
 {
@@ -22,7 +24,8 @@ class Field extends AbstractGraphQLElement
     ) {
         parent::__construct($name, $outputType, $description);
 
-        $this->for = $for ? (array) $for : null;
+        // An empty string, '0' and an empty list mean all types, as null does
+        $this->for = in_array($for, [null, '', '0', []], true) ? null : (array) $for;
     }
 
     /** @return string[]|null */

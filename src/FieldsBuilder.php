@@ -97,7 +97,7 @@ class FieldsBuilder
 
     private TypeHandler $typeMapper;
 
-    /** @var array<class-string<object>, true> The classes that have no misplaced access attribute, nor their parents */
+    /** @var array<class-string, true> The classes that have no misplaced access attribute, nor their parents */
     private array $withoutAccessAttributes = [];
 
     /**
@@ -134,7 +134,9 @@ class FieldsBuilder
             $this->docBlockFactory,
             $this->descriptionResolver,
         );
-        $this->origins = new WeakMap();
+        /** @var WeakMap<FieldDefinition|InputField, array{class: class-string, member: string, isForType: bool}> $origins */
+        $origins = new WeakMap();
+        $this->origins = $origins;
     }
 
     /**
@@ -223,7 +225,7 @@ class FieldsBuilder
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return array<string,InputField>
      *
@@ -325,7 +327,7 @@ class FieldsBuilder
     /**
      * Track #[Field] attribute in a self targeted type
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return array<string, FieldDefinition> QueryField indexed by name.
      *
@@ -507,8 +509,10 @@ class FieldsBuilder
         AttributeReader::refuseOldNames($refClass);
         foreach ([Security::class, Logged::class, Right::class] as $accessAttribute) {
             foreach ($refClass->getAttributes($accessAttribute, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
-                if (! self::isAllowedOnClasses($attribute->getName())) {
-                    throw MisplacedAccessAttributeException::onClass($attribute->getName(), $refClass->getName());
+                /** @var class-string $attributeName */
+                $attributeName = $attribute->getName();
+                if (! self::isAllowedOnClasses($attributeName)) {
+                    throw MisplacedAccessAttributeException::onClass($attributeName, $refClass->getName());
                 }
             }
         }
@@ -520,7 +524,7 @@ class FieldsBuilder
     /**
      * Whether the attribute may be put on a class, so that its author reads it there; GraphQLite's own may not
      *
-     * @param class-string<object> $attribute
+     * @param class-string $attribute
      */
     private static function isAllowedOnClasses(string $attribute): bool
     {
@@ -787,7 +791,7 @@ class FieldsBuilder
      *
      * @param ReflectionClass<object> $refClass
      *
-     * @return class-string<object>
+     * @return class-string
      *
      * @throws CannotMapTypeExceptionInterface
      * @throws MissingAttributeException
@@ -925,6 +929,7 @@ class FieldsBuilder
         SourceField|null $sourceField = null,
     ): array
     {
+        /** @var array<string|int, list<object>> $attributesOfSourceField PHP turns a numeric name into an integer */
         $attributesOfSourceField = $sourceField?->getParameterAttributes() ?? [];
         foreach (array_diff_key($attributesOfSourceField, array_column($refParameters, null, 'name')) as $name => $attributes) {
             if ($attributes !== []) {
@@ -978,7 +983,9 @@ class FieldsBuilder
     {
         foreach ($refMethod->getAttributes() as $attribute) {
             if (AttributeReader::isOnlyForParameters($attribute->getName())) {
-                throw InvalidParameterException::attributeOnMethod($attribute->getName(), $refMethod);
+                /** @var class-string $attributeName */
+                $attributeName = $attribute->getName();
+                throw InvalidParameterException::attributeOnMethod($attributeName, $refMethod);
             }
         }
     }

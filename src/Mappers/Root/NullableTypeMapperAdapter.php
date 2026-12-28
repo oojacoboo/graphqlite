@@ -36,7 +36,7 @@ use function ltrim;
 /** The first root type mapper: takes null, void, closures and {@see Undefined} out of a type, and makes a type without null non-null */
 class NullableTypeMapperAdapter implements RootTypeMapperInterface
 {
-    private static VoidType $voidType;
+    private static VoidType|null $voidType = null;
 
     public function __construct(
         private readonly RootTypeMapperInterface $next,
@@ -140,7 +140,10 @@ class NullableTypeMapperAdapter implements RootTypeMapperInterface
             return null;
         }
 
-        $returnType = $signature?->getReturnType() ?? throw CannotMapTypeException::createForMissingClosureReturnType();
+        $returnType = $signature?->getReturnType();
+        if ($signature === null || $returnType === null) {
+            throw CannotMapTypeException::createForMissingClosureReturnType();
+        }
         if ($signature->getParameters()) {
             throw CannotMapTypeException::createForUnexpectedClosureParameters();
         }

@@ -161,6 +161,7 @@ final class DirectiveRegistry
     {
         // By name, before any is built: a misplaced directive is reported, not the error of its constructor or target.
         foreach ($element->getAttributes(TypeSystemDirective::class, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+            /** @var class-string $directiveClass */
             $directiveClass = $attribute->getName();
             if (! is_a($directiveClass, $family, true)) {
                 throw InvalidDirectiveException::notUsableAtLocation(

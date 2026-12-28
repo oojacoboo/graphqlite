@@ -22,7 +22,7 @@ interface TypeExtenderInterface
     /**
      * Extends the existing GraphQL type that is mapped to $className.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
      *
      * @throws CannotMapTypeExceptionInterface

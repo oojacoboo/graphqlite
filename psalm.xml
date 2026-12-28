@@ -16,6 +16,8 @@
         </ignoreFiles>
     </projectFiles>
     <issueHandlers>
+        <!-- Applications extend the library's classes; Psalm only sees this repository. -->
+        <ClassMustBeFinal errorLevel="suppress"/>
         <!-- Only exists in phpdocumentor/type-resolver 1. Both versions are supported. -->
         <UndefinedClass>
             <errorLevel type="suppress">

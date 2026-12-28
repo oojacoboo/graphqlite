@@ -37,7 +37,7 @@ final class KeyCheckedCache extends Psr16Cache
     }
 
     /**
-     * @param iterable<string|int, mixed> $values
+     * @param iterable<mixed, mixed> $values
      * @param int|DateInterval|null $ttl
      *
      * @phpcsSuppress SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint

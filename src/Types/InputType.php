@@ -18,7 +18,7 @@ use function array_key_exists;
  */
 class InputType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public function __construct(
         private string $className,
         string $inputName,

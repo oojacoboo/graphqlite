@@ -38,7 +38,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     )
     {
         $this->buffers = new WeakMap();
-        $this->wrapMissingArgument = static fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFieldContext($e, $fieldName, $resolver);
+        $this->wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $fieldName, $resolver);
     }
 
     /** @param array<string, mixed> $args */
@@ -73,7 +73,13 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
             );
         }
 
-        return $this->buffers[$context] ??= new PrefetchBuffer();
+        $buffer = $this->buffers[$context] ?? null;
+        if ($buffer === null) {
+            $buffer = new PrefetchBuffer();
+            $this->buffers[$context] = $buffer;
+        }
+
+        return $buffer;
     }
 
     /** @inheritDoc */

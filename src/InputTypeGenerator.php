@@ -43,6 +43,7 @@ class InputTypeGenerator
     ) {
     }
 
+    /** @param class-string $factory */
     public function mapFactoryMethod(string $factory, string $methodName, ContainerInterface $container): ResolvableMutableInputObjectType
     {
         $method = new ReflectionMethod($factory, $methodName);
@@ -65,10 +66,7 @@ class InputTypeGenerator
                 $this->canBeInstantiatedWithoutParameter($method, false),
             );
 
-            /** @var class-string $factoryClass */
-            $factoryClass = $factory;
-
-            $decorated = $this->directiveApplier->applyToInputObjectType($type, new ReflectionClass($factoryClass));
+            $decorated = $this->directiveApplier->applyToInputObjectType($type, new ReflectionClass($factory));
             assert($decorated instanceof ResolvableMutableInputObjectType);
             $this->factoryCache[$inputName] = $decorated;
         }
@@ -95,7 +93,7 @@ class InputTypeGenerator
         return $this->descriptionResolver->resolve($explicit, $docblockDerived);
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public function mapInput(string $className, string $inputName, string|null $description): InputType
     {
         if (! isset($this->inputCache[$inputName])) {

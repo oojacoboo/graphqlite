@@ -14,7 +14,7 @@ use function substr;
 /** An access attribute where it would do nothing, so the field would be left unprotected. */
 class MisplacedAccessAttributeException extends LogicException
 {
-    /** @param class-string<object> $attributeName */
+    /** @param class-string $attributeName */
     public static function onClass(string $attributeName, string $className): self
     {
         return new self(sprintf(

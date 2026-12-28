@@ -14,19 +14,19 @@ use function assert;
  */
 class GlobTypeMapperCache
 {
-    /** @var array<class-string<object>,class-string<object>> Maps a domain class to the class with the #[Type] attribute */
+    /** @var array<class-string,class-string> Maps a domain class to the class with the #[Type] attribute */
     private array $mapClassToTypeArray = [];
-    /** @var array<string,class-string<object>> Maps a GraphQL type name to the class with the #[Type] attribute */
+    /** @var array<string,class-string> Maps a GraphQL type name to the class with the #[Type] attribute */
     private array $mapNameToType = [];
-    /** @var array<class-string<object>,array{0: class-string<object>, 1: string}> Maps a domain class to the factory method that creates the input type in the form [classname, methodName] */
+    /** @var array<class-string,array{0: class-string, 1: string}> Maps a domain class to the factory method that creates the input type in the form [classname, methodName] */
     private array $mapClassToFactory = [];
-    /** @var array<string,array<int,string>> Maps a GraphQL input type name to the factory method that creates the input type in the form [classname, methodName] */
+    /** @var array<string,array{0: class-string, 1: string}> Maps a GraphQL input type name to the factory method that creates the input type in the form [classname, methodName] */
     private array $mapInputNameToFactory = [];
-    /** @var array<string,array<int, array{0: class-string<object>, 1: string}>> Maps a GraphQL type name to one or many decorators (with the #[Decorate] attribute) */
+    /** @var array<string,array<int, array{0: class-string, 1: string}>> Maps a GraphQL type name to one or many decorators (with the #[Decorate] attribute) */
     private array $mapInputNameToDecorator = [];
-    /** @var array<class-string<object>,array{0: class-string<object>, 1: string, 2: string|null}> Maps a domain class to the input */
+    /** @var array<class-string,array{0: class-string, 1: string, 2: string|null}> Maps a domain class to the input */
     private array $mapClassToInput = [];
-    /** @var array<string,array{0: class-string<object>, 1: string|null}> Maps a GraphQL type name to the input */
+    /** @var array<string,array{0: class-string, 1: string|null}> Maps a GraphQL type name to the input */
     private array $mapNameToInput = [];
 
     /** @param array<string, GlobAttributesCache|null> $entries Null for a class without an attribute that matters here */
@@ -104,28 +104,28 @@ class GlobTypeMapperCache
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     public function getTypeByObjectClass(string $className): string|null
     {
         return $this->mapClassToTypeArray[$className] ?? null;
     }
 
-    /** @return class-string<object>[] */
+    /** @return class-string[] */
     public function getSupportedClasses(): array
     {
         return array_keys($this->mapClassToTypeArray);
     }
 
-    /** @return class-string<object>|null */
+    /** @return class-string|null */
     public function getTypeByGraphQLTypeName(string $graphqlTypeName): string|null
     {
         return $this->mapNameToType[$graphqlTypeName] ?? null;
     }
 
-    /** @return array<int,string>|null Maps a GraphQL input type name to the factory method that creates the input type in the form [classname, methodname] */
+    /** @return array{0: class-string, 1: string}|null Maps a GraphQL input type name to the factory method that creates the input type in the form [classname, methodname] */
     public function getFactoryByGraphQLInputTypeName(string $graphqlTypeName): array|null
     {
         return $this->mapInputNameToFactory[$graphqlTypeName] ?? null;
@@ -137,19 +137,19 @@ class GlobTypeMapperCache
         return $this->mapInputNameToDecorator[$graphqlTypeName] ?? null;
     }
 
-    /** @return string[]|null A pointer to the factory [$className, $methodName] or null on cache miss */
+    /** @return array{0: class-string, 1: string}|null A pointer to the factory [$className, $methodName] or null on cache miss */
     public function getFactoryByObjectClass(string $className): array|null
     {
         return $this->mapClassToFactory[$className] ?? null;
     }
 
-    /** @return array{0: class-string<object>, 1: string|null}|null */
+    /** @return array{0: class-string, 1: string|null}|null */
     public function getInputByGraphQLInputTypeName(string $graphqlTypeName): array|null
     {
         return $this->mapNameToInput[$graphqlTypeName] ?? null;
     }
 
-    /** @return array{0: class-string<object>, 1: string, 2: string|null}|null */
+    /** @return array{0: class-string, 1: string, 2: string|null}|null */
     public function getInputByObjectClass(string $className): array|null
     {
         return $this->mapClassToInput[$className] ?? null;

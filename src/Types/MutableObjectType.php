@@ -8,6 +8,8 @@ use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
 use Throwable;
 
+use function assert;
+
 /**
  * An object type built from the #[Type] attribute
  *
@@ -37,9 +39,12 @@ class MutableObjectType extends ObjectType implements MutableInterface
             return parent::getInterfaces();
         } catch (Throwable $e) {
             // webonyx starts from an empty list, which the next caller would take for the whole one
-            (function (): void {
+            $unsetInterfaces = function (): void {
                 unset($this->interfaces);
-            })->bindTo($this, ObjectType::class)();
+            };
+            $unsetInterfaces = $unsetInterfaces->bindTo($this, ObjectType::class);
+            assert($unsetInterfaces !== null);
+            $unsetInterfaces();
 
             throw $e;
         }

@@ -11,11 +11,11 @@ use function get_class;
  */
 final class ServiceResolver implements ResolverInterface
 {
-    /** @var callable&array{0:object, 1:string} */
+    /** @var callable-array&array{0:object, 1:string} */
     private $callable;
 
     /**
-     * @param callable&array{0:object, 1:string} $callable
+     * @param callable-array&array{0:object, 1:string} $callable
      * @param bool $passesSource Whether the method takes the object it extends as its first parameter
      */
     public function __construct(callable $callable, private readonly bool $passesSource = false)
@@ -23,7 +23,7 @@ final class ServiceResolver implements ResolverInterface
         $this->callable = $callable;
     }
 
-    /** @return callable&array{0:object, 1:string} */
+    /** @return callable-array&array{0:object, 1:string} */
     public function callable(): callable
     {
         return $this->callable;

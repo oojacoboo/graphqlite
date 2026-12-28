@@ -24,14 +24,14 @@ interface TypeMapperInterface
     /**
      * Returns every class that mapClassToType() answers for.
      *
-     * @return array<int, class-string<object>>
+     * @return array<int, class-string>
      */
     public function getSupportedClasses(): array;
 
     /**
      * Returns the output type of a class, or null when this mapper does not map it. Parent classes are not looked at.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return MutableObjectType|MutableInterfaceType|null
      *
@@ -42,7 +42,7 @@ interface TypeMapperInterface
     /**
      * Returns the input type of a class, or null when this mapper does not map it. Parent classes are not looked at.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return (ResolvableMutableInputInterface&InputObjectType)|null
      *

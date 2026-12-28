@@ -55,7 +55,7 @@ class TypeGenerator
     /**
      * The class each object type reads its own fields from: the PHP class it maps, or its type class
      *
-     * @var WeakMap<MutableObjectType, class-string<object>>
+     * @var WeakMap<MutableObjectType|MutableInterfaceType, class-string>
      */
     private WeakMap $fieldsClassNames;
 
@@ -71,11 +71,13 @@ class TypeGenerator
         private DirectiveApplier $directiveApplier,
     )
     {
-        $this->fieldsClassNames = new WeakMap();
+        /** @var WeakMap<MutableObjectType|MutableInterfaceType, class-string> $fieldsClassNames */
+        $fieldsClassNames = new WeakMap();
+        $this->fieldsClassNames = $fieldsClassNames;
     }
 
     /**
-     * @param class-string<object> $annotatedObjectClassName The FQCN of an object with a #[Type] attribute.
+     * @param class-string $annotatedObjectClassName The FQCN of an object with a #[Type] attribute.
      *
      * @return MutableInterface&(MutableInterfaceType|MutableObjectType)
      *
@@ -151,6 +153,7 @@ class TypeGenerator
         // No directive interface covers the INTERFACE location, so every directive here is misplaced.
         $directive = $refTypeClass->getAttributes(TypeSystemDirective::class, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
         if ($directive !== null) {
+            /** @var class-string $directiveClass */
             $directiveClass = $directive->getName();
 
             throw InvalidDirectiveException::notUsableAtLocation($directiveClass, 'INTERFACE', array_column(DirectiveLocation::of($directiveClass), 'value'));
@@ -160,7 +163,7 @@ class TypeGenerator
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param object|null $annotatedObject The object that declares the fields, when the class itself does not
      */
     private function createObjectType(string $typeName, string $className, object|null $annotatedObject, bool $isDefault): MutableObjectType
@@ -172,7 +175,7 @@ class TypeGenerator
                 $parentType = $parentClassName !== null ? $this->recursiveTypeMapper->mapClassToType($parentClassName) : null;
 
                 $fields = $this->getAnnotatedFields($typeName, $className, $annotatedObject);
-                if ($parentType !== null) {
+                if ($parentType !== null && $parentClassName !== null) {
                     $parentFields = $parentType->getFields();
                     $ownFields = array_filter($fields, function (FieldDefinition $field) use ($parentFields, $parentClassName): bool {
                         $parentField = $parentFields[$field->name] ?? null;
@@ -185,7 +188,8 @@ class TypeGenerator
 
                 // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
                 // FIXME: write tests for the order!!! => with 2 #[ExtendType] on the interface
-                foreach (class_implements($className) as $interface) {
+                $interfaceNames = class_implements($className);
+                foreach ($interfaceNames === false ? [] : $interfaceNames as $interface) {
                     if ($this->recursiveTypeMapper->findClosestMatchingParent($interface) === null) {
                         continue;
                     }
@@ -202,9 +206,9 @@ class TypeGenerator
     /**
      * The closest class above that has a type
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     private function findParentClassWithType(string $className): string|null
     {
@@ -220,7 +224,7 @@ class TypeGenerator
      * above it, or when the type class of one of the types above is that class or extends it. A definition nearer
      * than that stays with the type that read it.
      *
-     * @param class-string<object> $parentClassName The class of the parent type.
+     * @param class-string $parentClassName The class of the parent type.
      * @param FieldDefinition $parentField The field the parent type serves.
      * @param class-string $originClassName The class the other definition of the field was read from.
      */
@@ -257,7 +261,7 @@ class TypeGenerator
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param object|null $annotatedObject The object that declares the fields, when the interface itself does not
      */
     private function createInterfaceType(string $typeName, string $className, object|null $annotatedObject): MutableInterfaceType
@@ -283,7 +287,7 @@ class TypeGenerator
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return array<string, FieldDefinition>
      */

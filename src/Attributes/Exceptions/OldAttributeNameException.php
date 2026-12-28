@@ -47,7 +47,7 @@ class OldAttributeNameException extends LogicException
             return $element->getName();
         }
 
-        $member = $element->getDeclaringClass()?->getName() . '::';
+        $member = ($element->getDeclaringClass()?->getName() ?? '') . '::';
 
         return match (true) {
             $element instanceof ReflectionMethod => $member . $element->getName() . '()',

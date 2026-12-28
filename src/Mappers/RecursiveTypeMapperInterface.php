@@ -26,14 +26,16 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns the class itself or its closest parent with an output type, or null.
      *
-     * @return class-string<object>|null
+     * @param class-string $className
+     *
+     * @return class-string|null
      */
     public function findClosestMatchingParent(string $className): string|null;
 
     /**
      * Returns the output type of the class or of its closest mapped parent; a PHP interface has an interface type.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -42,7 +44,7 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns the object type to resolve a value of this class to.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterfaceType|null $interface The type the field declares, when that is an interface
      *
      * @throws CannotMapTypeExceptionInterface
@@ -52,6 +54,8 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns the type of a field that returns this class: an interface when another mapped class extends it.
      *
+     * @param class-string $className
+     *
      * @throws CannotMapTypeExceptionInterface
      */
     public function mapClassToInterfaceOrType(string $className): OutputType&Type;
@@ -59,12 +63,16 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns the interfaces that the object type of the class implements.
      *
+     * @param class-string $className
+     *
      * @return InterfaceType[] Not only MutableInterfaceType, because the interface generated for a class is none
      */
     public function findInterfaces(string $className): array;
 
     /**
      * Returns the input type of the class. Parent classes are not looked at.
+     *
+     * @param class-string $className
      *
      * @return InputObjectType&ResolvableMutableInputInterface
      *
@@ -75,7 +83,7 @@ interface RecursiveTypeMapperInterface
     /**
      * Returns the input or output type with this GraphQL name.
      *
-     * @return NamedType&Type&(InputType|OutputType)
+     * @return (NamedType&Type&InputType)|(NamedType&Type&OutputType)
      *
      * @throws TypeNotFoundException
      */

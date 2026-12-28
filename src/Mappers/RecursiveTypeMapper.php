@@ -43,16 +43,16 @@ use function interface_exists;
  */
 class RecursiveTypeMapper implements RecursiveTypeMapperInterface
 {
-    /** @var array<int,class-string<object>> The list that $supportedClassKeys and $hierarchy are made from */
+    /** @var array<int,class-string> The list that $supportedClassKeys and $hierarchy are made from */
     private array $supportedClasses = [];
 
-    /** @var array<class-string<object>,int> */
+    /** @var array<class-string,int> */
     private array $supportedClassKeys = [];
 
     /**
      * The mapped classes with a mapped class below them, and the mapped PHP interfaces that a mapped class implements
      *
-     * @var array{extended: array<class-string<object>,true>, implemented: array<class-string<object>,true>}|null
+     * @var array{extended: array<class-string,true>, implemented: array<class-string,true>}|null
      */
     private array|null $hierarchy = null;
 
@@ -65,7 +65,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /** @var array<string,InterfaceFromObjectType|ObjectFromInterfaceType> Key: the name of the type each was generated from */
     private array $generatedTypes = [];
 
-    /** @var array<string, class-string<object>> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
+    /** @var array<string, class-string> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
     private array|null $interfaceToClassNameMap = null;
 
     /** @param CacheInterface|null $cache Null in dev mode, because what it stores is never compared with the classes */
@@ -98,7 +98,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         return isset($this->supportedClassKeys[$className]);
     }
 
-    /** @return array{extended: array<class-string<object>,true>, implemented: array<class-string<object>,true>} */
+    /** @return array{extended: array<class-string,true>, implemented: array<class-string,true>} */
     private function getHierarchy(): array
     {
         $this->readSupportedClasses();
@@ -109,11 +109,13 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         $extended = [];
         $implemented = [];
         foreach ($this->supportedClasses as $className) {
-            if (interface_exists($className)) {
+            // In a variable, because Psalm takes $className for any string after a condition that calls the function
+            $isInterface = interface_exists($className);
+            if ($isInterface) {
                 continue;
             }
 
-            /** @var class-string<object> $interfaceName */
+            /** @var class-string $interfaceName */
             foreach (class_implements($className) ?: [] as $interfaceName) {
                 if (! $this->isMapped($interfaceName)) {
                     continue;
@@ -140,7 +142,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
      * A type that is already registered is left as it is: it is finished, or being finished further up the stack.
      *
      * @param NamedType&Type&((InputObjectType&ResolvableMutableInputInterface)|MutableObjectType|MutableInterfaceType) $type
-     * @param class-string<object>|null $className The class that maps to the type, or null for a type found by its name
+     * @param class-string|null $className The class that maps to the type, or null for a type found by its name
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -155,9 +157,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         }
 
         $this->typeRegistry->registerType($type);
-        $savepoint = $type instanceof MutableObjectType || $type instanceof MutableInterfaceType || $type instanceof MutableInputObjectType
-            ? $type->savepoint()
-            : static fn () => null;
+        $savepoint = self::savepoint($type);
 
         try {
             if ($type instanceof MutableObjectType || $type instanceof MutableInterfaceType) {
@@ -184,6 +184,15 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         }
     }
 
+    /** Returns what drops the fields and decorators added to the type after this call */
+    private static function savepoint(NamedType&Type $type): Closure
+    {
+        return $type instanceof MutableObjectType || $type instanceof MutableInterfaceType || $type instanceof MutableInputObjectType
+            ? $type->savepoint()
+            : static function (): void {
+            };
+    }
+
     /**
      * Forgets a type that could not be extended or decorated, which would stay unfrozen for everyone who asks for it later
      *
@@ -206,7 +215,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Adds the fields of the extensions of the class, then those of the extensions of the name
      *
-     * @param class-string<object>|null $className The class whose default type this is
+     * @param class-string|null $className The class whose default type this is
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -235,7 +244,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Returns the class that maps to this very type, or null if the type is only reachable by its name.
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     private function findClassWithDefaultType(MutableObjectType|MutableInterfaceType $type): string|null
     {
@@ -251,7 +260,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
      * Returns a map mapping GraphQL interface names to the PHP class name of the object creating this interface.
      * The map may come from the cache.
      *
-     * @return array<string, class-string<object>>
+     * @return array<string, class-string>
      */
     private function getInterfaceToClassNameMap(): array
     {
@@ -274,9 +283,9 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Returns the closest parent that can be mapped, or null if nothing can be matched.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     public function findClosestMatchingParent(string $className): string|null
     {
@@ -297,7 +306,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Finds the list of interfaces returned by $className.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return InterfaceType[]
      */
@@ -305,8 +314,9 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     {
         $interfaces = [];
 
-        /** @var class-string<object> $interface */
-        foreach (class_implements($className) ?: [] as $interface) {
+        $interfaceNames = class_implements($className);
+        /** @var class-string $interface */
+        foreach ($interfaceNames === false ? [] : $interfaceNames as $interface) {
             if (! $this->isMapped($interface)) {
                 continue;
             }
@@ -333,7 +343,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Returns the output type of the class or of its closest mapped parent; a PHP interface has an interface type.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -358,7 +368,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
      *
      * A value without a type gets one generated from the interface, unless other classes that implement it have a type.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterfaceType|null $interface The type the field declares, when that is an interface
      *
      * @throws CannotMapTypeExceptionInterface
@@ -403,7 +413,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Returns the type of a field that returns this class: an interface when another mapped class extends it.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -411,7 +421,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     {
         $type = $this->mapClassToType($className);
         $closestClassName = $this->findClosestMatchingParent($className);
-        if ($type instanceof MutableInterfaceType || ! isset($this->getHierarchy()['extended'][$closestClassName])) {
+        if ($type instanceof MutableInterfaceType || $closestClassName === null || ! isset($this->getHierarchy()['extended'][$closestClassName])) {
             return $type;
         }
 
@@ -427,7 +437,9 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /**
      * Maps a PHP fully qualified class name to a GraphQL input type.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
+     *
+     * @return InputObjectType&ResolvableMutableInputInterface
      *
      * @throws CannotMapTypeExceptionInterface
      */
@@ -481,7 +493,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
      *
      * @param string $typeName The name of the GraphQL type
      *
-     * @return NamedType&Type&(InputType|OutputType)
+     * @return (NamedType&Type&InputType)|(NamedType&Type&OutputType)
      */
     public function mapNameToType(string $typeName): Type&NamedType
     {

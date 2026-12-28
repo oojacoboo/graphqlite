@@ -49,6 +49,7 @@ final class ResolveUtils
         /** @var list<ClientAware&Throwable> $exceptions */
         $exceptions = [];
         foreach ($parameters as $parameter) {
+            /** @psalm-suppress InvalidCatch PHP catches by any interface, and ClientAware does not extend Throwable */
             try {
                 $values[] = $parameter->resolve($source, $args, $context, $info);
             } catch (MissingArgumentException $e) {

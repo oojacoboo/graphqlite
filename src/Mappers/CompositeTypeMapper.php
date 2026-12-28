@@ -22,7 +22,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     /** @var array<int,TypeMapperInterface> */
     private array $typeMappers = [];
 
-    /** @var array<int,class-string<object>>|null */
+    /** @var array<int,class-string>|null */
     private array|null $supportedClasses = null;
 
     public function addTypeMapper(TypeMapperInterface $typeMapper): void
@@ -31,7 +31,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
         $this->supportedClasses = null;
     }
 
-    /** @return array<int,class-string<object>> */
+    /** @return array<int,class-string> */
     public function getSupportedClasses(): array
     {
         return $this->supportedClasses ??= array_unique(array_merge(...array_map(
@@ -41,7 +41,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return MutableObjectType|MutableInterfaceType|null
      */
@@ -58,7 +58,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return (ResolvableMutableInputInterface&InputObjectType)|null
      */
@@ -108,7 +108,7 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
      */
     public function extendTypeForClass(string $className, MutableInterface $type): void

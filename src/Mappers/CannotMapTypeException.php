@@ -28,13 +28,13 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
 {
     use CannotMapTypeTrait;
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function createForType(string $className): self
     {
         return new self('cannot map class "' . $className . '" to a known GraphQL type. Check your TypeMapper configuration.');
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function createForUntypedImplementation(string $className, string $interfaceName): self
     {
         // The name of an anonymous class goes on with the path of its file
@@ -47,7 +47,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
         ));
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function createForInputType(string $className): self
     {
         return new self('cannot map class "' . $className . '" to a known GraphQL input type. Are you missing a #[Factory] attribute? If you have a #[Factory] attribute, is it in a namespace analyzed by GraphQLite?');
@@ -69,7 +69,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
         return new self($error->getMessage(), $error->getCode(), $error);
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function createForMissingIteratorValue(string $className, self $e): self
     {
         $message = sprintf(
@@ -110,7 +110,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
         return new self('type "' . $subTypeName . '" must be an input type (if you declared an input type with the name "' . $subTypeName . '", make sure that there are no output type with the same name as this is forbidden by the GraphQL spec).');
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function extendTypeWithBadTargetedClass(string $className, ExtendType $extendType): self
     {
         return new self('For ' . self::extendTypeToString($extendType) . ' attribute declared in class "' . $className . '", the pointed at GraphQL type cannot be extended. You can only target types extending the MutableObjectType (like types created with the #[Type] attribute).');

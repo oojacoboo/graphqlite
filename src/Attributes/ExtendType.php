@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 use BadMethodCallException;
 
+use function in_array;
 use function ltrim;
 
 /**
@@ -15,19 +16,20 @@ use function ltrim;
 #[Attribute(Attribute::TARGET_CLASS)]
 class ExtendType
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private readonly string|null $class;
 
-    /** @param class-string<object>|null $class */
+    /** @param class-string|null $class */
     public function __construct(
         string|null $class = null,
         private readonly string|null $name = null,
         private readonly string|null $description = null,
     ) {
-        /** @var class-string<object>|null $class */
+        /** @var class-string|null $class */
         $class = $class === null ? null : ltrim($class, '\\');
         $this->class = $class;
-        if (! $class && ! $name) {
+        // An empty string and '0' count as "not given"
+        if (in_array($class, [null, '', '0'], true) && in_array($name, [null, '', '0'], true)) {
             throw new BadMethodCallException('In attribute #[ExtendType], missing one of the compulsory parameter "class" or "name".');
         }
     }
@@ -35,7 +37,7 @@ class ExtendType
     /**
      * The class whose type is extended, or null when the attribute names the type
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     public function getClass(): string|null
     {

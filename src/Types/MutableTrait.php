@@ -72,6 +72,7 @@ trait MutableTrait
             );
         }
 
+        /** @psalm-suppress RedundantPropertyInitializationCheck webonyx leaves it unset until the fields are first read */
         if (isset($this->fields)) {
             return;
         }

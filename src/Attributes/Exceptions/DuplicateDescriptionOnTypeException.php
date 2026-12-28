@@ -22,7 +22,7 @@ use function implode;
 class DuplicateDescriptionOnTypeException extends BadMethodCallException
 {
     /**
-     * @param class-string<object> $targetClass
+     * @param class-string $targetClass
      * @param list<string>         $sources    Human-readable descriptions of the attribute sources
      *                                         that contributed a description (e.g. class names).
      */

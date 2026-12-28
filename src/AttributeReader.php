@@ -102,7 +102,7 @@ final class AttributeReader
      *
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      *
      * @template C of object
      */

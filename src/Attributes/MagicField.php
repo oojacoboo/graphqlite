@@ -7,6 +7,8 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 use BadMethodCallException;
 
+use function in_array;
+
 /**
  * A field read through the magic method __get() of the source object
  */
@@ -22,14 +24,15 @@ class MagicField extends SourceField
         string|null $sourceName = null,
         array $attributes = [],
     ) {
-        if (! $outputType && ! $phpType) {
+        // An empty string and '0' count as "not given"
+        if (in_array($outputType, [null, '', '0'], true) && in_array($phpType, [null, '', '0'], true)) {
             throw new BadMethodCallException(
                 "The #[MagicField] attribute must be passed an output type or a php type.
                 For instance: #[MagicField(name: 'phone', outputType: 'String!')]
                 or #[MagicField(name: 'phone', phpType: 'string')]",
             );
         }
-        if ($outputType !== null && $phpType) {
+        if ($outputType !== null && ! in_array($phpType, [null, '', '0'], true)) {
             throw new BadMethodCallException(
                 "In a #[MagicField] attribute, you cannot use the outputType and the phpType at the
                 same time. For instance: #[MagicField(name: 'phone', outputType: 'String!')]
