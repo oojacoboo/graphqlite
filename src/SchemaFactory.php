@@ -685,6 +685,7 @@ class SchemaFactory
             ));
         }
 
+        $context = null;
         if (! empty($this->typeMapperFactories) || ! empty($this->queryProviderFactories)) {
             $context = new FactoryContext(
                 $annotationReader,
@@ -706,6 +707,7 @@ class SchemaFactory
 
         $typeMappers = $this->typeMappers;
         foreach ($this->typeMapperFactories as $typeMapperFactory) {
+            assert($context !== null);
             $typeMappers[] = $typeMapperFactory->create($context);
         }
 
@@ -736,6 +738,7 @@ class SchemaFactory
         }
 
         foreach ($this->queryProviderFactories as $queryProviderFactory) {
+            assert($context !== null);
             $queryProviders[] = $queryProviderFactory->create($context);
         }
 

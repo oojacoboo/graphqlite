@@ -31,14 +31,14 @@ use function is_callable;
  */
 class ResolvableMutableInputObjectType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var callable-array */
+    /** @var callable */
     private $resolve;
     /** @var ParameterInterface[]|null */
     private array|null $parameters = null;
     /**
      * The list of decorator callables to be applied.
      *
-     * @var array<int, callable-array>
+     * @var array<int, callable>
      */
     private array $decorators = [];
     /**
@@ -59,10 +59,8 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         private bool $canBeInstantiatedWithoutParameters,
         array $additionalConfig = [],
     ) {
-        $factoryMethod = [$factory, $methodName];
-        assert(is_callable($factoryMethod));
-        /** @var callable-array $resolve */
-        $resolve = $factoryMethod;
+        $resolve = [$factory, $methodName];
+        assert(is_callable($resolve));
         $this->resolve = $resolve;
 
         /**
@@ -95,6 +93,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     private function getParameters(): array
     {
         if ($this->parameters === null) {
+            assert(is_array($this->resolve));
             $method = new ReflectionMethod($this->resolve[0], $this->resolve[1]);
             $this->parameters = $this->fieldsBuilder->getParameters($method);
         }
@@ -106,7 +105,9 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     private function getParametersForDecorator(int $key): array
     {
         if (! isset($this->decoratorsParameters[$key])) {
-            $method = new ReflectionMethod($this->decorators[$key][0], $this->decorators[$key][1]);
+            $decorator = $this->decorators[$key];
+            assert(is_array($decorator));
+            $method = new ReflectionMethod($decorator[0], $decorator[1]);
             $this->decoratorsParameters[$key] = $this->fieldsBuilder->getParametersForDecorator($method);
         }
 
@@ -160,9 +161,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     /** @param callable&array<int, object|string> $decorator */
     public function decorate(callable $decorator): void
     {
-        /** @var callable-array $method */
-        $method = $decorator;
-        $this->decorators[] = $method;
+        $this->decorators[] = $decorator;
 
         $key = count($this->decorators) - 1;
 
