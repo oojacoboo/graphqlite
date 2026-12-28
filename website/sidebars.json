@@ -44,7 +44,8 @@
       "multiple-output-types",
       "internals",
       "troubleshooting",
-      "migrating"
+      "migrating",
+      "upgrade-reference"
     ],
     "Reference": [
       "doctrine-annotations-attributes",
