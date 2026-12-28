@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models;
 
 /** Its GraphQL type is AuthorType. */
 class Author

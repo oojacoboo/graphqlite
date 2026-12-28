@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Types;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Types;
 
 use TheCodingMachine\GraphQLite\Attributes\Decorate;
 use TheCodingMachine\GraphQLite\Attributes\Factory;
 use TheCodingMachine\GraphQLite\Attributes\HideParameter;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\BookFilter;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\BookFilter;
 
 class BookFilterFactory
 {

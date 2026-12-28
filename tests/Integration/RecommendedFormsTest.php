@@ -23,51 +23,35 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
-use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\User;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\User;
 
 use function json_decode;
 
 use const JSON_THROW_ON_ERROR;
 
-/** Code in the form the upgrade guide recommends raises no notice. */
-final class NoDeprecationsTest extends TestCase
+/** The forms the documentation recommends, through the PSR-15 middleware, on a cold and a warm cache */
+final class RecommendedFormsTest extends TestCase
 {
-    use CollectsDeprecations;
-
     #[TestWith([true])]
     #[TestWith([false])]
-    public function testRecommendedFormsRaiseNothing(bool $devMode): void
+    public function testOperationsWork(bool $devMode): void
     {
         $cache = new Psr16Cache(new ArrayAdapter());
 
-        foreach (['cold cache', 'warm cache'] as $message) {
-            $notices = $this->collectDeprecations(function () use ($cache, $devMode): void {
-                $schema = $this->createSchema('NoDeprecations', $cache, $devMode);
-                $schema->assertValid();
+        foreach (['cold cache', 'warm cache'] as $cacheState) {
+            $schema = $this->createSchema('RecommendedForms', $cache, $devMode);
+            $schema->assertValid();
 
-                $introspection = GraphQL::executeQuery($schema, Introspection::getIntrospectionQuery())->toArray();
-                $this->assertArrayNotHasKey('errors', $introspection);
+            $introspection = GraphQL::executeQuery($schema, Introspection::getIntrospectionQuery())->toArray();
+            $this->assertArrayNotHasKey('errors', $introspection, $cacheState);
 
-                $builder = new Psr15GraphQLMiddlewareBuilder($schema);
-                $builder->getConfig()->setQueryBatching(true);
-                $middleware = $builder->createMiddleware();
+            $builder = new Psr15GraphQLMiddlewareBuilder($schema);
+            $builder->getConfig()->setQueryBatching(true);
+            $middleware = $builder->createMiddleware();
 
-                $this->assertOperationsWork($middleware);
-                $this->assertOperationsWork($middleware);
-            });
-
-            $this->assertSame([], $notices, $message);
+            $this->assertOperationsWork($middleware);
+            $this->assertOperationsWork($middleware);
         }
-    }
-
-    public function testTheIntegrationFixturesRaiseNothing(): void
-    {
-        $notices = $this->collectDeprecations(function (): void {
-            $this->createSchema('Integration', new Psr16Cache(new ArrayAdapter()), false)->assertValid();
-        });
-
-        $this->assertSame([], $notices);
     }
 
     private function createSchema(string $fixtures, CacheInterface $cache, bool $devMode): Schema

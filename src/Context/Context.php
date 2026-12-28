@@ -9,8 +9,4 @@ namespace TheCodingMachine\GraphQLite\Context;
  */
 class Context
 {
-    /** Kept so that a subclass can call its parent constructor. */
-    public function __construct()
-    {
-    }
 }

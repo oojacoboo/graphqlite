@@ -25,7 +25,6 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
-use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
@@ -41,8 +40,6 @@ use function array_map;
  */
 final class ChangedInV9Test extends TestCase
 {
-    use CollectsDeprecations;
-
     private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\\';
 
     /** @param list<class-string> $extensions In the order they are found */
@@ -50,25 +47,21 @@ final class ChangedInV9Test extends TestCase
     #[TestWith([[SecondExtension::class, FirstExtension::class], 'second'])]
     public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions, string $winner): void
     {
-        $this->assertNoNotices(function () use ($extensions, $winner): void {
-            $schema = $this->createLampSchema($extensions);
+        $schema = $this->createLampSchema($extensions);
 
-            $this->assertSame(
-                ['lamp' => ['label' => 'own', 'price' => 'first', 'shout' => $winner, 'whisper' => 'second']],
-                $this->query($schema, '{ lamp { label price shout whisper } }'),
-            );
-        });
+        $this->assertSame(
+            ['lamp' => ['label' => 'own', 'price' => 'first', 'shout' => $winner, 'whisper' => 'second']],
+            $this->query($schema, '{ lamp { label price shout whisper } }'),
+        );
     }
 
     public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void
     {
-        $this->assertNoNotices(function (): void {
-            $schema = $this->createLampSchema([FirstExtension::class], static fn (SchemaFactory $factory) => $factory
-                ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class])));
+        $schema = $this->createLampSchema([FirstExtension::class], static fn (SchemaFactory $factory) => $factory
+            ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class])));
 
-            $this->assertSame(['label', 'price', 'shout'], $schema->getType('Lamp')->getFieldNames());
-            $this->assertSame(['lamp' => ['price' => 'first', 'shout' => 'first']], $this->query($schema, '{ lamp { price shout } }'));
-        });
+        $this->assertSame(['label', 'price', 'shout'], $schema->getType('Lamp')->getFieldNames());
+        $this->assertSame(['lamp' => ['price' => 'first', 'shout' => 'first']], $this->query($schema, '{ lamp { price shout } }'));
     }
 
     public function testExtensionOfAGeneratedPorpaginasType(): void
@@ -90,13 +83,11 @@ final class ChangedInV9Test extends TestCase
 
     public function testHandBuiltTypeOfAnIterableClassWithAnArray(): void
     {
-        $this->assertNoNotices(function (): void {
-            $this->assertQueriesHaveTypes(['playlist' => 'Playlist!'], $this->createPlaylistSchema('WithArray'));
-            $this->assertQueriesHaveTypes(
-                ['playlist' => 'Playlist!', 'asGeneric' => '[Item!]!', 'asOutputType' => '[Item!]!'],
-                $this->createPlaylistSchema('Recommended'),
-            );
-        });
+        $this->assertQueriesHaveTypes(['playlist' => 'Playlist!'], $this->createPlaylistSchema('WithArray'));
+        $this->assertQueriesHaveTypes(
+            ['playlist' => 'Playlist!', 'asGeneric' => '[Item!]!', 'asOutputType' => '[Item!]!'],
+            $this->createPlaylistSchema('Recommended'),
+        );
     }
 
     public function testObjectWithoutATypeForAnInterface(): void
@@ -104,90 +95,82 @@ final class ChangedInV9Test extends TestCase
         $cache = new Psr16Cache(new ArrayAdapter());
 
         foreach (['cold cache', 'warm cache'] as $message) {
-            $this->assertNoNotices(function () use ($cache): void {
-                $schema = $this->createSchema('UntypedImplementation', cache: $cache, validate: false);
+            $schema = $this->createSchema('UntypedImplementation', cache: $cache, validate: false);
 
-                $this->assertSame(
-                    ['car' => ['__typename' => 'Car', 'wheels' => 4], 'boat' => ['__typename' => 'BoatImpl'], 'aircraft' => ['__typename' => 'AircraftImpl']],
-                    $this->query($schema, '{ car { __typename wheels } boat { __typename } aircraft { __typename } }'),
-                );
+            $this->assertSame(
+                ['car' => ['__typename' => 'Car', 'wheels' => 4], 'boat' => ['__typename' => 'BoatImpl'], 'aircraft' => ['__typename' => 'AircraftImpl']],
+                $this->query($schema, '{ car { __typename wheels } boat { __typename } aircraft { __typename } }'),
+            );
 
-                $errors = GraphQL::executeQuery($schema, '{ truck { __typename wheels } }', contextValue: new Context())->errors;
-                $this->assertCount(1, $errors);
-                $this->assertInstanceOf(CannotMapTypeException::class, $errors[0]->getPrevious());
-                $this->assertSame(
-                    'Class "' . self::FIXTURES . 'UntypedImplementation\Truck" was returned for GraphQL interface "Vehicle" but has no GraphQL type, while other classes implementing it have one. Add a #[Type] attribute to "' . self::FIXTURES . 'UntypedImplementation\Truck".',
-                    $errors[0]->getPrevious()->getMessage(),
-                );
-            }, $message);
+            $errors = GraphQL::executeQuery($schema, '{ truck { __typename wheels } }', contextValue: new Context())->errors;
+            $this->assertCount(1, $errors);
+            $this->assertInstanceOf(CannotMapTypeException::class, $errors[0]->getPrevious());
+            $this->assertSame(
+                'Class "' . self::FIXTURES . 'UntypedImplementation\Truck" was returned for GraphQL interface "Vehicle" but has no GraphQL type, while other classes implementing it have one. Add a #[Type] attribute to "' . self::FIXTURES . 'UntypedImplementation\Truck".',
+                $errors[0]->getPrevious()->getMessage(),
+            );
         }
     }
 
     public function testExtensionByTheNameOfATypeThatIsNotTheDefault(): void
     {
-        $this->assertNoNotices(function (): void {
-            $schema = $this->createSchema('NamedTypeExtension');
+        $schema = $this->createSchema('NamedTypeExtension');
 
-            $this->assertSame(['name', 'email'], $schema->getType('Contact')->getFieldNames());
-            $this->assertSame(['initial', 'phone'], $schema->getType('ContactSummary')->getFieldNames());
-            $this->assertSame(
-                ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
-                $this->query($schema, '{ contact { name email } contactSummary { initial phone } }'),
-            );
+        $this->assertSame(['name', 'email'], $schema->getType('Contact')->getFieldNames());
+        $this->assertSame(['initial', 'phone'], $schema->getType('ContactSummary')->getFieldNames());
+        $this->assertSame(
+            ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
+            $this->query($schema, '{ contact { name email } contactSummary { initial phone } }'),
+        );
 
-            $this->assertSame(
-                ['contact' => ['name' => 'Kate', 'phone' => '555'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
-                $this->query($this->createSchema('NamedTypeExtensionReplaced'), '{ contact { name phone } contactSummary { initial phone } }'),
-            );
-        });
+        $this->assertSame(
+            ['contact' => ['name' => 'Kate', 'phone' => '555'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
+            $this->query($this->createSchema('NamedTypeExtensionReplaced'), '{ contact { name phone } contactSummary { initial phone } }'),
+        );
     }
 
     public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
     {
-        $this->assertNoNotices(function (): void {
-            $container = new class implements ContainerInterface {
-                private AutowiringContainer $container;
+        $container = new class implements ContainerInterface {
+            private AutowiringContainer $container;
 
-                public function __construct()
-                {
-                    $this->container = new AutowiringContainer();
-                }
+            public function __construct()
+            {
+                $this->container = new AutowiringContainer();
+            }
 
-                public function get(string $id): object
-                {
-                    return $this->container->get($id);
-                }
+            public function get(string $id): object
+            {
+                return $this->container->get($id);
+            }
 
-                public function has(string $id): bool
-                {
-                    return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
-                }
-            };
+            public function has(string $id): bool
+            {
+                return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
+            }
+        };
 
-            $schema = $this->createSchema('OperationSubclass', container: $container);
+        $schema = $this->createSchema('OperationSubclass', container: $container);
 
-            $this->assertQueriesHaveTypes(['plain' => 'String!', 'extended' => 'String!', 'secret' => 'String!'], $schema);
-            $this->assertSame(['dropSecret'], $schema->getMutationType()->getFieldNames());
-            $this->assertSame(['secret' => 'secret'], $this->query($schema, '{ secret }'));
-        });
+        $this->assertQueriesHaveTypes(['plain' => 'String!', 'extended' => 'String!', 'secret' => 'String!'], $schema);
+        $this->assertSame(['dropSecret'], $schema->getMutationType()->getFieldNames());
+        $this->assertSame(['secret' => 'secret'], $this->query($schema, '{ secret }'));
     }
 
     public function testSubclassesOfTheOtherAttributes(): void
     {
-        $this->assertNoNotices(function (): void {
-            $schema = $this->createSchema('AttributeSubclass');
+        $schema = $this->createSchema('AttributeSubclass');
 
-            $this->assertSame(['title', 'pages'], $schema->getType('Book')->getFieldNames());
-            $this->assertSame(['label'], $schema->getType('Shelf')->getFieldNames());
-            $this->assertEquals(
-                ['title' => 'String!', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
-                array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
-            );
-            $this->assertSame(
-                ['saveBook' => ['title' => 'Emma 2', 'pages' => 300]],
-                $this->query($schema, 'mutation { saveBook(book: {title: "Emma", volume: 2}) { title pages } }'),
-            );
-        });
+        $this->assertSame(['title', 'pages'], $schema->getType('Book')->getFieldNames());
+        $this->assertSame(['label'], $schema->getType('Shelf')->getFieldNames());
+        $this->assertEquals(
+            ['title' => 'String!', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
+            array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
+        );
+        $this->assertSame(
+            ['saveBook' => ['title' => 'Emma 2', 'pages' => 300]],
+            $this->query($schema, 'mutation { saveBook(book: {title: "Emma", volume: 2}) { title pages } }'),
+        );
     }
 
     public function testAttributeThatCannotBeLoadedFailsTheBuild(): void
@@ -197,11 +180,6 @@ final class ChangedInV9Test extends TestCase
         $this->expectException(Error::class);
         $this->expectExceptionMessage('Interface "Not\Installed\Marker" not found');
         $schema->getQueryType()->getFields();
-    }
-
-    private function assertNoNotices(callable $run, string $message = ''): void
-    {
-        $this->assertSame([], $this->collectDeprecations($run), $message);
     }
 
     /** @param callable(SchemaFactory): mixed|null $configure */

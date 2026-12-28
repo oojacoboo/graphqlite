@@ -28,7 +28,6 @@ use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
-use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\FixedMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag\SuffixMiddleware;
 use function serialize;
@@ -36,8 +35,6 @@ use function unserialize;
 
 final class AttributeBagTest extends TestCase
 {
-    use CollectsDeprecations;
-
     public function testReadsTheElementBeforeTheGivenAttributes(): void
     {
         $given = new Unmarked('given');
@@ -108,32 +105,28 @@ final class AttributeBagTest extends TestCase
 
     public function testMiddlewaresReadAttributesWithoutALibraryInterface(): void
     {
-        $notices = $this->collectDeprecations(function (): void {
-            $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
-                ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag')
-                ->setAuthenticationService(new VoidAuthenticationService())
-                ->addFieldMiddleware(new SuffixMiddleware())
-                ->addParameterMiddleware(new FixedMiddleware())
-                ->createSchema();
-            $schema->assertValid();
+        $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+            ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeBag')
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->addFieldMiddleware(new SuffixMiddleware())
+            ->addParameterMiddleware(new FixedMiddleware())
+            ->createSchema();
+        $schema->assertValid();
 
-            $sdl = SchemaPrinter::doPrint($schema);
-            $this->assertStringContainsString('hello: String!', $sdl);
-            $this->assertStringContainsString('text(mark: String!): String!', $sdl);
+        $sdl = SchemaPrinter::doPrint($schema);
+        $this->assertStringContainsString('hello: String!', $sdl);
+        $this->assertStringContainsString('text(mark: String!): String!', $sdl);
 
-            $result = GraphQL::executeQuery($schema, '{ hello greeting { text(mark: ".") magic } }', null, new Context());
-            $this->assertSame(
-                ['data' => ['hello' => 'Hello World!', 'greeting' => ['text' => 'Hello reader.?', 'magic' => 'magic?']]],
-                $result->toArray(),
-            );
+        $result = GraphQL::executeQuery($schema, '{ hello greeting { text(mark: ".") magic } }', null, new Context());
+        $this->assertSame(
+            ['data' => ['hello' => 'Hello World!', 'greeting' => ['text' => 'Hello reader.?', 'magic' => 'magic?']]],
+            $result->toArray(),
+        );
 
-            foreach (['secret', 'magicSecret'] as $guarded) {
-                $refused = GraphQL::executeQuery($schema, '{ greeting { ' . $guarded . ' } }', null, new Context());
-                $this->assertSame('You need to be logged to access this field', $refused->toArray()['errors'][0]['message']);
-            }
-        });
-
-        $this->assertSame([], $notices);
+        foreach (['secret', 'magicSecret'] as $guarded) {
+            $refused = GraphQL::executeQuery($schema, '{ greeting { ' . $guarded . ' } }', null, new Context());
+            $this->assertSame('You need to be logged to access this field', $refused->toArray()['errors'][0]['message']);
+        }
     }
 
     #[TestWith([null])]

@@ -136,14 +136,6 @@ description                   | *no*       | string        | Field description d
 [outputType](custom-types.mdx) | *no*       | string        | Forces the GraphQL output type of a query.
 [inputType](input-types.mdx)   | *no*       | string        | Forces the GraphQL input type of a query.
 
-## #[HideIfUnauthorized]
-
-This attribute is no longer supported. A field that carries it, or a `#[SourceField]` or `#[MagicField]` that lists it, is refused
-with an error when the field is built.
-
-Remove it: `#[Logged]`, `#[Right]` and `#[Security]` then refuse the request with an error. To leave a field out of the schema, see
-[hiding fields](authentication-authorization.mdx#hiding-fields--queries--mutations--subscriptions).
-
 ## #[HideParameter]
 
 Removes [an argument from the GraphQL schema](input-types.mdx#ignoring-some-parameters).

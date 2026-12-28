@@ -26,9 +26,6 @@ use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\BrokenController;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenController;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\HiddenInput;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden\SourceFieldType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\MalformedInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\ArchiveController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\BaseController;
@@ -266,25 +263,6 @@ final class AccessTest extends TestCase
         $schema = $this->createSchema(true, true, [$controller::class], new AutowiringContainer([$controller::class => $controller]));
 
         $this->assertRefused('#[Logged] on class class@anonymous in ' . __FILE__, static fn () => GraphQL::executeQuery($schema, '{ email }'));
-    }
-
-    #[TestWith(['{ logged }', 'Field "logged" (' . HiddenController::class . '::logged())'])]
-    #[TestWith(['{ security }', 'Field "security" (' . HiddenController::class . '::security())'])]
-    #[TestWith(['{ alone }', 'Field "alone" (' . HiddenController::class . '::alone())'])]
-    #[TestWith(['{ sourceField { secret } }', 'Field "secret" (' . SourceFieldType::class . '::getSecret())'])]
-    #[TestWith(['{ write(input: {secret: "a"}) }', 'Field "secret" (' . HiddenInput::class . '::secret)'])]
-    public function testHideIfUnauthorizedIsRefused(string $query, string $message): void
-    {
-        $message .= ' has #[HideIfUnauthorized], which no longer exists.';
-        $schema = $this->createSchema(true, true, [
-            HiddenController::class,
-            HiddenInput::class,
-            SourceFieldType::class,
-        ]);
-
-        $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query));
-        $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query), 'second request');
-        $this->assertSame(['open' => 'open'], GraphQL::executeQuery($schema, '{ open }')->toArray()['data']);
     }
 
     private function assertRefused(string $message, callable $execute, string $request = 'first request'): void

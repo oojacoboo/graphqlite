@@ -7,8 +7,6 @@ namespace TheCodingMachine\GraphQLite\Security;
 use Closure;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
-use TheCodingMachine\GraphQLite\Attributes\Exceptions\MisplacedAccessAttributeException;
-use TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
@@ -49,16 +47,11 @@ final class AccessCheck
      * @return (Closure(object|null $source, array<int|string, mixed> $arguments): (Logged|Right|Security|null))|null
      *     Null when the field carries none of the three
      *
-     * @throws MisplacedAccessAttributeException for a #[HideIfUnauthorized].
      * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
      */
     public function forField(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure|null
     {
         $attributes = $descriptor->getAttributes();
-        if ($attributes->all(HideIfUnauthorized::class) !== []) {
-            throw MisplacedAccessAttributeException::hideIfUnauthorized($descriptor);
-        }
-
         $logged = $attributes->get(Logged::class);
         $rights = $attributes->all(Right::class);
         $securities = $attributes->all(Security::class);

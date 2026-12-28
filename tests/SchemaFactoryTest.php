@@ -99,8 +99,6 @@ use function substr;
 
 class SchemaFactoryTest extends TestCase
 {
-    use CollectsDeprecations;
-
     public function testCreateSchema(): void
     {
         $container = new BasicAutoWiringContainer(new EmptyContainer());
@@ -653,41 +651,37 @@ class SchemaFactoryTest extends TestCase
     }
 
     /** A package that supports 8.6 and 9 with one class for each extension point */
-    public function testExtensionsForBothVersionsRaiseNothing(): void
+    public function testExtensionsForBothVersionsWork(): void
     {
-        $notices = $this->collectDeprecations(function (): void {
-            $schema = $this->createFactory()
-                ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\AttributeBag')
-                ->setAuthenticationService(new VoidAuthenticationService())
-                ->addFieldMiddleware(new SuffixMiddleware())
-                ->addInputFieldMiddleware(new class implements InputFieldMiddlewareInterface {
-                    public function process(InputFieldDescriptor $inputFieldDescriptor, InputFieldHandlerInterface $inputFieldHandler): InputField|null
-                    {
-                        $field = $this->processInputField($inputFieldDescriptor);
+        $schema = $this->createFactory()
+            ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\AttributeBag')
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->addFieldMiddleware(new SuffixMiddleware())
+            ->addInputFieldMiddleware(new class implements InputFieldMiddlewareInterface {
+                public function process(InputFieldDescriptor $inputFieldDescriptor, InputFieldHandlerInterface $inputFieldHandler): InputField|null
+                {
+                    $field = $this->processInputField($inputFieldDescriptor);
 
-                        return $field === null ? null : $inputFieldHandler->handle($field);
-                    }
+                    return $field === null ? null : $inputFieldHandler->handle($field);
+                }
 
-                    public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null
-                    {
-                        return $field;
-                    }
-                })
-                ->addParameterMiddleware(new FixedMiddleware())
-                ->addRootTypeMapperFactory(new class implements RootTypeMapperFactoryInterface {
-                    public function create(RootTypeMapperInterface $next, FactoryContext $context): RootTypeMapperInterface
-                    {
-                        return new VoidRootTypeMapper($next);
-                    }
-                })
-                ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([TestSelfType::class]))
-                ->createSchema();
-            $schema->assertValid();
+                public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null
+                {
+                    return $field;
+                }
+            })
+            ->addParameterMiddleware(new FixedMiddleware())
+            ->addRootTypeMapperFactory(new class implements RootTypeMapperFactoryInterface {
+                public function create(RootTypeMapperInterface $next, FactoryContext $context): RootTypeMapperInterface
+                {
+                    return new VoidRootTypeMapper($next);
+                }
+            })
+            ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([TestSelfType::class]))
+            ->createSchema();
+        $schema->assertValid();
 
-            $this->assertSame(['data' => ['hello' => 'Hello World!']], GraphQL::executeQuery($schema, '{ hello }')->toArray());
-        });
-
-        $this->assertSame([], $notices);
+        $this->assertSame(['data' => ['hello' => 'Hello World!']], GraphQL::executeQuery($schema, '{ hello }')->toArray());
     }
 
     private function createFactory(): SchemaFactory

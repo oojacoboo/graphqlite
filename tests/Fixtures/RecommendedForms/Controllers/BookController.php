@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Controllers;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Controllers;
 
 use TheCodingMachine\GraphQLite\Attributes\InjectUser;
 use TheCodingMachine\GraphQLite\Attributes\Mutation;
 use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Attributes\Subscription;
 use TheCodingMachine\GraphQLite\Attributes\UseInputType;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Book;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\BookFilter;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\BookReference;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Genre;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Publication;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Shelf;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\UpdateBookInput;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\User;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Book;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\BookFilter;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\BookReference;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Genre;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Publication;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Shelf;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\UpdateBookInput;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\User;
 
 class BookController
 {

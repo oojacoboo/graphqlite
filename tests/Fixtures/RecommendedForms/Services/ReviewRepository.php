@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Services;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Services;
 
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Book;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Book;
 
 class ReviewRepository
 {

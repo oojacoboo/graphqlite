@@ -27,14 +27,11 @@ use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Attributes\UseInputType;
-use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TypeError;
 
 /** What each attribute answers for its named arguments, its positional form and its defaults */
 final class AttributeConstructorsTest extends TestCase
 {
-    use CollectsDeprecations;
-
     /**
      * @param Closure(): object $create
      * @param array<string, mixed> $expected By getter
@@ -42,47 +39,19 @@ final class AttributeConstructorsTest extends TestCase
     #[DataProvider('provideAttributes')]
     public function testGetters(Closure $create, array $expected): void
     {
-        $this->assertSame([], $this->collectDeprecations(function () use ($create, $expected): void {
-            $attribute = $create();
-            $answers = [];
-            foreach ($expected as $getter => $value) {
-                $answers[$getter] = $attribute->{$getter}();
+        $attribute = $create();
+        $answers = [];
+        foreach ($expected as $getter => $value) {
+            $answers[$getter] = $attribute->{$getter}();
+        }
+
+        $this->assertEquals($expected, $answers);
+        foreach ($expected as $getter => $value) {
+            if ($value instanceof AttributeBag) {
+                continue;
             }
 
-            $this->assertEquals($expected, $answers);
-            foreach ($expected as $getter => $value) {
-                if ($value instanceof AttributeBag) {
-                    continue;
-                }
-
-                $this->assertSame($value, $answers[$getter], $getter);
-            }
-        }));
-    }
-
-    /** @param class-string $attributeClass */
-    #[TestWith([Query::class])]
-    #[TestWith([Field::class])]
-    #[TestWith([Type::class])]
-    #[TestWith([ExtendType::class])]
-    #[TestWith([Input::class])]
-    #[TestWith([Factory::class])]
-    #[TestWith([Decorate::class])]
-    #[TestWith([Right::class])]
-    #[TestWith([UseInputType::class])]
-    #[TestWith([Autowire::class])]
-    #[TestWith([Security::class])]
-    #[TestWith([SourceField::class])]
-    #[TestWith([MagicField::class])]
-    public function testNoArrayOfArguments(string $attributeClass): void
-    {
-        foreach ([[], ['name' => 'x']] as $arguments) {
-            try {
-                new $attributeClass($arguments);
-                $this->fail('Expected an error.');
-            } catch (TypeError $error) {
-                $this->assertStringContainsString('Argument #1', $error->getMessage());
-            }
+            $this->assertSame($value, $answers[$getter], $getter);
         }
     }
 

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Types;
+namespace TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Types;
 
 use TheCodingMachine\GraphQLite\Attributes\Autowire;
 use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 use TheCodingMachine\GraphQLite\Attributes\Field;
 use TheCodingMachine\GraphQLite\Attributes\Prefetch;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\Book;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Services\ReviewRepository;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Models\Book;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\RecommendedForms\Services\ReviewRepository;
 
 #[ExtendType(class: Book::class)]
 class BookExtension

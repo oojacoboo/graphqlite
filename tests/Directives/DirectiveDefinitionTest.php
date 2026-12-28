@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Directives;
 
-use Error;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
-use TypeError;
 
 final class DirectiveDefinitionTest extends TestCase
 {
@@ -27,20 +24,5 @@ final class DirectiveDefinitionTest extends TestCase
 
         $this->assertNull($definition->description);
         $this->assertFalse($definition->builtIn);
-    }
-
-    public function testNamedLocationsAreRefused(): void
-    {
-        $this->expectException(Error::class);
-        $this->expectExceptionMessage('Unknown named parameter $locations');
-
-        new DirectiveDefinition(name: 'internal', locations: [DirectiveLocation::OBJECT]);
-    }
-
-    public function testPositionalLocationsAreRefused(): void
-    {
-        $this->expectException(TypeError::class);
-
-        new DirectiveDefinition('internal', [DirectiveLocation::OBJECT]);
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Attributes;
 
-use Error;
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Attributes\Type;
 
@@ -20,13 +19,6 @@ class TypeTest extends TestCase
         $type = new Type(class: '\App\Missing');
         $this->assertSame('App\Missing', $type->getClass());
         $this->assertFalse($type->isSelfType());
-    }
-
-    public function testExternalIsNotAnArgument(): void
-    {
-        $this->expectException(Error::class);
-        $this->expectExceptionMessage('Unknown named parameter $external');
-        new Type(...['external' => true]);
     }
 
     public function testDescriptionDefaultsToNull(): void

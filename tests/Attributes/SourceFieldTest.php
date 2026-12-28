@@ -97,7 +97,6 @@ class SourceFieldTest extends TestCase
         yield 'class name after an attribute' => [[new Logged(), Right::class], 'objects, such as new Logged(); string given.'];
         yield 'null first' => [[null, new Logged()], 'objects, such as new Logged(); null given.'];
         yield 'string keys' => [['access' => new Logged(), 'logged' => true], 'objects, such as new Logged(); bool given.'];
-        yield 'the old key for attributes' => [['annotations' => [new Logged()]], 'objects, such as new Logged(); array given.'];
         yield 'attribute of a parameter' => [[new Logged(), new HideParameter()], 'attributes of the field, and ' . HideParameter::class . ' is for a parameter.'];
         yield 'attribute of a parameter under a key' => [['x' => new HideParameter()], 'attributes of the field, and ' . HideParameter::class . ' is for a parameter.'];
         yield 'attribute of a property or a parameter' => [

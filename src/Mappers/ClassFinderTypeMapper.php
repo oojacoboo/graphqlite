@@ -170,7 +170,6 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         try {
             return $this->typeExtensions = $this->classFinderComputedCache->compute(
                 $this->classFinder,
-                // Not a key of 8.x, whose entries mean something else, so that an extension that guards a field could be lost
                 'typeExtensions',
                 static function (ReflectionClass $refClass): GlobExtendAttributesCache|null {
                     // Enum's are not types

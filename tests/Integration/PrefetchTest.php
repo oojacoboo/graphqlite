@@ -146,18 +146,6 @@ final class PrefetchTest extends TestCase
         }
     }
 
-    public function testASubclassOfContextCanCallItsParentConstructor(): void
-    {
-        $context = new class ('en') extends Context {
-            public function __construct(public readonly string $locale)
-            {
-                parent::__construct();
-            }
-        };
-
-        $this->assertData([['plays' => 1]], '{ tracks { plays } }', [new Track('first')], $context);
-    }
-
     /**
      * @param list<array<string, mixed>> $expected
      * @param list<Track> $tracks
