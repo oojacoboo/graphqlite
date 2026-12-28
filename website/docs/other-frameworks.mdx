@@ -177,6 +177,10 @@ $factory->addNamespace('App')
 $schema = $factory->createSchema();
 ```
 
+With autoloading, `kcs/class-finder` 0.7 or later, which needs PHP 8.4, loads only the classes of the namespaces you
+added and the classes they depend on. An earlier version, and `include_once` with any version, loads every class it
+finds under the Composer prefixes that begin with the first segment of those namespaces.
+
 ## Minimal example
 
 The smallest working example using no framework is:
