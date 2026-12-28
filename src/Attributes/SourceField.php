@@ -8,7 +8,6 @@ use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\AttributeReader;
 
-use function class_alias;
 use function get_debug_type;
 use function is_object;
 use function sprintf;
@@ -145,5 +144,3 @@ class SourceField
         return $objects;
     }
 }
-
-class_alias(SourceField::class, 'TheCodingMachine\GraphQLite\Annotations\SourceField');

@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 /**
  * Methods with this attribute are decorating an input type when the input type is resolved.
  * This is meant to be used only when the input type is provided by a third-party library and you want to modify it.
@@ -24,5 +22,3 @@ class Decorate
         return $this->inputTypeName;
     }
 }
-
-class_alias(Decorate::class, 'TheCodingMachine\GraphQLite\Annotations\Decorate');

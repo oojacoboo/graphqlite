@@ -145,7 +145,7 @@ are reported in the same way.
 ### New forms that work in 8.6
 
 - The attributes have a second name in the `TheCodingMachine\GraphQLite\Attributes` namespace, such as `Attributes\Query`. Both
-  names are the same class. [How to change them all at once](#the-attributes-namespace).
+  names are the same class, and GraphQLite 9 keeps only this one. [How to change them all at once](#the-attributes-namespace).
 - `#[SourceField]` and `#[MagicField]` take their attributes in `attributes:`, and `#[SourceField]` takes those of a parameter in
   `parameterAttributes:`. See [external type declaration](external-type-declaration.mdx#authentication-and-authorization).
 - Your own attributes need no GraphQLite interface when you read them with `getAttributes()` on a field descriptor, which
@@ -199,18 +199,23 @@ A package that supports both versions requires `^8.6 || ^9.0`.
 
 ### The Attributes namespace
 
-The attributes move from `TheCodingMachine\GraphQLite\Annotations` to `TheCodingMachine\GraphQLite\Attributes`. You can change the
-name on 8.6. The old names still work in GraphQLite 9 and are removed in GraphQLite 10.
+The attributes move from `TheCodingMachine\GraphQLite\Annotations` to `TheCodingMachine\GraphQLite\Attributes`. Both names work on
+8.6, where they are the same class. GraphQLite 9 has only the new names, so change them while you are on 8.6.
 
-GraphQLite 9 raises a notice when it reads an attribute with an old name: once for each name, with the first place it was found, so
-search your code for the others. An old name in a type hint, a `catch`, a `getAttributes()` call or the list of a `#[SourceField]`
-raises none. PHP skips an attribute whose class does not exist, so GraphQLite 10 will have to refuse every attribute with an old name.
-Otherwise an old `#[Security]` would be skipped without an error, and its field left open.
+8.6 raises a notice when it reads an attribute with an old name: once for each name, with the first place it was found, so search
+your code for the others. An old name in a type hint, a `catch`, a `getAttributes()` call or the list of a `#[SourceField]` raises
+none.
+
+PHP skips an attribute whose class does not exist, so in 9 an old `#[Security]` would be skipped without an error, and its field
+left open. GraphQLite 9 therefore throws `OldAttributeNameException` when a class, method, property, parameter or enum case that it
+reads has an attribute with an old name. Nothing reports the other places: in 9 a `catch`, an `instanceof` or a `getAttributes()`
+call with an old name matches nothing, a type hint accepts nothing, and `new Annotations\Logged()` in the list of a
+`#[SourceField]` fails with "Class not found".
 
 :::caution
 
 First look for code of your own that reads GraphQLite's attributes, such as `$method->getAttributes(Mutation::class)`. PHP
-compares the name as it is written, so this finds nothing where the attribute was written under the other name. If the answer
+compares the name as it is written, so on 8.6 this finds nothing where the attribute was written under the other name. If the answer
 decides about access, a request can get through. Change it to one of these, which find both names and subclasses:
 
 ```php
@@ -228,19 +233,21 @@ grep -rl 'TheCodingMachine\\GraphQLite\\Annotations' src tests \
     | xargs perl -pi -e 's/TheCodingMachine\\GraphQLite\\Annotations(?!\s*[;,]|\\(MiddlewareAnnotation|ParameterAnnotation|SourceFieldInterface|TypeInterface|Exceptions\\Incompatible))/TheCodingMachine\\GraphQLite\\Attributes/g'
 ```
 
-- The command leaves an import of the namespace without an alias, `use TheCodingMachine\GraphQLite\Annotations;`. Change that import
-  and every `Annotations\...` in the file together: PHP ignores an attribute whose class does not exist, so a field that keeps
-  `#[Annotations\Logged]` loses its check without an error.
+- The command leaves an import of the namespace without an alias, `use TheCodingMachine\GraphQLite\Annotations;`. Change it to
+  `use TheCodingMachine\GraphQLite\Attributes as Annotations;`, or change the import and every `Annotations\...` in the file
+  together. On 8.6 PHP ignores an attribute whose class does not exist, so a field that keeps `#[Annotations\Logged]` below a
+  changed import loses its check without an error. GraphQLite 9 refuses that attribute too.
 - The command leaves out the interfaces and classes that have no name in the new namespace. The table for extension authors says
   what replaces them. If one of them is in a grouped `use`, split that line first.
 - Two exceptions also have a new short name, which you change by hand: `TooManyAnnotationsException` becomes
-  `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`.
+  `TooManyAttributesException`, and `MissingAnnotationException` becomes `MissingAttributeException`. The command gives the first
+  one its new namespace only, and a `catch` of a name that does not exist never matches, so search for both names.
 - Names in strings with doubled backslashes are not found.
 - Names below an import of a parent namespace are not found either: `use TheCodingMachine\GraphQLite\{Annotations\Query};`, or
   `#[G\Annotations\Query]` after `use TheCodingMachine\GraphQLite as G;`. Search for `Annotations` afterwards and change those
   by hand.
-- After preloading with `opcache_compile_file()`, `instanceof`, type hints and `catch` only know the old names (on 8.6 the new
-  ones) once a `SchemaFactory` was constructed.
+- On 8.6, after preloading with `opcache_compile_file()`, `instanceof`, type hints and `catch` only know the new names once a
+  `SchemaFactory` was constructed.
 
 ### Impl types that leave the schema
 
@@ -339,7 +346,7 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | none | `#[FailWith('a', 'b')]` answers `'b'` | `#[FailWith(value: 'b')]`. In 9 the second argument is ignored and the answer is `'a'`. |
 | notice | `#[Factory(['name' => 'X'])]` | `#[Factory(name: 'X', default: false)]`. Without `default: false` it becomes the default factory of its class. |
 | notice | `#[MagicField(name: 'x', phpType: 'int', annotations: [...])]` | `attributes: [...]`. **Requires `^8.6`: version 8.5 ignores it and the field is public.** |
-| new | `use TheCodingMachine\GraphQLite\Annotations\Query;` | `use TheCodingMachine\GraphQLite\Attributes\Query;`. The old name raises a notice in 9 and is removed in 10. |
+| notice | `use TheCodingMachine\GraphQLite\Annotations\Query;` | `use TheCodingMachine\GraphQLite\Attributes\Query;`. In 9 the old name does not exist, and [an attribute written with it is refused](#the-attributes-namespace). |
 | none | Error messages that say "annotation" or `@Type` | In 9 "attribute" and `#[Type]`; match on the exception class |
 | none | `$method->getAttributes(Mutation::class)` | `$method->getAttributes(Mutation::class, ReflectionAttribute::IS_INSTANCEOF)` or `AttributeReader::first($method, Mutation::class)`. [Change it before the imports](#the-attributes-namespace). |
 
@@ -435,8 +442,8 @@ A form in the "After" column works on 8.6 as well, unless the row says "In 9".
 | tag | `DirectiveLocation::QUERY`, `$location->isExecutable()` | `GraphQL\Language\DirectiveLocation::QUERY` of webonyx. In 9 remove the call to `isExecutable()`: no location left in the enum is executable. |
 | none | The locations of a directive print in the order written | In 9 they print in a fixed order, as they do on 8.6 without `locations:`. Print stored schemas again. |
 | none | A directive whose `#[Attribute]` targets do not cover its locations is refused when the schema is built | In 9 PHP refuses it where it is used; nothing to change |
-| none | `$attribute::class` and `$reflectionClass->getName()` give the name in `Annotations` | In 9 the name in `Attributes`, whichever one was written. Use `instanceof` or `is_a()`, or compare with `Query::class` after you changed the imports. |
-| new | `MissingAnnotationException`, `Annotations\TooManyAnnotationsException` | `MissingAttributeException`, `Attributes\TooManyAttributesException` |
+| none | `$attribute::class` and `$reflectionClass->getName()` give the name in `Annotations` | In 9 the name in `Attributes`. Use `instanceof` or `is_a()`, or compare with `Query::class` after you changed the imports. |
+| new | `MissingAnnotationException`, `Annotations\TooManyAnnotationsException` | `MissingAttributeException`, `Attributes\TooManyAttributesException`. In 9 the old names do not exist, and a `catch` of one never matches. |
 
 ### Hand wiring: building the services without SchemaFactory
 

@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Field extends AbstractGraphQLElement
 {
@@ -38,5 +36,3 @@ class Field extends AbstractGraphQLElement
         return $this->inputType;
     }
 }
-
-class_alias(Field::class, 'TheCodingMachine\GraphQLite\Annotations\Field');

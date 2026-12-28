@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
 class Cost
 {
@@ -23,5 +21,3 @@ class Cost
     ) {
     }
 }
-
-class_alias(Cost::class, 'TheCodingMachine\GraphQLite\Annotations\Cost');

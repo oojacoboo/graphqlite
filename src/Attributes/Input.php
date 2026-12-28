@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 /**
  * Put on a class to use it as a GraphQL input type.
  */
@@ -49,5 +47,3 @@ class Input
         return $this->description;
     }
 }
-
-class_alias(Input::class, 'TheCodingMachine\GraphQLite\Annotations\Input');

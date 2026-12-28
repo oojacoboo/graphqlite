@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite;
 
 use RuntimeException;
 
-use function class_alias;
-
 class MissingAttributeException extends RuntimeException
 {
     public static function missingTypeExceptionToUseSourceField(): self
@@ -25,5 +23,3 @@ class MissingAttributeException extends RuntimeException
         return new self('Expected an #[ExtendType] attribute.');
     }
 }
-
-class_alias(MissingAttributeException::class, 'TheCodingMachine\GraphQLite\MissingAnnotationException');

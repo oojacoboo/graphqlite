@@ -72,9 +72,6 @@ use function array_reverse;
 use function array_unshift;
 use function array_walk_recursive;
 use function assert;
-use function class_alias;
-use function class_exists;
-use function get_cfg_var;
 use function implode;
 use function is_object;
 use function md5;
@@ -89,37 +86,6 @@ use function substr;
  */
 class SchemaFactory
 {
-    /** What has the same name in the Attributes and the old Annotations namespace */
-    private const array ATTRIBUTES = [
-        'AbstractGraphQLElement',
-        'Autowire',
-        'Cost',
-        'Decorate',
-        'EnumValue',
-        'ExtendType',
-        'Factory',
-        'FailWith',
-        'Field',
-        'HideIfUnauthorized',
-        'HideParameter',
-        'InjectUser',
-        'Input',
-        'Logged',
-        'MagicField',
-        'Mutation',
-        'Prefetch',
-        'Query',
-        'Right',
-        'Security',
-        'SourceField',
-        'Subscription',
-        'Type',
-        'UseInputType',
-        'Exceptions\ClassNotFoundException',
-        'Exceptions\DuplicateDescriptionOnTypeException',
-        'Exceptions\InvalidParameterException',
-    ];
-
     /** @var array<int,string> */
     private array $namespaces = [];
 
@@ -180,31 +146,6 @@ class SchemaFactory
         private readonly CacheInterface $cache,
         private readonly ContainerInterface $container,
     ) {
-        self::declareOldNames();
-    }
-
-    /** opcache preloading can declare a class without running its file, which is what gives the class its old name */
-    private static function declareOldNames(): void
-    {
-        if (! get_cfg_var('opcache.preload')) {
-            return;
-        }
-
-        $names = [
-            'MissingAnnotationException' => 'MissingAttributeException',
-            'Annotations\TooManyAnnotationsException' => 'Attributes\TooManyAttributesException',
-        ];
-        foreach (self::ATTRIBUTES as $name) {
-            $names['Annotations\\' . $name] = 'Attributes\\' . $name;
-        }
-
-        foreach ($names as $oldName => $newName) {
-            if (! class_exists(__NAMESPACE__ . '\\' . $newName, false) || class_exists(__NAMESPACE__ . '\\' . $oldName, false)) {
-                continue;
-            }
-
-            class_alias(__NAMESPACE__ . '\\' . $newName, __NAMESPACE__ . '\\' . $oldName);
-        }
     }
 
     /**

@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 /**
  * Use this attribute to force using a specific input type for an input argument.
  */
@@ -23,5 +21,3 @@ class UseInputType
         return $this->inputType;
     }
 }
-
-class_alias(UseInputType::class, 'TheCodingMachine\GraphQLite\Annotations\UseInputType');

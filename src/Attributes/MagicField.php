@@ -7,8 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 use BadMethodCallException;
 
-use function class_alias;
-
 /**
  * A field read through the magic method __get() of the source object
  */
@@ -47,5 +45,3 @@ class MagicField extends SourceField
         return true;
     }
 }
-
-class_alias(MagicField::class, 'TheCodingMachine\GraphQLite\Annotations\MagicField');

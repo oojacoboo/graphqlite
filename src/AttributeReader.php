@@ -11,26 +11,23 @@ use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 
 use function array_map;
 use function class_exists;
-use function sprintf;
-use function str_starts_with;
-use function strlen;
-use function substr;
+use function preg_match;
+use function stripos;
 
-/** Reads PHP attributes, matching subclasses and aliased names */
+/** Reads PHP attributes, matching subclasses */
 final class AttributeReader
 {
-    /** GraphQLite 10 must refuse these names: without its class, PHP would skip an old #[Security] without an error */
-    private const string OLD_NAMESPACE = __NAMESPACE__ . '\\Annotations\\';
-
     /**
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      * @param class-string<T> $attributeClass
      *
      * @return list<T>
+     *
+     * @throws OldAttributeNameException
      *
      * @template T of object
      * @template C of object
@@ -39,8 +36,10 @@ final class AttributeReader
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
         string $attributeClass,
     ): array {
+        self::refuseOldNames($element);
+
         return array_map(
-            static fn (ReflectionAttribute $attribute): object => self::build($attribute, $element),
+            static fn (ReflectionAttribute $attribute): object => $attribute->newInstance(),
             $element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF),
         );
     }
@@ -53,6 +52,8 @@ final class AttributeReader
      *
      * @return T|null
      *
+     * @throws OldAttributeNameException
+     *
      * @template T of object
      * @template C of object
      */
@@ -60,60 +61,53 @@ final class AttributeReader
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
         string $attributeClass,
     ): object|null {
-        $attribute = $element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
+        self::refuseOldNames($element);
 
-        return $attribute === null ? null : self::build($attribute, $element);
+        return ($element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null)?->newInstance();
     }
 
     /**
-     * Builds an attribute, and raises a notice when it is written with its old name
+     * Refuses an attribute of the element that is written with its name of GraphQLite 8
+     *
+     * PHP skips an attribute whose class does not exist, so an old #[Security] would leave its field open without an error.
      *
      * @internal
      *
-     * @param ReflectionAttribute<T> $attribute
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      *
-     * @return T
+     * @throws OldAttributeNameException
      *
-     * @template T of object
      * @template C of object
      */
-    public static function build(
-        ReflectionAttribute $attribute,
+    public static function refuseOldNames(
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
-    ): object {
-        $name = $attribute->getName();
-        if (str_starts_with($name, self::OLD_NAMESPACE)) {
-            Deprecation::once(sprintf(
-                '#[%s] on %s: this name is deprecated and will be removed in GraphQLite 10. Use %s, the same class.',
-                $name,
-                self::describe($element),
-                __NAMESPACE__ . '\\Attributes\\' . substr($name, strlen(self::OLD_NAMESPACE)),
-            ), $name);
+    ): void {
+        foreach ($element->getAttributes() as $attribute) {
+            $newName = self::findNewName($attribute->getName());
+            if ($newName !== null) {
+                throw OldAttributeNameException::on($attribute->getName(), $newName, $element);
+            }
         }
-
-        return $attribute->newInstance();
     }
 
     /**
-     * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     * The name in the Attributes namespace of an attribute that PHP would skip, as its class in an Annotations namespace is gone
      *
-     * @template C of object
+     * That is GraphQLite 8's namespace, or the one `#[Annotations\Logged]` resolves to below an import that was renamed or removed.
+     *
+     * @internal
+     *
+     * @return class-string<object>|null
      */
-    private static function describe(ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element): string
+    public static function findNewName(string $attributeName): string|null
     {
-        if ($element instanceof ReflectionClass) {
-            return $element->getName();
+        if (stripos($attributeName, 'Annotations\\') === false || preg_match('/(?:^|\\\\)Annotations\\\\(\w+)$/i', $attributeName, $match) !== 1) {
+            return null;
         }
 
-        $member = $element->getDeclaringClass()?->getName() . '::';
+        $newName = __NAMESPACE__ . '\\Attributes\\' . $match[1];
 
-        return match (true) {
-            $element instanceof ReflectionMethod => $member . $element->getName() . '()',
-            $element instanceof ReflectionProperty => $member . '$' . $element->getName(),
-            $element instanceof ReflectionParameter => $member . $element->getDeclaringFunction()->getName() . '($' . $element->getName() . ')',
-            default => $member . $element->getName(),
-        };
+        return class_exists($newName) && ! class_exists($attributeName) ? $newName : null;
     }
 
     /**

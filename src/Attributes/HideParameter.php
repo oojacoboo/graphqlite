@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 /**
  * Use this attribute to tell GraphQLite to ignore a parameter and not expose it as an input parameter.
  * This is only possible if the parameter has a default value.
@@ -16,5 +14,3 @@ use function class_alias;
 class HideParameter
 {
 }
-
-class_alias(HideParameter::class, 'TheCodingMachine\GraphQLite\Annotations\HideParameter');

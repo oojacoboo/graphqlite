@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Attributes;
 
-use function class_alias;
-
 /**
  * Shared base for every attribute that declares an invokable GraphQL schema element with a
  * return type: {@see Query}, {@see Mutation}, {@see Subscription}, and {@see Field}. Each of
@@ -51,5 +49,3 @@ abstract class AbstractGraphQLElement
         return $this->description;
     }
 }
-
-class_alias(AbstractGraphQLElement::class, 'TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement');

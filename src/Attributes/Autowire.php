@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 /**
  * Use this attribute to autowire a service from the container into a given parameter of a field/query/mutation.
  */
@@ -23,5 +21,3 @@ class Autowire
         return $this->identifier;
     }
 }
-
-class_alias(Autowire::class, 'TheCodingMachine\GraphQLite\Annotations\Autowire');

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Access\Hidden;
 
-use TheCodingMachine\GraphQLite\Annotations;
 use TheCodingMachine\GraphQLite\Attributes\HideIfUnauthorized;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Query;
@@ -38,13 +37,6 @@ class HiddenController
     #[Query]
     #[HideIfUnauthorized]
     public function alone(): string
-    {
-        return 'secret';
-    }
-
-    #[Query]
-    #[Annotations\HideIfUnauthorized]
-    public function oldName(): string
     {
         return 'secret';
     }

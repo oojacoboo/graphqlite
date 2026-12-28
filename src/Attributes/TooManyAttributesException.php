@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use LogicException;
 
-use function class_alias;
-
 class TooManyAttributesException extends LogicException
 {
     public static function forClass(string $className): self
@@ -15,5 +13,3 @@ class TooManyAttributesException extends LogicException
         return new self('Expected at most one #[' . $className . '] attribute');
     }
 }
-
-class_alias(TooManyAttributesException::class, 'TheCodingMachine\GraphQLite\Annotations\TooManyAnnotationsException');

@@ -504,6 +504,7 @@ class FieldsBuilder
             $this->refuseAccessAttributesOnClass($parent);
         }
 
+        AttributeReader::refuseOldNames($refClass);
         foreach ([Security::class, Logged::class, Right::class] as $accessAttribute) {
             foreach ($refClass->getAttributes($accessAttribute, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
                 if (! self::isAllowedOnClasses($attribute->getName())) {
@@ -953,6 +954,8 @@ class FieldsBuilder
 
         $args = [];
         foreach ($refParameters as $parameter) {
+            // A parameter middleware may answer without asking for an attribute, which is when the bag reads them
+            AttributeReader::refuseOldNames($parameter);
             $name = $parameter->getName();
             $args[$name] = $this->parameterMapper->mapParameter(
                 $parameter,

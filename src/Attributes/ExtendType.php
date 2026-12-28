@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 use BadMethodCallException;
 
-use function class_alias;
 use function ltrim;
 
 /**
@@ -61,5 +60,3 @@ class ExtendType
         return $this->description;
     }
 }
-
-class_alias(ExtendType::class, 'TheCodingMachine\GraphQLite\Annotations\ExtendType');

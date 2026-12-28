@@ -6,8 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
-
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class Prefetch
 {
@@ -24,5 +22,3 @@ class Prefetch
     {
     }
 }
-
-class_alias(Prefetch::class, 'TheCodingMachine\GraphQLite\Annotations\Prefetch');

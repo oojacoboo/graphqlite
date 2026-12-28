@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes\Exceptions;
 
 use BadMethodCallException;
 
-use function class_alias;
 use function implode;
 
 /**
@@ -37,5 +36,3 @@ class DuplicateDescriptionOnTypeException extends BadMethodCallException
         );
     }
 }
-
-class_alias(DuplicateDescriptionOnTypeException::class, 'TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTypeException');

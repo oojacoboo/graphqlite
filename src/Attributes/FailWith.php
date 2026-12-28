@@ -8,7 +8,6 @@ use Attribute;
 use BadMethodCallException;
 
 use function array_keys;
-use function class_alias;
 use function func_num_args;
 use function is_array;
 
@@ -32,5 +31,3 @@ class FailWith
         return $this->value;
     }
 }
-
-class_alias(FailWith::class, 'TheCodingMachine\GraphQLite\Annotations\FailWith');

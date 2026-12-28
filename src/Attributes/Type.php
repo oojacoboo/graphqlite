@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 
 use Attribute;
 
-use function class_alias;
 use function ltrim;
 
 /**
@@ -80,5 +79,3 @@ class Type
         return $this->description;
     }
 }
-
-class_alias(Type::class, 'TheCodingMachine\GraphQLite\Annotations\Type');

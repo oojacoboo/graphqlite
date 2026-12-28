@@ -9,6 +9,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 
 use function assert;
 use function class_exists;
@@ -42,7 +43,7 @@ final class AttributeBag
      */
     public function all(string $attributeClass): array
     {
-        // Neither is_a() nor instanceof loads the class, whose name may be an alias that does not exist until then
+        // Asking for a class that does not exist is a mistake, and is_a() would only answer that nothing has it
         if (! class_exists($attributeClass) && ! interface_exists($attributeClass)) {
             throw new Error(sprintf('Class "%s" not found', $attributeClass));
         }
@@ -51,11 +52,16 @@ final class AttributeBag
         $found = [];
         if ($this->element !== null) {
             foreach ($this->element->getAttributes() as $position => $attribute) {
+                $newName = AttributeReader::findNewName($attribute->getName());
+                if ($newName !== null) {
+                    throw OldAttributeNameException::on($attribute->getName(), $newName, $this->element);
+                }
+
                 if (! is_a($attribute->getName(), $attributeClass, true)) {
                     continue;
                 }
 
-                $built = $this->built[$position] ??= AttributeReader::build($attribute, $this->element);
+                $built = $this->built[$position] ??= $attribute->newInstance();
                 assert($built instanceof $attributeClass);
                 $found[] = $built;
             }

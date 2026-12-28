@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
-
 use function restore_error_handler;
 use function set_error_handler;
 use function str_contains;
@@ -16,7 +14,7 @@ use const E_USER_DEPRECATED;
 trait CollectsDeprecations
 {
     /**
-     * Returns the notices GraphQLite raises while $run runs, including those already raised in this process.
+     * Returns the notices GraphQLite raises while $run runs.
      *
      * @return list<string>
      */
@@ -34,12 +32,10 @@ trait CollectsDeprecations
             },
             E_USER_DEPRECATED,
         );
-        Deprecation::forget();
 
         try {
             $run();
         } finally {
-            Deprecation::forget();
             restore_error_handler();
         }
 

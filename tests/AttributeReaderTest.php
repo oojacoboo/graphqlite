@@ -13,7 +13,6 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\AttributeReader;
-use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Attributes\Right;
@@ -33,13 +32,12 @@ final class AttributeReaderTest extends TestCase
         $this->assertSame('FIRST', AttributeReader::first($method, Right::class)?->getName());
     }
 
-    public function testMatchesSubclassesAndBothNames(): void
+    public function testMatchesSubclasses(): void
     {
         $method = new ReflectionMethod(ReadElements::class, 'guarded');
 
         $this->assertInstanceOf(Query::class, AttributeReader::first($method, AbstractGraphQLElement::class));
         $this->assertInstanceOf(Query::class, AttributeReader::first($method, Query::class));
-        $this->assertInstanceOf(Query::class, AttributeReader::first($method, Attributes\Query::class));
     }
 
     public function testReadsEveryKindOfElement(): void
