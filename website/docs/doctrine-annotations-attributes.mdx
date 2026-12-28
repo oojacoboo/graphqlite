@@ -48,7 +48,7 @@ public function getProduct(#[Autowire] ProductRepository $productRepository) : P
 
 ## Migrating from Doctrine annotations to PHP 8 attributes
 
-The good news is that you can easily migrate from Doctrine annotations to PHP 8 attributes using the amazing, [Rector library](https://github.com/rectorphp/rector).  To do so, you'll want to use the following rector configuration:
+The good news is that you can easily migrate from Doctrine annotations to PHP 8 attributes using the amazing, [Rector library](https://github.com/rectorphp/rector).  To do so, you'll want to use the following rector configuration. The attributes it writes keep the imports of your annotations, so [change the namespace in your imports](migrating.md#the-attributes-namespace) afterwards.
 
 ```php title="rector.php"
 <?php

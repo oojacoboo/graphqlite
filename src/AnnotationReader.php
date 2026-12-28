@@ -68,7 +68,9 @@ class AnnotationReader
     private array $propertyAnnotationsCache = [];
 
     /**
-     * The attribute under its old or its new name, compared as written: a subclass is not found, and no class is loaded
+     * The attribute under its old or its new name, compared as written: a subclass is not found
+     *
+     * Only an old name loads a class, GraphQLite's own, for the notice about it.
      *
      * @internal
      *
