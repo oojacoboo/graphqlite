@@ -108,7 +108,7 @@ class InputTypeGenerator
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
      */
     public function mapInput(string $className, string $inputName, string|null $description, bool $isUpdate): InputType

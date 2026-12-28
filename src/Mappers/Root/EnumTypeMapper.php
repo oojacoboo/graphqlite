@@ -109,7 +109,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
             return null;
         }
 
-        /** @var class-string<object> $enumClass */
+        /** @var class-string $enumClass */
         $enumClass = (string) $fqsen;
 
         return $this->mapByClassName($enumClass);

@@ -28,7 +28,7 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
 {
     use QueryProviderFields;
 
-    /** @var QueryProviderInterface[] */
+    /** @var array<int, QueryProviderInterface> */
     private array $queryProviders;
 
     /**
@@ -38,7 +38,7 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
      */
     private array $completeLists = [];
 
-    /** @param QueryProviderInterface[] $queryProviders */
+    /** @param iterable<int, QueryProviderInterface> $queryProviders The lists cannot be merged when a key is a string */
     public function __construct(iterable $queryProviders)
     {
         // @phpstan-ignore notIdentical.alwaysFalse (the class is only documented as final until GraphQLite 9)
@@ -168,6 +168,7 @@ class AggregateQueryProvider implements LazyQueryProviderInterface
     {
         $fieldsByName = [];
         foreach ($fields as $field) {
+            /** @psalm-suppress TypeDoesNotContainType A subclass that skips the parent constructor has no name */
             if (! isset($field->name)) {
                 continue;
             }

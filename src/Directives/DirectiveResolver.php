@@ -53,6 +53,7 @@ final class DirectiveResolver
 
         return array_values(array_filter(
             self::FAMILY_LOCATIONS,
+            /** @param class-string $interface */
             static fn (string $interface): bool => is_a($directiveClass, $interface, true),
             ARRAY_FILTER_USE_KEY,
         ));

@@ -18,7 +18,7 @@ use function class_alias;
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class Input implements TypeInterface
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private string|null $class = null;
 
     private string|null $name = null;
@@ -58,7 +58,7 @@ class Input implements TypeInterface
      *
      * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
      *
-     * @return class-string<object>
+     * @return class-string
      */
     public function getClass(): string
     {
@@ -72,7 +72,7 @@ class Input implements TypeInterface
     /**
      * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      */
     public function setClass(string $className): void
     {

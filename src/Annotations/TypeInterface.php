@@ -16,9 +16,10 @@ interface TypeInterface
      */
     public function isSelfType(): bool;
 
+    /** @param class-string $className */
     public function setClass(string $className): void;
 
-    /** @return class-string<object> */
+    /** @return class-string */
     public function getClass(): string;
 
     public function isDefault(): bool;

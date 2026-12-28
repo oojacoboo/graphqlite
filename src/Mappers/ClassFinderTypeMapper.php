@@ -181,7 +181,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
         return $this->globExtendTypeMapperCache;
     }
 
-    /** @param class-string<object>|null $extendClassName The class the extended type is mapped to */
+    /** @param class-string|null $extendClassName The class the extended type is mapped to */
     private function noticeExtensionByName(string $extendingClassName, string $typeName, string|null $extendClassName): void
     {
         if ($extendClassName === null) {
@@ -233,7 +233,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
      */
     public function mapClassToType(string $className, OutputType|null $subType): MutableInterface
     {
-        /** @var class-string<object>|null $inputTypeClassName */
+        /** @var class-string|null $inputTypeClassName */
         $inputTypeClassName = $this->getMaps()->getInputByObjectClass($className)
             ? $this->getMaps()->getInputByObjectClass($className)[0]
             : null;
@@ -419,7 +419,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterfac
     /**
      * Decorates the existing GraphQL input type that is mapped to the $typeName GraphQL input type.
      *
-     * @param ResolvableMutableInputInterface &InputObjectType $type
+     * @param ResolvableMutableInputInterface&InputObjectType $type
      *
      * @throws CannotMapTypeExceptionInterface
      */

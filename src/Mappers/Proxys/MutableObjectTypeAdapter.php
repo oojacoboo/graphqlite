@@ -32,7 +32,7 @@ final class MutableObjectTypeAdapter extends MutableObjectType
     }
 
     /**
-     * @return InterfaceType[]
+     * @return array<int, InterfaceType>
      */
     public function getInterfaces(): array
     {
@@ -55,14 +55,14 @@ final class MutableObjectTypeAdapter extends MutableObjectType
     }
 
     /**
-     * @param InterfaceType $iface
+     * @param InterfaceType $interfaceType
      *
      * @return bool
      */
-    public function implementsInterface($iface): bool
+    public function implementsInterface($interfaceType): bool
     {
         $type = $this->type;
         assert($type instanceof ObjectType);
-        return $type->implementsInterface($iface);
+        return $type->implementsInterface($interfaceType);
     }
 }

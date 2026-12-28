@@ -106,9 +106,9 @@ class AnnotationReader
      * @internal
      *
      * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter $element
-     * @param class-string<object> ...$annotationClasses
+     * @param class-string ...$annotationClasses
      *
-     * @return list<class-string<object>>
+     * @return list<class-string>
      */
     public static function namesOf(
         ReflectionClass|ReflectionMethod|ReflectionParameter $element,
@@ -124,7 +124,9 @@ class AnnotationReader
                     continue;
                 }
 
-                $names[] = $name;
+                /** @var class-string $attributeClass One of the given classes, or a loaded class that extends one */
+                $attributeClass = $name;
+                $names[] = $attributeClass;
                 break;
             }
         }
@@ -136,7 +138,7 @@ class AnnotationReader
      * An attribute that extends the one that was looked for, where only that very class is read
      *
      * @param ReflectionClass<object>|ReflectionMethod $element
-     * @param class-string<object> $annotationClass
+     * @param class-string $annotationClass
      */
     private static function noticeSubclass(ReflectionClass|ReflectionMethod $element, string $annotationClass): void
     {
@@ -161,7 +163,7 @@ class AnnotationReader
      * Whether an enum is published the same with and without this attribute, because it needs no #[Type] to be published
      *
      * @param ReflectionClass<object> $refEnum
-     * @param class-string<object> $subclass A subclass of {@see Type}
+     * @param class-string $subclass A subclass of {@see Type}
      */
     private static function changesNothingOnEnum(ReflectionClass $refEnum, string $subclass): bool
     {
@@ -208,7 +210,7 @@ class AnnotationReader
     /**
      * Returns a method annotation and handles correctly errors.
      *
-     * @param class-string<object> $annotationClass
+     * @param class-string $annotationClass
      */
     private function getMethodAnnotation(ReflectionMethod $refMethod, string $annotationClass): object|null
     {

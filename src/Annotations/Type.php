@@ -23,7 +23,7 @@ use function ltrim;
 #[Attribute(Attribute::TARGET_CLASS)]
 class Type implements TypeInterface
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private string|null $class = null;
 
     private string|null $name = null;
@@ -41,7 +41,7 @@ class Type implements TypeInterface
 
     /**
      * @param mixed[] $attributes
-     * @param class-string<object>|null $class
+     * @param class-string|null $class
      */
     public function __construct(
         array $attributes = [],
@@ -96,7 +96,7 @@ class Type implements TypeInterface
      *
      * Answers null in GraphQLite 9 when the type is its own class, which {@see isSelfType()} tells in both.
      *
-     * @return class-string<object>
+     * @return class-string
      */
     public function getClass(): string
     {
@@ -111,13 +111,12 @@ class Type implements TypeInterface
     public function setClass(string $className): void
     {
         $className = ltrim($className, '\\');
-        $isInterface = interface_exists($className);
-        if (! class_exists($className) && ! $isInterface) {
+        if (! class_exists($className) && ! interface_exists($className)) {
             throw ClassNotFoundException::couldNotFindClass($className);
         }
         $this->class = $className;
 
-        if (! $isInterface) {
+        if (! interface_exists($className)) {
             return;
         }
 

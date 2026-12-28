@@ -31,14 +31,14 @@ use function is_callable;
  */
 class ResolvableMutableInputObjectType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var callable&array{object|string, string} */
+    /** @var callable-array */
     private $resolve;
     /** @var ParameterInterface[]|null */
     private array|null $parameters = null;
     /**
      * The list of decorator callables to be applied.
      *
-     * @var array<int, callable&array<int, object|string>>
+     * @var array<int, callable-array>
      */
     private array $decorators = [];
     /**
@@ -59,8 +59,10 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         private bool $canBeInstantiatedWithoutParameters,
         array $additionalConfig = [],
     ) {
-        $resolve = [$factory, $methodName];
-        assert(is_callable($resolve));
+        $factoryMethod = [$factory, $methodName];
+        assert(is_callable($factoryMethod));
+        /** @var callable-array $resolve */
+        $resolve = $factoryMethod;
         $this->resolve = $resolve;
 
         /**
@@ -158,7 +160,9 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     /** @param callable&array<int, object|string> $decorator */
     public function decorate(callable $decorator): void
     {
-        $this->decorators[] = $decorator;
+        /** @var callable-array $method */
+        $method = $decorator;
+        $this->decorators[] = $method;
 
         $key = count($this->decorators) - 1;
 

@@ -82,11 +82,18 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
 
         $buffers = $this->buffers ??= new WeakMap();
 
-        return $buffers[$context] ??= new PrefetchBuffer();
+        $buffer = $buffers[$context] ?? null;
+        if ($buffer === null) {
+            $buffer = new PrefetchBuffer();
+            $buffers[$context] = $buffer;
+        }
+
+        return $buffer;
     }
 
     private function noticeSharedContext(object $context, ResolveInfo $info): void
     {
+        /** @psalm-suppress RedundantCondition, TypeDoesNotContainType It is not set on a ResolveInfo built without its constructor */
         $operation = $info->operation ?? null;
         $operations = $this->operations ??= new WeakMap();
         $lastOperation = $operations[$context] ?? null;

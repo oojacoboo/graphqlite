@@ -20,7 +20,7 @@ use function ltrim;
 #[Attribute(Attribute::TARGET_CLASS)]
 class ExtendType
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private string|null $class;
     private string|null $name;
     private string|null $description;
@@ -51,7 +51,7 @@ class ExtendType
      * Returns the name of the GraphQL query/mutation/field.
      * If not specified, the name of the method should be used instead.
      *
-     * @return class-string<object>|null
+     * @return class-string|null
      */
     public function getClass(): string|null
     {

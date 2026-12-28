@@ -106,7 +106,7 @@ class FieldsBuilder
 
     private TypeHandler $typeMapper;
 
-    /** @var array<class-string<object>, true> The classes looked at for an access attribute, with their parents */
+    /** @var array<class-string, true> The classes looked at for an access attribute, with their parents */
     private array $checkedForAccessAttributes = [];
 
     /**
@@ -139,7 +139,9 @@ class FieldsBuilder
             $this->docBlockFactory,
             $this->descriptionResolver,
         );
-        $this->origins = new WeakMap();
+        /** @var WeakMap<FieldDefinition|InputField, array{class: class-string, member: string, isForType: bool}> $origins */
+        $origins = new WeakMap();
+        $this->origins = $origins;
     }
 
     /**
@@ -295,7 +297,7 @@ class FieldsBuilder
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param bool $isUpdate Removed in GraphQLite 9, so never pass it by name
      *
      * @return array<string,InputField>
@@ -397,7 +399,7 @@ class FieldsBuilder
     /**
      * Track Field annotation in a self targeted type
      *
-     * @param class-string<object> $className
+     * @param class-string $className
      *
      * @return array<string, FieldDefinition> QueryField indexed by name.
      *
@@ -661,7 +663,7 @@ class FieldsBuilder
     /**
      * Whether the attribute may be put on a class, so that its author reads it there; GraphQLite's own may not
      *
-     * @param class-string<object> $attribute
+     * @param class-string $attribute
      */
     private static function isAllowedOnClasses(string $attribute): bool
     {
@@ -1597,7 +1599,7 @@ class FieldsBuilder
                         . 'the field becomes required. Name the type without "!" to keep it optional.',
                         Deprecation::shortName($attribute),
                         $name,
-                        $parameter->getDeclaringClass()?->getName(),
+                        $parameter->getDeclaringClass()?->getName() ?? '',
                         $parameter->getDeclaringFunction()->getName(),
                     ));
                 }

@@ -95,6 +95,7 @@ use function class_exists;
 use function get_cfg_var;
 use function get_debug_type;
 use function implode;
+use function in_array;
 use function is_object;
 use function md5;
 use function method_exists;
@@ -217,7 +218,8 @@ class SchemaFactory
     /** opcache preloading can declare a class without running its file, which is what gives the class its new name */
     private static function declareNewNames(): void
     {
-        if (! get_cfg_var('opcache.preload')) {
+        // Off when it is missing, empty or 0
+        if (in_array(get_cfg_var('opcache.preload'), [false, '', '0', []], true)) {
             return;
         }
 

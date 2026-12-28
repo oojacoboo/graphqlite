@@ -46,7 +46,7 @@ class Factory
         Deprecation::once(sprintf(
             'Passing an array to #[Factory] is deprecated and refused in GraphQLite 9. Write #[Factory(name: "%s", default: '
             . 'false%s)]; without default: false it becomes the default factory of its class.',
-            $this->name,
+            (string) $this->name,
             isset($attributes['description']) ? ', description: ...' : '',
         ));
     }

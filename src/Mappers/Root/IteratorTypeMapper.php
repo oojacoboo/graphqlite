@@ -55,7 +55,7 @@ class IteratorTypeMapper implements RootTypeMapperInterface
             } catch (CannotMapTypeException $e) {
                 // A `Generic` like `\ArrayObject<int, User>` already provides its item type
                 if ($type instanceof Object_ && ! $type instanceof Generic) {
-                    /** @var class-string<object> $fqcn */
+                    /** @var class-string $fqcn */
                     $fqcn = (string) $type->getFqsen();
                     $refClass = new ReflectionClass($fqcn);
                     // Note : $refClass->isIterable() is only accessible in PHP 7.2
@@ -130,8 +130,6 @@ class IteratorTypeMapper implements RootTypeMapperInterface
 
     /**
      * Whether a compound with an iterable class has more members than the class and the array of its items
-     *
-     * @param Compound<Type> $type
      */
     private function leavesOutMembers(Compound $type): bool
     {
@@ -145,8 +143,6 @@ class IteratorTypeMapper implements RootTypeMapperInterface
 
     /**
      * Whether the compound is a class with a parent or child of the same GraphQL type, which GraphQLite 9 publishes once
-     *
-     * @param Compound<Type> $type
      */
     private function hasOneOutputType(Compound $type, OutputType&GraphQLType $result, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): bool
     {
@@ -161,7 +157,10 @@ class IteratorTypeMapper implements RootTypeMapperInterface
             }
         }
 
-        [$first, $second] = [(string) $members[0], (string) $members[1]];
+        /** @var class-string $first */
+        $first = (string) $members[0];
+        /** @var class-string $second */
+        $second = (string) $members[1];
         if (! is_a($first, $second, true) && ! is_a($second, $first, true)) {
             return false;
         }
@@ -184,8 +183,6 @@ class IteratorTypeMapper implements RootTypeMapperInterface
 
     /**
      * The members that GraphQLite 9 makes a union of: it drops null and every iterable
-     *
-     * @param Compound<Type> $type
      *
      * @return list<Type>
      */
@@ -234,11 +231,7 @@ class IteratorTypeMapper implements RootTypeMapperInterface
         return $typeHint->getValueType();
     }
 
-    /**
-     * @param Compound<Type> $type
-     *
-     * @return (OutputType&GraphQLType)|(InputType&GraphQLType)|null
-     */
+    /** @return (OutputType&GraphQLType)|(InputType&GraphQLType)|null */
     private function toGraphQLType(Compound $type, Closure $topToGraphQLType, bool $isOutputType): GraphQLType|null
     {
         $types = iterator_to_array($type);
@@ -325,7 +318,7 @@ class IteratorTypeMapper implements RootTypeMapperInterface
                 continue;
             }
 
-            /** @var class-string<object> $fqcn */
+            /** @var class-string $fqcn */
             $fqcn     = (string) $singleDocBlockType->getFqsen();
             $refClass = new ReflectionClass($fqcn);
             if (! $refClass->implementsInterface(Iterator::class) && ! $refClass->implementsInterface(IteratorAggregate::class)) {

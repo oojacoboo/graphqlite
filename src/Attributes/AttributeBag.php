@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Attributes;
 
+use Closure;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
@@ -74,7 +75,7 @@ class AttributeBag
         return array_intersect_key($properties, $named);
     }
 
-    /** @param array<string, mixed> $data From 8.5 as well, where the given attributes were a private property of the child */
+    /** @param array<array-key, mixed> $data From 8.5 as well, where the given attributes were a private property of the child */
     public function __unserialize(array $data): void
     {
         $this->element = null;
@@ -87,9 +88,11 @@ class AttributeBag
                 property_exists($this, $property) => (new ReflectionProperty($this, $property))->class,
                 default => static::class,
             };
-            (function () use ($property, $value): void {
+            /** @var Closure(): void $write Null only when PHP refuses the scope, and then the call throws */
+            $write = (function () use ($property, $value): void {
                 $this->{$property} = $value;
-            })->bindTo($this, $scope)();
+            })->bindTo($this, $scope);
+            $write();
         }
 
         if (! method_exists($this, '__wakeup')) {

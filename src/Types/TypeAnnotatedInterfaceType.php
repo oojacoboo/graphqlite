@@ -26,7 +26,7 @@ use function sprintf;
 class TypeAnnotatedInterfaceType extends MutableInterfaceType
 {
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param RecursiveTypeMapperInterface $recursiveTypeMapper
      */
     public function __construct(string $className, array $config,private RecursiveTypeMapperInterface $recursiveTypeMapper)
@@ -35,7 +35,7 @@ class TypeAnnotatedInterfaceType extends MutableInterfaceType
     }
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      */
     public static function createFromAnnotatedClass(string $typeName, string $className, ?object $annotatedObject, FieldsBuilder $fieldsBuilder, RecursiveTypeMapperInterface $recursiveTypeMapper): self
     {

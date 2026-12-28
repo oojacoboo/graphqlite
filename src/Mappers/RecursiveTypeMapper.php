@@ -70,7 +70,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
     /** @var array<string,InputObjectType&ResolvableMutableInputInterface> Key: FQCN */
     private array $classToInputTypeCache = [];
 
-    /** @var array<string, class-string<object>> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
+    /** @var array<string, class-string> An array mapping a GraphQL interface name to the PHP class name that triggered its generation. */
     private array|null $interfaceToClassNameMap = null;
 
     /** @var array<string, bool> Key: a PHP interface, value: whether a mapped class implements it */
@@ -127,7 +127,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
             $mappedClass = new MappedClass(/*$className*/);
             $this->mappedClasses[$className] = $mappedClass;
             $parentClassName = $className;
-            /** @phpstan-var class-string<object> $interfaceName */
+            /** @phpstan-var class-string $interfaceName */
             foreach (class_implements($className) ?: [] as $interfaceName) {
                 if (! isset($supportedClasses[$interfaceName])) {
                     continue;
@@ -271,12 +271,15 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
      * Whether a class with a GraphQL type implements the PHP interface; another interface below it does not count.
      *
      * @internal
+     *
+     * @param class-string $interfaceName
      */
     public function hasMappedImplementation(string $interfaceName): bool
     {
         return $this->mappedImplementations[$interfaceName] ??= $this->findMappedImplementation($interfaceName);
     }
 
+    /** @param class-string $interfaceName */
     private function findMappedImplementation(string $interfaceName): bool
     {
         // The cached map saves loading every class when nothing is mapped below the interface. It is not built here,

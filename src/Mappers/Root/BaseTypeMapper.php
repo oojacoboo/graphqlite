@@ -69,6 +69,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
             /*if ($innerType === null) {
                 return $this->next->toGraphQLOutputType($type, $subType, $reflector, $docBlockObj);
             }*/
+            /** @psalm-suppress TypeDoesNotContainType It extends AbstractList in phpdocumentor/type-resolver 1, the only one that has it */
             if ($type instanceof Collection) {
                 self::expectIterable($type);
             }
@@ -101,6 +102,7 @@ class BaseTypeMapper implements RootTypeMapperInterface
             return;
         }
 
+        /** @psalm-suppress PossiblyInvalidCast Collection only exists in phpdocumentor/type-resolver 1 */
         Deprecation::once(sprintf(
             '%s is published as a list, but %s is not iterable. GraphQLite 9 publishes the type of the class. To keep the '
             . 'list, set outputType, or write Item[] and make the native type iterable or array.',

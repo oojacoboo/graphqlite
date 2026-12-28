@@ -27,12 +27,12 @@ class TypeAnnotatedObjectType extends MutableObjectType
      *
      * @internal
      *
-     * @var class-string<object>
+     * @var class-string
      */
     private string $fieldsClassName;
 
     /**
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param ObjectConfig $config
      */
     public function __construct(string $className, array $config)
@@ -42,7 +42,7 @@ class TypeAnnotatedObjectType extends MutableObjectType
         $this->fieldsClassName = $className;
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     public static function createFromAnnotatedClass(string $typeName, string $className, object|null $annotatedObject, FieldsBuilder $fieldsBuilder, RecursiveTypeMapperInterface $recursiveTypeMapper, bool $doNotMapInterfaces): self
     {
         $type = new self($className, [
@@ -112,7 +112,7 @@ class TypeAnnotatedObjectType extends MutableObjectType
         return $type;
     }
 
-    /** @param class-string<object> $className */
+    /** @param class-string $className */
     private static function findParentType(string $className, RecursiveTypeMapperInterface $recursiveTypeMapper): MutableObjectType|null
     {
         $parentClass = get_parent_class($className);
