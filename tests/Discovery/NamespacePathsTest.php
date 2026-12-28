@@ -24,6 +24,7 @@ use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 
+use function array_keys;
 use function array_map;
 use function array_values;
 use function assert;
@@ -93,7 +94,7 @@ class NamespacePathsTest extends TestCase
      * @param array{psr4?: array<string, list<string>>, psr0?: array<string, string>, classMap?: array<string, string>} $autoload
      * @param list<string>                                                                                           $namespaces
      * @param array<string, string>                                                                                  $inside     Classes of the namespaces, by file
-     * @param array<string, string>                                                                                  $outside    Other classes the class finder loads on its own, by file
+     * @param array<string, string>                                                                                  $outside    Classes of other namespaces, by file
      */
     #[DataProvider('autoloads')]
     public function testRefusesTheFilesOfOtherNamespacesAndNoOther(array $autoload, array $namespaces, array $inside, array $outside): void
@@ -129,8 +130,8 @@ class NamespacePathsTest extends TestCase
 
         self::assertSame($expected, $this->classesOf($finder));
 
-        foreach ($outside as $class) {
-            self::assertTrue(class_exists($this->named($class), false), $class . ' is loaded by the class finder alone');
+        foreach (array_keys($outside) as $file) {
+            self::assertFalse($paths->includesFile($this->directory . '/' . $this->named($file)), $file . ' is not refused');
         }
     }
 
