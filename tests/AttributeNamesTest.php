@@ -4,28 +4,41 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests;
 
+use Attribute;
+use Closure;
+use ErrorException;
 use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
+use ReflectionParameter;
+use ReflectionProperty;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\AnnotationReader;
 use TheCodingMachine\GraphQLite\Annotations;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_diff;
 use function array_map;
+use function array_values;
 use function basename;
+use function count;
 use function dirname;
 use function escapeshellarg;
 use function exec;
@@ -33,15 +46,23 @@ use function file_get_contents;
 use function glob;
 use function in_array;
 use function preg_match;
+use function restore_error_handler;
+use function set_error_handler;
+use function sort;
 use function sprintf;
 use function str_replace;
+use function strpos;
+use function substr;
 use function var_export;
 
+use const E_USER_DEPRECATED;
 use const PHP_BINARY;
 
-/** The names of GraphQLite 9 work on 8.6 next to the old ones. */
+/** The names of GraphQLite 9 work on 8.6 next to the old ones, which raise a notice. */
 final class AttributeNamesTest extends AbstractQueryProvider
 {
+    use CollectsDeprecations;
+
     private const RENAMED = [
         'Attributes\TooManyAttributesException' => 'Annotations\TooManyAnnotationsException',
         'MissingAttributeException' => 'MissingAnnotationException',
@@ -227,10 +248,30 @@ final class AttributeNamesTest extends AbstractQueryProvider
     #[TestWith([false])]
     public function testSchemaIsTheSameUnderEitherName(bool $devMode): void
     {
-        $this->assertSame(
-            SchemaPrinter::doPrint($this->createSchema('NoDeprecations', $devMode)),
-            SchemaPrinter::doPrint($this->createSchema('AttributeNames', $devMode)),
-        );
+        $cache = new Psr16Cache(new ArrayAdapter());
+        $printed = SchemaPrinter::doPrint($this->createSchema('NoDeprecations', $devMode));
+
+        // Every attribute is used but HideIfUnauthorized, which 9 refuses
+        $oldNames = [];
+        foreach (self::nameProvider() as [, $oldName]) {
+            $attribute = new ReflectionClass('TheCodingMachine\GraphQLite\\' . $oldName);
+            if ($attribute->getAttributes(Attribute::class) !== [] && $attribute->getShortName() !== 'HideIfUnauthorized') {
+                $oldNames[] = $attribute->getName();
+            }
+        }
+
+        // The class scan reads these two, which a warm cache saves
+        $scanned = [Annotations\Decorate::class, Annotations\Input::class];
+        foreach (['cold cache' => $oldNames, 'warm cache' => array_values(array_diff($oldNames, $scanned))] as $message => $expected) {
+            $notices = $this->collectDeprecations(function () use ($printed, $devMode, $cache, $message): void {
+                $this->assertSame($printed, SchemaPrinter::doPrint($this->createSchema('AttributeNames', $devMode, cache: $cache)), $message);
+            });
+
+            // Each name once, whatever the number of its uses
+            $reported = array_map(static fn (string $notice): string => substr($notice, 2, strpos($notice, ']') - 2), $notices);
+            sort($reported);
+            $this->assertSame($expected, $reported, $message);
+        }
     }
 
     /** @param list<string> $rights */
@@ -243,16 +284,206 @@ final class AttributeNamesTest extends AbstractQueryProvider
             $schema = $this->createSchema($fixtures, false, $isLogged, $rights);
             $schema->assertValid();
 
-            $books = GraphQL::executeQuery($schema, '{ books(filter: {title: "Indiana"}) { summary sales } }', null, new Context());
-            $this->assertSame(
-                ['data' => ['books' => [['summary' => 'Summary of Indiana', 'sales' => $sales], ['summary' => null, 'sales' => $sales]]]],
-                $books->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS),
-                $fixtures,
-            );
-
-            $refused = GraphQL::executeQuery($schema, 'mutation { updateBook(reference: {title: ""}, input: {title: ""}) { text } }', null, new Context());
-            $this->assertSame('Not published yet', $refused->toArray()['errors'][0]['message'], $fixtures);
+            $this->assertGuarded($schema, $sales, $fixtures);
         }
+    }
+
+    private function assertGuarded(Schema $schema, int|null $sales, string $message): void
+    {
+        $books = GraphQL::executeQuery($schema, '{ books(filter: {title: "Indiana"}) { summary sales } }', null, new Context());
+        $this->assertSame(
+            ['data' => ['books' => [['summary' => 'Summary of Indiana', 'sales' => $sales], ['summary' => null, 'sales' => $sales]]]],
+            $books->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS),
+            $message,
+        );
+
+        $refused = GraphQL::executeQuery($schema, 'mutation { updateBook(reference: {title: ""}, input: {title: ""}) { text } }', null, new Context());
+        $this->assertSame('Not published yet', $refused->toArray()['errors'][0]['message'], $message);
+    }
+
+    /** The first request with an old name fails when the error handler throws, and the schema is whole for the later ones */
+    public function testAGuardSurvivesANoticeThatIsThrown(): void
+    {
+        foreach ([true, false] as $devMode) {
+            $schema = $this->createSchema('AttributeNames', $devMode);
+            $thrown = $this->throwNoticesUntilItWorks(static fn () => $schema->assertValid());
+
+            // One for each old name of testSchemaIsTheSameUnderEitherName()
+            $this->assertCount(22, $thrown);
+            $this->collectDeprecations(fn () => $this->assertGuarded($schema, null, $devMode ? 'dev mode' : 'prod mode'));
+        }
+    }
+
+    /** @return list<string> The notices, each of which failed one call */
+    private function throwNoticesUntilItWorks(callable $run): array
+    {
+        $thrown = [];
+        Deprecation::forget();
+        set_error_handler(static fn (int $level, string $message): never => throw new ErrorException($message, 0, $level), E_USER_DEPRECATED);
+
+        try {
+            while (true) {
+                try {
+                    $run();
+
+                    return $thrown;
+                } catch (ErrorException $e) {
+                    $thrown[] = $e->getMessage();
+                    $this->assertLessThan(30, count($thrown));
+                }
+            }
+        } finally {
+            restore_error_handler();
+            Deprecation::forget();
+        }
+    }
+
+    /**
+     * @param Closure(): (ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant) $element
+     * @param Closure(AnnotationReader, ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant): mixed $build
+     */
+    #[DataProvider('elementProvider')]
+    public function testTheNoticeNamesTheElement(Closure $element, Closure $build, string $attribute, string $name): void
+    {
+        $element = $element();
+        $newName = 'TheCodingMachine\GraphQLite\Attributes\\' . $attribute;
+        $expected = [
+            '#[TheCodingMachine\GraphQLite\Annotations\\' . $attribute . '] on ' . $name . ': this name is deprecated and removed in GraphQLite 9. '
+                . 'Use ' . $newName . ', the same class.',
+        ];
+
+        $this->assertSame($expected, $this->collectDeprecations(static fn () => $build(new AnnotationReader(), $element)), 'schema build');
+        $this->assertSame($expected, $this->collectDeprecations(static fn () => AttributeReader::all($element, $newName)), 'all()');
+        $this->assertSame($expected, $this->collectDeprecations(static fn () => AttributeReader::first($element, $newName)), 'first()');
+        if (! $element instanceof ReflectionClass && ! $element instanceof ReflectionClassConstant) {
+            $this->assertSame($expected, $this->collectDeprecations(static fn () => (new Attributes\AttributeBag([], $element))->all($newName)), 'bag');
+        }
+    }
+
+    /** @return iterable<string, array{Closure, Closure, string, string}> */
+    public static function elementProvider(): iterable
+    {
+        yield 'class' => [
+            static fn () => new ReflectionClass(OldNames::class),
+            static fn (AnnotationReader $reader, ReflectionClass $class) => $reader->getExtendTypeAnnotation($class),
+            'ExtendType',
+            OldNames::class,
+        ];
+        yield 'class, with several of the attribute' => [
+            static fn () => new ReflectionClass(OldNames::class),
+            static fn (AnnotationReader $reader, ReflectionClass $class) => $reader->getSourceFields($class),
+            'SourceField',
+            OldNames::class,
+        ];
+        yield 'enum' => [
+            static fn () => new ReflectionClass(OldCase::class),
+            static fn (AnnotationReader $reader, ReflectionClass $class) => $reader->getTypeAnnotation($class),
+            'Type',
+            OldCase::class,
+        ];
+        yield 'method' => [
+            static fn () => new ReflectionMethod(OldNames::class, 'decorate'),
+            static fn (AnnotationReader $reader, ReflectionMethod $method) => $reader->getDecorateAnnotation($method),
+            'Decorate',
+            OldNames::class . '::decorate()',
+        ];
+        yield 'method, with several of the attribute' => [
+            static fn () => new ReflectionMethod(OldNames::class, 'setTitle'),
+            static fn (AnnotationReader $reader, ReflectionMethod $method) => $reader->getMethodAnnotations($method, Annotations\Field::class),
+            'Field',
+            OldNames::class . '::setTitle()',
+        ];
+        yield 'parameter' => [
+            static fn () => new ReflectionParameter([OldNames::class, 'setTitle'], 'title'),
+            static fn (AnnotationReader $reader, ReflectionParameter $parameter) => $reader->getParameterAnnotationsPerParameter([$parameter]),
+            'UseInputType',
+            OldNames::class . '::setTitle($title)',
+        ];
+        yield 'property' => [
+            static fn () => new ReflectionProperty(OldNames::class, 'pages'),
+            static fn (AnnotationReader $reader, ReflectionProperty $property) => $reader->getMiddlewareAnnotations($property),
+            'Logged',
+            OldNames::class . '::$pages',
+        ];
+        yield 'enum case' => [
+            static fn () => new ReflectionEnumUnitCase(OldCase::class, 'Value'),
+            static fn (AnnotationReader $reader, ReflectionEnumUnitCase $case) => $reader->getEnumValueAnnotation($case),
+            'EnumValue',
+            OldCase::class . '::Value',
+        ];
+    }
+
+    public function testEachOldNameIsReportedOnce(): void
+    {
+        $notices = $this->collectDeprecations(static function (): void {
+            foreach (['pages', 'chapters'] as $property) {
+                AttributeReader::all(new ReflectionProperty(OldNames::class, $property), Attributes\Logged::class);
+            }
+            AttributeReader::all(new ReflectionProperty(OldNames::class, 'chapters'), Attributes\Right::class);
+        });
+
+        $this->assertCount(2, $notices);
+        $this->assertStringContainsString('Annotations\Logged] on ' . OldNames::class . '::$pages:', $notices[0]);
+        $this->assertStringContainsString('Annotations\Right] on ' . OldNames::class . '::$chapters:', $notices[1]);
+    }
+
+    public function testNewNamesRaiseNothing(): void
+    {
+        $this->assertSame([], $this->collectDeprecations(static function (): void {
+            // Whoever asks may still use the old name
+            AttributeReader::first(new ReflectionClass(NewNames::class), Annotations\ExtendType::class);
+            (new Attributes\AttributeBag([], new ReflectionMethod(NewNames::class, 'setTitle')))->all(Annotations\Field::class);
+            (new AnnotationReader())->getExtendTypeAnnotation(new ReflectionClass(NewNames::class));
+            (new AnnotationReader())->getEnumValueAnnotation(new ReflectionEnumUnitCase(NewCase::class, 'Value'));
+        }));
+    }
+
+    public function testAnOldNameIsFoundInAnyLetterCase(): void
+    {
+        $element = new class {
+            #[\thecodingmachine\graphqlite\ANNOTATIONS\Logged]
+            public function pages(): int
+            {
+                return 1;
+            }
+        };
+
+        $this->assertSame(
+            [
+                '#[thecodingmachine\graphqlite\ANNOTATIONS\Logged] on class@anonymous::pages(): this name is deprecated and removed in GraphQLite 9. '
+                    . 'Use TheCodingMachine\GraphQLite\Attributes\Logged, the same class.',
+            ],
+            $this->collectDeprecations(static fn () => AttributeReader::all(new ReflectionMethod($element, 'pages'), Attributes\Logged::class)),
+        );
+    }
+
+    /** An access attribute has no effect on a class, so it is only looked at there */
+    public function testOldNamesOfAccessAttributesOnAClass(): void
+    {
+        $controller = new #[\thecodingmachine\graphqlite\annotations\Logged] class extends GuardedByOldName {
+            #[Attributes\Query]
+            public function email(): string
+            {
+                return 'kate@example.com';
+            }
+        };
+        $noEffect = ' has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.';
+        $expected = [
+            '#[thecodingmachine\graphqlite\annotations\Logged] on ' . GuardedByOldName::class . '@anonymous: this name is deprecated and removed in GraphQLite 9. '
+                . 'Use TheCodingMachine\GraphQLite\Attributes\Logged, the same class.',
+            '#[Logged] on class ' . GuardedByOldName::class . '@anonymous' . $noEffect,
+            '#[TheCodingMachine\GraphQLite\Annotations\Right] on ' . GuardedByOldName::class . ': this name is deprecated and removed in GraphQLite 9. '
+                . 'Use TheCodingMachine\GraphQLite\Attributes\Right, the same class.',
+            '#[Right] on class ' . GuardedByOldName::class . $noEffect,
+        ];
+
+        // Built outside the closures, because their containers raise notices of their own
+        $fieldsBuilder = $this->buildFieldsBuilder();
+        $this->assertSame($expected, $this->collectDeprecations(static fn () => $fieldsBuilder->getOperations($controller, Operation::Query)));
+
+        // A notice that is thrown hides none of the others
+        $fieldsBuilder = $this->buildFieldsBuilder();
+        $this->assertSame($expected, $this->throwNoticesUntilItWorks(static fn () => $fieldsBuilder->getOperations($controller, Operation::Query)));
     }
 
     public function testEveryLookupByNameFindsBothNames(): void
@@ -285,9 +516,9 @@ final class AttributeNamesTest extends AbstractQueryProvider
     }
 
     /** @param list<string> $rights */
-    private function createSchema(string $fixtures, bool $devMode, bool $isLogged = true, array $rights = []): Schema
+    private function createSchema(string $fixtures, bool $devMode, bool $isLogged = true, array $rights = [], CacheInterface|null $cache = null): Schema
     {
-        return (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+        return (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
             ->devMode($devMode)
             ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\\' . $fixtures)
             ->setAuthenticationService(new class ($isLogged) implements AuthenticationServiceInterface {
@@ -321,8 +552,16 @@ final class AttributeNamesTest extends AbstractQueryProvider
 }
 
 #[Annotations\ExtendType(class: self::class)]
+#[Annotations\SourceField(name: 'pages')]
 class OldNames
 {
+    #[Annotations\Logged]
+    public int $pages = 0;
+
+    #[Annotations\Logged]
+    #[Annotations\Right('SEE_CHAPTERS')]
+    public int $chapters = 0;
+
     #[Annotations\Field]
     public function setTitle(#[Annotations\UseInputType('String!')] string $title = 'Indiana'): void
     {
@@ -358,6 +597,12 @@ class OwnDecorate extends Attributes\Decorate
 {
 }
 
+#[Annotations\Right('SEE_EMAIL')]
+class GuardedByOldName
+{
+}
+
+#[Annotations\Type]
 enum OldCase
 {
     #[Annotations\EnumValue(description: 'Read')]

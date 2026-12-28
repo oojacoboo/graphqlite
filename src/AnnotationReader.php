@@ -48,7 +48,9 @@ use function get_class;
 use function is_a;
 use function reset;
 use function sprintf;
+use function str_ireplace;
 use function str_replace;
+use function strcasecmp;
 
 /** @deprecated Use {@see AttributeReader::all()} or {@see AttributeReader::first()}. Removed in GraphQLite 9. */
 class AnnotationReader
@@ -86,7 +88,12 @@ class AnnotationReader
         /** @var class-string<T> $newName */
         $newName = str_replace(self::OLD_NAMESPACE, self::NEW_NAMESPACE, $annotationClass);
 
-        return $element->getAttributes($oldName)[0] ?? $element->getAttributes($newName)[0] ?? null;
+        $attribute = $element->getAttributes($oldName)[0] ?? $element->getAttributes($newName)[0] ?? null;
+        if ($attribute !== null) {
+            Deprecation::oldName($attribute->getName(), $element);
+        }
+
+        return $attribute;
     }
 
     /**
@@ -108,10 +115,10 @@ class AnnotationReader
         $names = [];
         foreach ($element->getAttributes() as $attribute) {
             $name = $attribute->getName();
-            $oldName = str_replace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $name);
+            $oldName = str_ireplace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $name);
             $isLoaded = class_exists($name, false);
             foreach ($annotationClasses as $annotationClass) {
-                if ($oldName !== $annotationClass && (! $isLoaded || ! is_a($name, $annotationClass, true))) {
+                if (strcasecmp($oldName, $annotationClass) !== 0 && (! $isLoaded || ! is_a($name, $annotationClass, true))) {
                     continue;
                 }
 
@@ -239,7 +246,9 @@ class AnnotationReader
         do {
             /** @var A[] $attributes */
             $attributes = array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refClass) {
+                    Deprecation::oldName($attribute->getName(), $refClass);
+
                     return $attribute->newInstance();
                 },
                 array_filter($refClass->getAttributes(), static function ($annotation) use ($annotationClass): bool {
@@ -433,7 +442,9 @@ class AnnotationReader
             $parameterAnnotationsPerParameter[$refParameter->getName()] = [...$parameterAnnotationsPerParameter[$refParameter->getName()] ??
                 [],
                 ...array_map(
-                    static function ($attribute) {
+                    static function ($attribute) use ($refParameter) {
+                        Deprecation::oldName($attribute->getName(), $refParameter);
+
                         return $attribute->newInstance();
                     },
                     array_filter($attributes, static function ($annotation): bool {
@@ -541,7 +552,9 @@ class AnnotationReader
         /** @var array<int, T> $toAddAnnotations */
         $toAddAnnotations = [
             ...array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refMethod) {
+                    Deprecation::oldName($attribute->getName(), $refMethod);
+
                     return $attribute->newInstance();
                 },
                 array_filter($attributes, static function ($annotation) use ($annotationClass): bool {
@@ -578,7 +591,9 @@ class AnnotationReader
         /** @var array<int, T> $toAddAnnotations */
         $toAddAnnotations = [
             ...array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refProperty) {
+                    Deprecation::oldName($attribute->getName(), $refProperty);
+
                     return $attribute->newInstance();
                 },
                 array_filter($attributes, static function ($annotation) use ($annotationClass): bool {

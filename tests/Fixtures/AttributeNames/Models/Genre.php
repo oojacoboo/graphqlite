@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Models;
 
-use TheCodingMachine\GraphQLite\Attributes\EnumValue;
-use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Annotations\EnumValue;
+use TheCodingMachine\GraphQLite\Annotations\Type;
 
 #[Type]
 enum Genre: string

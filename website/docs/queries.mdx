@@ -15,7 +15,7 @@ In a controller class, each query method must be annotated with the `#[Query]` a
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class MyController
 {
@@ -68,7 +68,7 @@ Let's assume you want to return a product:
 ```php
 namespace App\Controller;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class ProductController
 {
@@ -86,8 +86,8 @@ As the `Product` class is not a scalar type, you must tell GraphQLite how to han
 ```php
 namespace App\Entities;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class Product

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Utils;
 
+use ReflectionClass;
+use ReflectionClassConstant;
+use ReflectionMethod;
+use ReflectionParameter;
+use ReflectionProperty;
 use Throwable;
 
 use function array_filter;
@@ -17,6 +22,8 @@ use function interface_exists;
 use function preg_replace;
 use function sprintf;
 use function str_starts_with;
+use function strlen;
+use function strncasecmp;
 use function strrpos;
 use function substr;
 use function trigger_error;
@@ -30,6 +37,9 @@ use const E_USER_DEPRECATED;
  */
 final class Deprecation
 {
+    private const OLD_NAMESPACE = 'TheCodingMachine\GraphQLite\Annotations\\';
+    private const NEW_NAMESPACE = 'TheCodingMachine\GraphQLite\Attributes\\';
+
     /** @var array<string, true> */
     private static array $raised = [];
 
@@ -107,11 +117,58 @@ final class Deprecation
         ));
     }
 
+    /**
+     * An attribute that is written with its old name
+     *
+     * Call it for an attribute that is about to be loaded, because this looks for the class under its new name.
+     *
+     * @param string $name The name as written, which is what {@see \ReflectionAttribute::getName()} returns
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     */
+    public static function oldName(
+        string $name,
+        ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
+    ): void
+    {
+        if (strncasecmp($name, self::OLD_NAMESPACE, strlen(self::OLD_NAMESPACE)) !== 0) {
+            return;
+        }
+
+        $newName = self::NEW_NAMESPACE . substr($name, strlen(self::OLD_NAMESPACE));
+        if (! class_exists($newName)) {
+            return;
+        }
+
+        self::once(sprintf(
+            '#[%s] on %s: this name is deprecated and removed in GraphQLite 9. Use %s, the same class.',
+            $name,
+            self::describe($element),
+            $newName,
+        ), $name);
+    }
+
+    /** @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element */
+    private static function describe(ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element): string
+    {
+        if ($element instanceof ReflectionClass) {
+            return $element->getName();
+        }
+
+        $member = $element->getDeclaringClass()?->getName() . '::';
+
+        return match (true) {
+            $element instanceof ReflectionMethod => $member . $element->getName() . '()',
+            $element instanceof ReflectionProperty => $member . '$' . $element->getName(),
+            $element instanceof ReflectionParameter => $member . $element->getDeclaringFunction()->getName() . '($' . $element->getName() . ')',
+            default => $member . $element->getName(),
+        };
+    }
+
     /** Loads a class that attributes are asked for by, which is_a() and instanceof do not, with a notice when there is none */
     public static function loadAttributeClass(string $className): void
     {
         // The attributes of GraphQLite exist, and need no loading under their old names.
-        if (isset(self::$askedFor[$className]) || str_starts_with($className, 'TheCodingMachine\GraphQLite\Annotations\\')) {
+        if (isset(self::$askedFor[$className]) || str_starts_with($className, self::OLD_NAMESPACE)) {
             return;
         }
 

@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\DocblockTypes;
 
 use ArrayObject;
 use Generator;
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use Traversable;
 
 class ItemController

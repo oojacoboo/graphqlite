@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Decorated;
 
-use TheCodingMachine\GraphQLite\Annotations\Decorate;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
-use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes\Decorate;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
 
 class OrderFactory
 {

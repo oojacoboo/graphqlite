@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Types;
 
-use TheCodingMachine\GraphQLite\Attributes\Field;
-use TheCodingMachine\GraphQLite\Attributes\MagicField;
-use TheCodingMachine\GraphQLite\Attributes\SourceField;
-use TheCodingMachine\GraphQLite\Attributes\Type;
+use TheCodingMachine\GraphQLite\Annotations\Field;
+use TheCodingMachine\GraphQLite\Annotations\MagicField;
+use TheCodingMachine\GraphQLite\Annotations\SourceField;
+use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AttributeNames\Models\Author;
 
 #[Type(class: Author::class)]

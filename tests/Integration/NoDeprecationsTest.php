@@ -30,6 +30,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\NoDeprecations\Models\User;
 use function array_unique;
 use function array_values;
 use function json_decode;
+use function preg_match;
 use function sort;
 
 use const JSON_THROW_ON_ERROR;
@@ -39,7 +40,33 @@ final class NoDeprecationsTest extends TestCase
 {
     use CollectsDeprecations;
 
-    /** Every notice that building and validating the schema of Fixtures\Integration raises. */
+    /** The attributes that Fixtures\Integration writes with their old names, but HideParameter, which is only listed in a #[SourceField] */
+    private const INTEGRATION_OLD_NAMES = [
+        'Autowire',
+        'Cost',
+        'Decorate',
+        'EnumValue',
+        'ExtendType',
+        'Factory',
+        'FailWith',
+        'Field',
+        'HideIfUnauthorized',
+        'InjectUser',
+        'Input',
+        'Logged',
+        'MagicField',
+        'Mutation',
+        'Prefetch',
+        'Query',
+        'Right',
+        'Security',
+        'SourceField',
+        'Subscription',
+        'Type',
+        'UseInputType',
+    ];
+
+    /** Every other notice that building and validating the schema of Fixtures\Integration raises. */
     private const INTEGRATION_NOTICES = [
         '#[HideIfUnauthorized] is deprecated and refused in GraphQLite 9. Remove it, and #[Logged], #[Right] or #[Security] answers with an error instead; or leave the field out with a field middleware that returns null.',
         '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not Undefined. A plain PHP default would be published and overwrite what is stored.',
@@ -78,6 +105,17 @@ final class NoDeprecationsTest extends TestCase
         $notices = $this->collectDeprecations(function (): void {
             $this->createSchema('Integration', new Psr16Cache(new ArrayAdapter()), false)->assertValid();
         });
+
+        // The place an old name is found first depends on the order of the files
+        $oldNames = [];
+        foreach (array_unique($notices) as $position => $notice) {
+            if (preg_match('/^#\[TheCodingMachine\\\\GraphQLite\\\\Annotations\\\\(\w+)] on \S+: this name is deprecated/', $notice, $matches) === 1) {
+                $oldNames[] = $matches[1];
+                unset($notices[$position]);
+            }
+        }
+        sort($oldNames);
+        $this->assertSame(self::INTEGRATION_OLD_NAMES, $oldNames);
 
         $notices = array_values(array_unique($notices));
         sort($notices);

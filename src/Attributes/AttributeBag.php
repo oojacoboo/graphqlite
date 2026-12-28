@@ -112,15 +112,19 @@ class AttributeBag
 
         /** @var list<T> $found */
         $found = [];
-        foreach ($this->element?->getAttributes() ?? [] as $position => $attribute) {
-            $name = $attribute->getName();
-            if (! is_a($name, $attributeClass, true) || $this->isGiven($name)) {
-                continue;
-            }
+        $element = $this->element;
+        if ($element !== null) {
+            foreach ($element->getAttributes() as $position => $attribute) {
+                $name = $attribute->getName();
+                if (! is_a($name, $attributeClass, true) || $this->isGiven($name)) {
+                    continue;
+                }
 
-            $built = $this->built[$position] ??= $attribute->newInstance();
-            assert($built instanceof $attributeClass);
-            $found[] = $built;
+                Deprecation::oldName($name, $element);
+                $built = $this->built[$position] ??= $attribute->newInstance();
+                assert($built instanceof $attributeClass);
+                $found[] = $built;
+            }
         }
 
         foreach ($this->given as $attribute) {

@@ -38,6 +38,7 @@ use TheCodingMachine\GraphQLite\Annotations\SourceField;
 use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
 use TheCodingMachine\GraphQLite\Annotations\Type;
 use TheCodingMachine\GraphQLite\Annotations\UseInputType;
+use TheCodingMachine\GraphQLite\Attributes;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DynamicSourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\PropertyPromotionInputTypeWithoutGenericDoc;
@@ -502,7 +503,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     {
         $fieldsBuilder = $this->buildFieldsBuilder();
         $getFields = static fn (SourceFieldInterface $sourceField): array => $fieldsBuilder->getFields(
-            new #[Type(class: TestObject::class)] class ($sourceField) implements FromSourceFieldsInterface {
+            new #[Attributes\Type(class: TestObject::class)] class ($sourceField) implements FromSourceFieldsInterface {
                 public function __construct(private readonly SourceFieldInterface $sourceField)
                 {
                 }

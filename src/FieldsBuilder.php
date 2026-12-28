@@ -636,11 +636,11 @@ class FieldsBuilder
     {
         for ($class = $refClass; $class !== false; $class = $class->getParentClass()) {
             if (isset($this->checkedForAccessAttributes[$class->getName()])) {
-                return;
+                continue;
             }
 
-            $this->checkedForAccessAttributes[$class->getName()] = true;
             foreach (AnnotationReader::namesOf($class, Security::class, Logged::class, Right::class) as $attribute) {
+                Deprecation::oldName($attribute, $class);
                 if (self::isAllowedOnClasses($attribute)) {
                     continue;
                 }
@@ -652,6 +652,9 @@ class FieldsBuilder
                     $class->getName(),
                 ));
             }
+
+            // Last, so that a class is looked at again when the error handler throws
+            $this->checkedForAccessAttributes[$class->getName()] = true;
         }
     }
 

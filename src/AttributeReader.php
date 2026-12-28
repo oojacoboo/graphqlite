@@ -10,6 +10,7 @@ use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_map;
 
@@ -29,7 +30,11 @@ final class AttributeReader
         string $attributeClass,
     ): array {
         return array_map(
-            static fn (ReflectionAttribute $attribute): object => $attribute->newInstance(),
+            static function (ReflectionAttribute $attribute) use ($element): object {
+                Deprecation::oldName($attribute->getName(), $element);
+
+                return $attribute->newInstance();
+            },
             $element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF),
         );
     }
@@ -50,6 +55,12 @@ final class AttributeReader
     ): object|null {
         $attribute = $element->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF)[0] ?? null;
 
-        return $attribute?->newInstance();
+        if ($attribute === null) {
+            return null;
+        }
+
+        Deprecation::oldName($attribute->getName(), $element);
+
+        return $attribute->newInstance();
     }
 }

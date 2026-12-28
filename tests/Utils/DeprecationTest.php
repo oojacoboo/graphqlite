@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Utils;
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use stdClass;
 use TheCodingMachine\GraphQLite\Tests\CollectsDeprecations;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
@@ -61,5 +63,16 @@ final class DeprecationTest extends TestCase
             Deprecation::once('First', topic: 'keys');
             Deprecation::once('Second', topic: 'keys');
         }));
+    }
+
+    #[TestWith(['TheCodingMachine\GraphQLite\Attributes\Logged'])]
+    #[TestWith(['TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface'])]
+    #[TestWith(['TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations'])]
+    #[TestWith(['TheCodingMachine\GraphQLite\Annotations\Missing'])]
+    #[TestWith(['TheCodingMachine\GraphQLite\Laravel\Annotations\Validate'])]
+    #[TestWith(['App\Annotations\Logged'])]
+    public function testANameWithoutANewOneRaisesNothing(string $name): void
+    {
+        $this->assertSame([], $this->collectDeprecations(static fn () => Deprecation::oldName($name, new ReflectionClass(self::class))));
     }
 }

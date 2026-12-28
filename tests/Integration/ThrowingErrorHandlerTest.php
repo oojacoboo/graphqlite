@@ -112,8 +112,8 @@ final class ThrowingErrorHandlerTest extends TestCase
 
         self::throwNotices();
         try {
-            // Each notice fails one request
-            while ($answer === null && count($raised) < 10) {
+            // Each notice fails one request, and the fixtures use every attribute under its old name
+            while ($answer === null && count($raised) < 40) {
                 try {
                     $answer = $this->execute($schema, $query);
                 } catch (ErrorException $e) {
