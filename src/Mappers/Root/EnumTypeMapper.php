@@ -40,6 +40,7 @@ use UnitEnum;
 
 use function array_filter;
 use function assert;
+use function count;
 use function enum_exists;
 use function in_array;
 use function ltrim;
@@ -51,8 +52,8 @@ class EnumTypeMapper implements RootTypeMapperInterface
     private array $cacheByClass = [];
     /** @var array<string, EnumType> */
     private array $cacheByName = [];
-    /** @var array<string, list<class-string<UnitEnum>>> */
-    private array $nameToClassMapping;
+    /** @var array<string, non-empty-list<enum-string>>|null */
+    private array|null $nameToClassMapping = null;
 
     /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
     public function __construct(
@@ -252,7 +253,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
             return $this->next->mapNameToType($typeName);
         }
 
-        if (isset($classNames[1])) {
+        if (count($classNames) > 1) {
             throw DuplicateMappingException::createForTypeName($typeName, $classNames[0], $classNames[1]);
         }
 
@@ -268,7 +269,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
      * A plain PHP enum, with no #[Type] and no case with #[EnumValue], is left out: it would answer for the type that
      * has its name. Two enums under one name are both kept, and refused when that name is looked up.
      *
-     * @return array<string, list<class-string<UnitEnum>>>
+     * @return array<string, non-empty-list<enum-string>>
      */
     private function getNameToClassMapping(): array
     {
@@ -290,9 +291,9 @@ class EnumTypeMapper implements RootTypeMapperInterface
     }
 
     /**
-     * @param array<string, array<string, class-string<UnitEnum>>|null> $entries By file: the name and class of its enum
+     * @param array<string, array<string, enum-string>|null> $entries By file: the name and class of its enum
      *
-     * @return array<string, list<class-string<UnitEnum>>>
+     * @return array<string, non-empty-list<enum-string>>
      */
     private static function classesByName(array $entries): array
     {
