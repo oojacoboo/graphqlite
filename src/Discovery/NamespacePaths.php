@@ -20,8 +20,10 @@ use function substr;
 /**
  * Where Composer looks for the classes of some namespaces.
  *
- * The class finder compares only the first segment of a namespace before it loads a class: asked for `App\GraphQL`, it
- * loads every class of `App` and drops the others afterwards. Refusing their files keeps them from being loaded.
+ * This makes up for kcs/class-finder, which picks the Composer prefixes to search by the first segment of a namespace.
+ * Asked for `App\GraphQL`, it loads every class under each prefix that starts with `App`, and drops those of other
+ * namespaces only afterwards. It asks its path filter before it loads a class, so refusing the other files keeps them
+ * from being loaded.
  *
  * A refused file holds no class that Composer would load from it for these namespaces. An included one may still hold
  * another class, which the class finder drops as before.
