@@ -14,7 +14,7 @@ use function sprintf;
 /**
  * Shared base for {@see SourceField} and {@see MagicField}
  *
- * GraphQLite reads those two only: another class that extends this one publishes no field.
+ * Those are the only two read as attributes: another attribute class that extends this one is skipped.
  */
 abstract class AbstractSourceField
 {
