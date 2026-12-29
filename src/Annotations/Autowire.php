@@ -15,6 +15,8 @@ use function ltrim;
 
 /**
  * Use this attribute to autowire a service from the container into a given parameter of a field/query/mutation.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class Autowire implements ParameterAnnotationInterface

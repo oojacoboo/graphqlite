@@ -16,6 +16,8 @@ use function sprintf;
 
 /**
  * SourceFields are fields that are directly source from the base object into GraphQL.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class SourceField implements SourceFieldInterface

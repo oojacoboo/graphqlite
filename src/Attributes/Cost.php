@@ -16,7 +16,11 @@ if (class_exists(Annotations\Cost::class) && ! class_exists(Cost::class, false))
 }
 
 if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
+    /**
+     * Never declared; it is here for Composer's class map and static analysis, which only read the file
+     *
+     * @final In GraphQLite 9 PHP refuses a class that extends it
+     */
     #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
     class Cost extends Annotations\Cost
     {

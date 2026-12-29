@@ -12,6 +12,7 @@ use function array_key_exists;
 use function class_alias;
 use function is_array;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
 class FailWith implements MiddlewareAnnotationInterface
 {

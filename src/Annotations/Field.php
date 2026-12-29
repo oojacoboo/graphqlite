@@ -10,6 +10,7 @@ use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use function class_alias;
 use function sprintf;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Field extends AbstractGraphQLElement
 {

@@ -5,27 +5,16 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\AttributeSubclass;
 
 use TheCodingMachine\GraphQLite\Attributes\Field;
-use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\Attributes\UseInputType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiInputType;
 
-#[Input]
+#[ApiInput]
 class BookInput
 {
+    // Optional, where the attribute itself makes the field required
     #[Field]
     public function setTitle(#[ApiInputType(inputType: 'String!')] string $title = 'none'): void
-    {
-    }
-
-    // Optional in GraphQLite 9 too
-    #[Field]
-    public function setSubtitle(#[ApiInputType(inputType: 'String')] string $subtitle = 'none'): void
-    {
-    }
-
-    // Required in GraphQLite 9 too
-    #[Field]
-    public function setGenre(#[ApiInputType(inputType: 'String!')] string $genre): void
     {
     }
 

@@ -123,7 +123,7 @@ class AttributeBag
                     continue;
                 }
 
-                Deprecation::oldName($name, $element);
+                Deprecation::attribute($name, $element);
                 $built = $this->built[$position] ??= $attribute->newInstance();
                 assert($built instanceof $attributeClass);
                 $found[] = $built;

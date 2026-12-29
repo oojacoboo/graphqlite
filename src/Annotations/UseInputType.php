@@ -14,6 +14,8 @@ use function ltrim;
 
 /**
  * Use this attribute to force using a specific input type for an input argument.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class UseInputType implements ParameterAnnotationInterface

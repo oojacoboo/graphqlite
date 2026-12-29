@@ -16,6 +16,8 @@ use function ltrim;
 
 /**
  * The ExtendType attribute must be put in a GraphQL type class docblock and is used to add additional fields to the underlying PHP class.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class ExtendType

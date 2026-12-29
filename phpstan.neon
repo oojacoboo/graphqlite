@@ -55,4 +55,7 @@ parameters:
                - src/Attributes/*
                - src/MissingAttributeException.php
         -
+           identifier: class.extendsFinalByPhpDoc
+           path: src/Attributes/*
+        -
            identifier: missingType.generics

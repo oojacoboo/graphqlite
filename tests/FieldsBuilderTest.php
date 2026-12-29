@@ -518,14 +518,17 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $notices = $this->collectDeprecations(function () use ($getFields): void {
             $this->assertSame(['test'], array_keys($getFields(new DynamicSourceField('test'))));
         });
-        $this->assertSame([DynamicSourceField::class . ' implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.'], $notices);
+        $this->assertSame([DynamicSourceField::class . ' implements SourceFieldInterface, which GraphQLite 9 removes. Return a SourceField.'], $notices);
 
         $this->assertSame([], $this->collectDeprecations(static function () use ($getFields): void {
             $getFields(new SourceField(name: 'test'));
-            $getFields(new class (name: 'test') extends SourceField {
-            });
             $getFields(new MagicField(name: 'magic', outputType: 'String'));
         }));
+
+        $notices = $this->collectDeprecations(static fn () => $getFields(new class (name: 'test') extends SourceField {
+        }));
+        $this->assertCount(1, $notices);
+        $this->assertStringContainsString(' extends #[SourceField]. GraphQLite 9 makes its attributes final', $notices[0]);
     }
 
     public function testQueryProviderWithIterableClass(): void

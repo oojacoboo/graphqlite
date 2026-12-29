@@ -19,6 +19,8 @@ use function ltrim;
 /**
  * The Type attribute must be put in a GraphQL type class attribute and is used to map to the underlying PHP class
  * this is exposed via this type.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class Type implements TypeInterface

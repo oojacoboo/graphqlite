@@ -13,6 +13,7 @@ use function array_key_exists;
 use function class_alias;
 use function is_string;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Security implements MiddlewareAnnotationInterface
 {

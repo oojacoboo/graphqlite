@@ -16,7 +16,11 @@ if (class_exists(Annotations\Decorate::class) && ! class_exists(Decorate::class,
 }
 
 if (false) {
-    /** Never declared; it is here for Composer's class map and static analysis, which only read the file */
+    /**
+     * Never declared; it is here for Composer's class map and static analysis, which only read the file
+     *
+     * @final In GraphQLite 9 PHP refuses a class that extends it
+     */
     #[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
     class Decorate extends Annotations\Decorate
     {

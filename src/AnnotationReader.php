@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionClassConstant;
-use ReflectionEnum;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -32,8 +31,6 @@ use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Utils\Deprecation;
-use Throwable;
-use UnitEnum;
 
 use function array_diff_key;
 use function array_filter;
@@ -47,7 +44,6 @@ use function count;
 use function get_class;
 use function is_a;
 use function reset;
-use function sprintf;
 use function str_ireplace;
 use function str_replace;
 use function strcasecmp;
@@ -92,7 +88,7 @@ class AnnotationReader
 
         $attribute = $element->getAttributes($oldName)[0] ?? $element->getAttributes($newName)[0] ?? null;
         if ($attribute !== null) {
-            Deprecation::oldName($attribute->getName(), $element);
+            Deprecation::attribute($attribute->getName(), $element);
         }
 
         return $attribute;
@@ -105,17 +101,15 @@ class AnnotationReader
      *
      * @internal
      *
-     * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter $element
+     * @param ReflectionClass<object> $refClass
      * @param class-string ...$annotationClasses
      *
      * @return list<class-string>
      */
-    public static function namesOf(
-        ReflectionClass|ReflectionMethod|ReflectionParameter $element,
-        string ...$annotationClasses,
-    ): array {
+    public static function namesOf(ReflectionClass $refClass, string ...$annotationClasses): array
+    {
         $names = [];
-        foreach ($element->getAttributes() as $attribute) {
+        foreach ($refClass->getAttributes() as $attribute) {
             $name = $attribute->getName();
             $oldName = str_ireplace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $name);
             $isLoaded = class_exists($name, false);
@@ -135,50 +129,14 @@ class AnnotationReader
     }
 
     /**
-     * An attribute that extends the one that was looked for, where only that very class is read
+     * The attributes that extend one of GraphQLite's, also those that are ignored because only that very class is read
      *
      * @param ReflectionClass<object>|ReflectionMethod $element
-     * @param class-string $annotationClass
      */
-    private static function noticeSubclass(ReflectionClass|ReflectionMethod $element, string $annotationClass): void
+    private static function noticeSubclasses(ReflectionClass|ReflectionMethod $element): void
     {
-        foreach (self::namesOf($element, $annotationClass) as $name) {
-            if ($element instanceof ReflectionClass && $element->isEnum() && $annotationClass === Type::class && self::changesNothingOnEnum($element, $name)) {
-                continue;
-            }
-
-            Deprecation::once(sprintf(
-                '#[%s] on %s extends #[%s] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the '
-                . 'printed schema when you upgrade, or stop extending the attribute.',
-                Deprecation::shortName($name),
-                $element instanceof ReflectionMethod
-                    ? $element->getDeclaringClass()->getName() . '::' . $element->getName() . '()'
-                    : $element->getName(),
-                Deprecation::shortName($annotationClass),
-            ));
-        }
-    }
-
-    /**
-     * Whether an enum is published the same with and without this attribute, because it needs no #[Type] to be published
-     *
-     * @param ReflectionClass<object> $refEnum
-     * @param class-string $subclass A subclass of {@see Type}
-     */
-    private static function changesNothingOnEnum(ReflectionClass $refEnum, string $subclass): bool
-    {
-        try {
-            $type = $refEnum->getAttributes($subclass)[0]->newInstance();
-            assert($type instanceof Type);
-            /** @var class-string<UnitEnum> $enumClass */
-            $enumClass = $refEnum->getName();
-
-            return ($type->getName() ?? $refEnum->getShortName()) === $refEnum->getShortName()
-                && $type->getDescription() === null
-                && (! $type->useEnumValues() || (string) (new ReflectionEnum($enumClass))->getBackingType() !== 'string');
-        } catch (Throwable) {
-            // It was not built before, so an error in it must not stop the build.
-            return false;
+        foreach ($element->getAttributes() as $attribute) {
+            Deprecation::subclass($attribute->getName(), $element);
         }
     }
 
@@ -198,8 +156,6 @@ class AnnotationReader
     {
         $attribute = self::named($refClass, $annotationClass);
         if (! $attribute) {
-            self::noticeSubclass($refClass, $annotationClass);
-
             return null;
         }
         $instance = $attribute->newInstance();
@@ -222,9 +178,7 @@ class AnnotationReader
         $attribute = self::named($refMethod, $annotationClass);
         if (! $attribute) {
             $this->methodAnnotationCache[$cacheKey] = null;
-            if ($annotationClass === Factory::class || $annotationClass === Decorate::class) {
-                self::noticeSubclass($refMethod, $annotationClass);
-            }
+            self::noticeSubclasses($refMethod);
 
             return null;
         }
@@ -251,7 +205,7 @@ class AnnotationReader
             /** @var A[] $attributes */
             $attributes = array_map(
                 static function ($attribute) use ($refClass) {
-                    Deprecation::oldName($attribute->getName(), $refClass);
+                    Deprecation::attribute($attribute->getName(), $refClass);
 
                     return $attribute->newInstance();
                 },
@@ -259,6 +213,8 @@ class AnnotationReader
                     return is_a($annotation->getName(), $annotationClass, true);
                 }),
             );
+            // After the filter, which loads every attribute of the class
+            self::noticeSubclasses($refClass);
             if (count($attributes) > 0) {
                 $toAddAnnotations[] = $attributes;
             }
@@ -447,7 +403,7 @@ class AnnotationReader
                 [],
                 ...array_map(
                     static function ($attribute) use ($refParameter) {
-                        Deprecation::oldName($attribute->getName(), $refParameter);
+                        Deprecation::attribute($attribute->getName(), $refParameter);
 
                         return $attribute->newInstance();
                     },
@@ -557,7 +513,7 @@ class AnnotationReader
         $toAddAnnotations = [
             ...array_map(
                 static function ($attribute) use ($refMethod) {
-                    Deprecation::oldName($attribute->getName(), $refMethod);
+                    Deprecation::attribute($attribute->getName(), $refMethod);
 
                     return $attribute->newInstance();
                 },
@@ -596,7 +552,7 @@ class AnnotationReader
         $toAddAnnotations = [
             ...array_map(
                 static function ($attribute) use ($refProperty) {
-                    Deprecation::oldName($attribute->getName(), $refProperty);
+                    Deprecation::attribute($attribute->getName(), $refProperty);
 
                     return $attribute->newInstance();
                 },

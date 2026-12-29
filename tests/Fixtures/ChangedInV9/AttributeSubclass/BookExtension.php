@@ -11,8 +11,8 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiExtendT
 class BookExtension
 {
     #[Field]
-    public function pages(Book $book): int
+    public function publisher(Book $book): string
     {
-        return 300;
+        return 'Penguin';
     }
 }

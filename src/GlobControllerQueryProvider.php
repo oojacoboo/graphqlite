@@ -14,11 +14,9 @@ use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Annotations\Subscription;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
-use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
 use function array_filter;
-use function sprintf;
 
 /**
  * Scans all the classes in a given namespace of the main project (not the vendor directory).
@@ -76,17 +74,11 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
             $this->classFinder,
             'globQueryProvider.index',
             function (ReflectionClass $classReflection): array|null {
-                if (! $classReflection->isInstantiable()) {
-                    return null;
-                }
-
-                if (! $this->hasOperations($classReflection)) {
-                    $this->noticeOperationSubclasses($classReflection);
-
-                    return null;
-                }
-
-                if (! $this->container->has($classReflection->getName())) {
+                if (
+                    ! $classReflection->isInstantiable() ||
+                    ! $this->hasOperations($classReflection) ||
+                    ! $this->container->has($classReflection->getName())
+                ) {
                     return null;
                 }
 
@@ -137,26 +129,6 @@ final class GlobControllerQueryProvider implements LazyQueryProviderInterface
             }
         }
         return false;
-    }
-
-    /** @param ReflectionClass<object> $reflectionClass A class without any of the three attributes themselves */
-    private function noticeOperationSubclasses(ReflectionClass $reflectionClass): void
-    {
-        foreach ($reflectionClass->getMethods(ReflectionMethod::IS_PUBLIC) as $refMethod) {
-            if (AnnotationReader::namesOf($refMethod, Query::class, Mutation::class, Subscription::class) === []) {
-                continue;
-            }
-
-            if ($this->container->has($reflectionClass->getName())) {
-                Deprecation::once(sprintf(
-                    '%s is not in the schema because its operations use subclasses of #[Query], #[Mutation] or #[Subscription]. '
-                    . 'GraphQLite 9 publishes it. Check its access rules before you upgrade.',
-                    $reflectionClass->getName(),
-                ));
-            }
-
-            return;
-        }
     }
 
     /** @return array<string,FieldDefinition> */

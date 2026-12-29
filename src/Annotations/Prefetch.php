@@ -9,6 +9,7 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 
 use function class_alias;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class Prefetch implements ParameterAnnotationInterface
 {

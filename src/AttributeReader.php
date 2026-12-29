@@ -31,7 +31,7 @@ final class AttributeReader
     ): array {
         return array_map(
             static function (ReflectionAttribute $attribute) use ($element): object {
-                Deprecation::oldName($attribute->getName(), $element);
+                Deprecation::attribute($attribute->getName(), $element);
 
                 return $attribute->newInstance();
             },
@@ -59,7 +59,7 @@ final class AttributeReader
             return null;
         }
 
-        Deprecation::oldName($attribute->getName(), $element);
+        Deprecation::attribute($attribute->getName(), $element);
 
         return $attribute->newInstance();
     }

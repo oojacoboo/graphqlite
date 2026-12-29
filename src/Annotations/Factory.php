@@ -13,6 +13,8 @@ use function sprintf;
 
 /**
  * Factories are methods used to declare GraphQL input types.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class Factory

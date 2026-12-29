@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\AttributeSubclass;
 
 use TheCodingMachine\GraphQLite\Attributes\EnumValue;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiEnumType;
 
-/** Published the same with and without the attribute. */
-#[ApiType]
+#[ApiEnumType(name: 'BookGenre')]
 enum Genre: string
 {
     #[EnumValue]

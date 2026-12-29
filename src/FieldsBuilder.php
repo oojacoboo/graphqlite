@@ -23,6 +23,7 @@ use TheCodingMachine\GraphQLite\Annotations\Exceptions\InvalidParameterException
 use TheCodingMachine\GraphQLite\Annotations\Field;
 use TheCodingMachine\GraphQLite\Annotations\Logged;
 use TheCodingMachine\GraphQLite\Annotations\MagicField;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 use TheCodingMachine\GraphQLite\Annotations\Mutation;
 use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
 use TheCodingMachine\GraphQLite\Annotations\Query;
@@ -642,7 +643,7 @@ class FieldsBuilder
             }
 
             foreach (AnnotationReader::namesOf($class, Security::class, Logged::class, Right::class) as $attribute) {
-                Deprecation::oldName($attribute, $class);
+                Deprecation::attribute($attribute, $class);
                 if (self::isAllowedOnClasses($attribute)) {
                     continue;
                 }
@@ -921,6 +922,23 @@ class FieldsBuilder
     }
 
     /**
+     * The source field and the attributes it lists that extend one of GraphQLite's
+     *
+     * @param ReflectionClass<object> $refClass
+     */
+    private static function noticeSubclasses(SourceFieldInterface $sourceField, ReflectionClass $refClass): void
+    {
+        $attributes = [$sourceField, ...$sourceField->getMiddlewareAnnotations()->getAnnotationsByType(MiddlewareAnnotationInterface::class)];
+        foreach ($sourceField->getParameterAnnotations() as $parameterAnnotations) {
+            $attributes = [...$attributes, ...$parameterAnnotations->getAllAnnotations()];
+        }
+
+        foreach ($attributes as $attribute) {
+            Deprecation::subclass($attribute::class, $refClass);
+        }
+    }
+
+    /**
      * @param SourceFieldInterface[] $sourceFields
      * @param ReflectionClass<object> $refClass
      *
@@ -972,10 +990,12 @@ class FieldsBuilder
         foreach ($sourceFields as $sourceField) {
             if (! $sourceField instanceof SourceField && ! $sourceField instanceof MagicField) {
                 Deprecation::once(sprintf(
-                    '%s implements SourceFieldInterface, which GraphQLite 9 removes. Return or extend SourceField.',
+                    '%s implements SourceFieldInterface, which GraphQLite 9 removes. Return a SourceField.',
                     get_debug_type($sourceField),
                 ));
             }
+
+            self::noticeSubclasses($sourceField, $refClass);
 
             if (! $sourceField->shouldFetchFromMagicProperty()) {
                 try {
@@ -1588,23 +1608,7 @@ class FieldsBuilder
     {
         foreach ($parameters as $parameter) {
             if ($parameter->getName() === $name) {
-                if (! $parameter->isDefaultValueAvailable() || AnnotationReader::named($parameter, UseInputType::class) !== null) {
-                    return false;
-                }
-
-                foreach (AnnotationReader::namesOf($parameter, UseInputType::class) as $attribute) {
-                    Deprecation::once(sprintf(
-                        '#[%s] on parameter $%s of %s::%s() extends #[UseInputType] and names a type that is not null, but the field '
-                        . 'is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so '
-                        . 'the field becomes required. Name the type without "!" to keep it optional.',
-                        Deprecation::shortName($attribute),
-                        $name,
-                        $parameter->getDeclaringClass()?->getName() ?? '',
-                        $parameter->getDeclaringFunction()->getName(),
-                    ));
-                }
-
-                return true;
+                return $parameter->isDefaultValueAvailable() && AnnotationReader::named($parameter, UseInputType::class) === null;
             }
         }
 

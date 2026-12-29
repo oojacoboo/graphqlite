@@ -9,6 +9,8 @@ use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
+use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
 use Throwable;
 
 use function array_filter;
@@ -17,7 +19,9 @@ use function array_intersect_key;
 use function array_key_exists;
 use function array_map;
 use function class_exists;
+use function class_parents;
 use function implode;
+use function in_array;
 use function interface_exists;
 use function preg_replace;
 use function sprintf;
@@ -118,19 +122,21 @@ final class Deprecation
     }
 
     /**
-     * An attribute that is written with its old name
+     * An attribute that is written with its old name, or whose class extends one of GraphQLite's
      *
      * Call it for an attribute that is about to be loaded, because this looks for the class under its new name.
      *
      * @param string $name The name as written, which is what {@see \ReflectionAttribute::getName()} returns
      * @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      */
-    public static function oldName(
+    public static function attribute(
         string $name,
         ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
     ): void
     {
         if (strncasecmp($name, self::OLD_NAMESPACE, strlen(self::OLD_NAMESPACE)) !== 0) {
+            self::subclass($name, $element);
+
             return;
         }
 
@@ -145,6 +151,40 @@ final class Deprecation
             self::describe($element),
             $newName,
         ), $name);
+    }
+
+    /**
+     * An attribute whose class extends one of GraphQLite's, which are final in GraphQLite 9
+     *
+     * A class that is not loaded yet raises nothing: PHP stops when it loads a class it cannot link.
+     *
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
+     */
+    public static function subclass(
+        string $className,
+        ReflectionClass|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element,
+    ): void
+    {
+        if (! class_exists($className, false)) {
+            return;
+        }
+
+        foreach (class_parents($className) ?: [] as $parent) {
+            // GraphQLite 9 keeps the first one open, and the second one, which it removes, raises its own notice
+            if (! str_starts_with($parent, self::OLD_NAMESPACE) || in_array($parent, [AbstractGraphQLElement::class, HideIfUnauthorized::class], true)) {
+                continue;
+            }
+
+            self::once(sprintf(
+                '#[%1$s] on %2$s extends #[%3$s]. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use '
+                . '#[%3$s] itself, or write an attribute of your own that a field middleware reads.',
+                $className,
+                self::describe($element),
+                self::shortName($parent),
+            ), $className);
+
+            return;
+        }
     }
 
     /** @param ReflectionClass<object>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element */

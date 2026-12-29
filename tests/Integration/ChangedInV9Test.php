@@ -38,7 +38,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstEx
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\HelperWithBrokenAttribute;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExtension\Note;
@@ -80,6 +79,8 @@ final class ChangedInV9Test extends AbstractQueryProvider
                 '#[Logged] on class ' . self::FIXTURES . 'ClassAccess\Invoice has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
                 '#[Right] on class ' . self::FIXTURES . 'ClassAccess\InvoiceInput has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
                 '#[Security] on class ' . self::FIXTURES . 'Shared\BaseController has no effect: its fields are NOT protected by it. GraphQLite 9 refuses it. Put it on each method or property it is meant for.',
+                self::subclassNotice('AdminOnly', 'ClassAccess\Invoice', 'Right'),
+                self::subclassNotice('RequiresLogin', 'ClassAccess\Receipt', 'Logged'),
             ],
             function (): void {
                 $schema = $this->createSchema('ClassAccess');
@@ -389,36 +390,18 @@ final class ChangedInV9Test extends AbstractQueryProvider
         );
     }
 
-    public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
+    public function testSubclassesOfTheOperationAttributes(): void
     {
         $this->assertNotices(
             [
-                self::FIXTURES . 'OperationSubclass\ApiController is not in the schema because its operations use subclasses of #[Query], #[Mutation] or #[Subscription]. GraphQLite 9 publishes it. Check its access rules before you upgrade.',
+                self::subclassNotice('ApiMutation', 'OperationSubclass\ApiController::dropSecret()', 'Mutation'),
+                self::subclassNotice('ApiQuery', 'OperationSubclass\MixedController::extended()', 'Query'),
             ],
             function (): void {
-                $container = new class implements ContainerInterface {
-                    private AutowiringContainer $container;
+                $schema = $this->createSchema('OperationSubclass');
 
-                    public function __construct()
-                    {
-                        $this->container = new AutowiringContainer();
-                    }
-
-                    public function get(string $id): object
-                    {
-                        return $this->container->get($id);
-                    }
-
-                    public function has(string $id): bool
-                    {
-                        return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
-                    }
-                };
-
-                $this->assertQueriesHaveTypes(
-                    ['plain' => 'String!', 'extended' => 'String!'],
-                    $this->createSchema('OperationSubclass', container: $container),
-                );
+                $this->assertQueriesHaveTypes(['plain' => 'String!', 'extended' => 'String!'], $schema);
+                $this->assertArrayNotHasKey('dropSecret', $schema->getMutationType()?->getFields() ?? []);
             },
         );
     }
@@ -427,26 +410,33 @@ final class ChangedInV9Test extends AbstractQueryProvider
     {
         $this->assertNotices(
             [
-                '#[ApiDecorate] on ' . self::FIXTURES . 'AttributeSubclass\BookFactory::decorateBook() extends #[Decorate] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiExtendType] on ' . self::FIXTURES . 'AttributeSubclass\BookExtension extends #[ExtendType] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiFactory] on ' . self::FIXTURES . 'AttributeSubclass\BookFactory::createBook() extends #[Factory] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiInputType] on parameter $title of ' . self::FIXTURES . 'AttributeSubclass\BookInput::setTitle() extends #[UseInputType] and names a type that is not null, but the field is published as optional because the parameter has a default. GraphQLite 9 publishes the type as named, so the field becomes required. Name the type without "!" to keep it optional.',
-                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Binding extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Condition extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Language extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
-                '#[ApiType] on ' . self::FIXTURES . 'AttributeSubclass\Shelf extends #[Type] and is ignored. GraphQLite 9 reads it, so types may appear in the schema. Compare the printed schema when you upgrade, or stop extending the attribute.',
+                self::subclassNotice('ApiCost', 'AttributeSubclass\Book', 'Cost'),
+                self::subclassNotice('ApiDecorate', 'AttributeSubclass\BookFactory::decorateBook()', 'Decorate'),
+                self::subclassNotice('ApiEnumType', 'AttributeSubclass\Genre', 'Type'),
+                self::subclassNotice('ApiExtendType', 'AttributeSubclass\BookExtension', 'ExtendType'),
+                self::subclassNotice('ApiFactory', 'AttributeSubclass\BookFactory::createBook()', 'Factory'),
+                self::subclassNotice('ApiField', 'AttributeSubclass\Book::$title', 'Field'),
+                self::subclassNotice('ApiInputType', 'AttributeSubclass\BookInput::setTitle($title)', 'UseInputType'),
+                self::subclassNotice('ApiInput', 'AttributeSubclass\BookInput', 'Input'),
+                self::subclassNotice('ApiSourceField', 'AttributeSubclass\Book', 'SourceField'),
+                self::subclassNotice('ApiType', 'AttributeSubclass\Shelf', 'Type'),
+                self::subclassNotice('RequiresLogin', 'AttributeSubclass\Book::price()', 'Logged'),
             ],
             function (): void {
                 $schema = $this->createSchema('AttributeSubclass');
 
-                $this->assertSame(['title'], $schema->getType('Book')->getFieldNames());
+                // #[ApiType], #[ApiEnumType], #[ApiExtendType], #[ApiFactory] and #[ApiDecorate] are ignored, the others are read
+                $this->assertEqualsCanonicalizing(['title', 'price', 'pages', 'chapters'], $schema->getType('Book')->getFieldNames());
                 $this->assertArrayNotHasKey('Shelf', $schema->getTypeMap());
+                $this->assertArrayNotHasKey('BookGenre', $schema->getTypeMap());
                 $this->assertSame(
-                    ['binding' => 'Hardcover', 'condition' => 'Mint', 'genre' => 'Novel', 'language' => 'English', 'rating' => 'Good'],
-                    $this->query($schema, '{ binding condition genre language rating }'),
+                    ['book' => ['price' => 10], 'genre' => 'Novel'],
+                    $this->query($schema, '{ book { price } genre }'),
                 );
+                $answerToGuest = GraphQL::executeQuery($this->createSchema('AttributeSubclass', isLogged: false), '{ book { price } }', contextValue: new Context());
+                $this->assertSame('You need to be logged to access this field', $answerToGuest->errors[0]->getMessage());
                 $this->assertEquals(
-                    ['title' => 'String', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
+                    ['title' => 'String', 'language' => 'String!'],
                     array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
                 );
             },
@@ -462,7 +452,8 @@ final class ChangedInV9Test extends AbstractQueryProvider
         spl_autoload_register($autoloader, prepend: true);
 
         try {
-            $this->assertNotices([], function (): void {
+            $expected = [self::subclassNotice('ApiQuery', 'OperationSubclass\MixedController::extended()', 'Query')];
+            $this->assertNotices($expected, function (): void {
                 $schema = $this->createSchema('OperationSubclass', static fn (SchemaFactory $factory) => $factory->setFinder(
                     new StaticClassFinder([MixedController::class, HelperWithBrokenAttribute::class]),
                 ));
@@ -474,6 +465,11 @@ final class ChangedInV9Test extends AbstractQueryProvider
         }
 
         $this->assertNotContains(Broken::class, $loaded);
+    }
+
+    private static function subclassNotice(string $attribute, string $place, string $parent): string
+    {
+        return '#[' . self::FIXTURES . 'Attributes\\' . $attribute . '] on ' . self::FIXTURES . $place . ' extends #[' . $parent . ']. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use #[' . $parent . '] itself, or write an attribute of your own that a field middleware reads.';
     }
 
     /** @param list<string> $expected In alphabetical order */
@@ -492,14 +488,19 @@ final class ChangedInV9Test extends AbstractQueryProvider
         CacheInterface|null $cache = null,
         ContainerInterface|null $container = null,
         bool $validate = true,
+        bool $isLogged = true,
     ): Schema {
         $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), $container ?? new AutowiringContainer()))
             ->prodMode()
             ->addNamespace(self::FIXTURES . $namespace)
-            ->setAuthenticationService(new class implements AuthenticationServiceInterface {
+            ->setAuthenticationService(new class ($isLogged) implements AuthenticationServiceInterface {
+                public function __construct(private readonly bool $isLogged)
+                {
+                }
+
                 public function isLogged(): bool
                 {
-                    return true;
+                    return $this->isLogged;
                 }
 
                 public function getUser(): object|null
