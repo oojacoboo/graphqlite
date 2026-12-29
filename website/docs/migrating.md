@@ -102,8 +102,6 @@ code for classes that extend an attribute.
   `Contact`. The printed schema does not show a guard. A field that only the extension declares leaves `Contact` in 9.
 - **A prefetch method gets each object once.** GraphQLite 8 passed an object that is listed twice to it twice. Key its result by
   object or id, not by position. A prefetch method that fails is no longer run again with an empty list.
-- **A cache that throws no longer fails the request.** Version 9 swallows the error and the requests become slow, so monitor
-  the cache.
 
 Comparing the two printed schemas shows you every type or field that 9 names or types differently.
 The release notes of GraphQLite 9 will list the changes in behavior that no schema shows.
