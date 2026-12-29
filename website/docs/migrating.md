@@ -37,7 +37,7 @@ are the same class. GraphQLite 9 has only the new ones, so change them while you
 
 If code of your own reads GraphQLite's attributes, such as `$method->getAttributes(Mutation::class)`, change that code first. On
 8.6 this call misses an attribute that is written under the other name, and if an access check depends on the answer, a request
-gets through. These find both names, and subclasses:
+gets through. These find both names:
 
 ```php
 $method->getAttributes(Mutation::class, ReflectionAttribute::IS_INSTANCEOF);
@@ -72,6 +72,12 @@ PHP skips an attribute whose class does not exist. So that an old `#[Security]` 
 `OldAttributeNameException` when a class, method, property, parameter or enum case that it reads has an attribute with an old name.
 Only `#[HideIfUnauthorized]`, which 9 no longer has, is skipped without an error, so search for it and remove it.
 
+The attribute classes are final in version 9. A class of your own that extends one, such as `class AdminOnly extends Right`, stops
+PHP with "Class AdminOnly cannot extend final class" where GraphQLite reads it. Use the attribute itself. For a guard you can also
+write [an attribute of your own](field-middlewares.md) that a field middleware reads. 8.6 raises a notice for most of these
+classes, but not for every subclass of `#[Factory]`, `#[Decorate]`, `#[Query]`, `#[Mutation]` or `#[Subscription]`, so search your
+code for classes that extend an attribute.
+
 ### What no notice tells you
 
 8.6 does not report these, or not every use of them, and version 9 raises no error:
@@ -86,15 +92,12 @@ Only `#[HideIfUnauthorized]`, which 9 no longer has, is skipped without an error
 - **Two `#[ExtendType]` classes can add the same field.** If one names its type with `class:` and the other with `name:`, version 9
   uses the field of the one with `class:`. A `#[Logged]`, `#[Right]` or `#[Security]` on the other one is lost. Keep the field in
   one class, with its guard.
-- **`#[ExtendType(name: 'ContactOther')]` extends only that type.** In GraphQLite 8 its fields also reach the default type of the
-  class, such as `Contact`, and replace a field of the same name there. In 9 `Contact` keeps its own field. That matters when
+- **`#[ExtendType(name: 'ContactOther')]` extends only that type.** This concerns a class with a second type, declared with
+  `#[Type(class: Contact::class, name: 'ContactOther', default: false)]`. In GraphQLite 8 the fields of the extension also reach
+  the default type, `Contact`, and replace a field of the same name there. In 9 `Contact` keeps its own field. That matters when
   `Contact` declares a field without a guard and the extension declares it again with `#[Logged]`, `#[Right]` or `#[Security]`:
   version 8 serves the guarded one on both types, version 9 serves the unguarded one on `Contact`. Put the guard on the field of
   `Contact`. The printed schema does not show a guard. A field that only the extension declares leaves `Contact` in 9.
-- **Classes that extend GraphQLite's attributes are read.** GraphQLite 8 skips a controller that only has subclasses of `#[Query]`,
-  `#[Mutation]` or `#[Subscription]`, and ignores a subclass of `#[Type]`, `#[ExtendType]`, `#[Factory]` or `#[Decorate]`. Version 9
-  publishes them, so check their access rules first. 8.6 reports such a class only when PHP has loaded it already, so search
-  your code for classes that extend these attributes.
 - **A prefetch method gets each object once.** GraphQLite 8 passed an object that is listed twice to it twice. Key its result by
   object or id, not by position. A prefetch method that fails is no longer run again with an empty list.
 - **A cache that throws no longer fails the request.** Version 9 swallows the error and the requests become slow, so monitor
