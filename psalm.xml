@@ -41,12 +41,6 @@
                 <file name="src/MissingAttributeException.php"/>
             </errorLevel>
         </TypeDoesNotContainType>
-        <!-- The same classes extend the attributes, which are final for everybody else. -->
-        <InvalidExtendClass>
-            <errorLevel type="suppress">
-                <directory name="src/Attributes"/>
-            </errorLevel>
-        </InvalidExtendClass>
         <!-- 8.6 keeps supporting what it deprecates until 9. What a dependency deprecates stays a note. -->
         <DeprecatedClass errorLevel="info">
             <errorLevel type="suppress">

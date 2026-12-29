@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\AttributeSubclass;
 
 use TheCodingMachine\GraphQLite\Attributes\Field;
-use TheCodingMachine\GraphQLite\Attributes\SourceField;
 use TheCodingMachine\GraphQLite\Attributes\Type;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiCost;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\ApiSourceField;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Attributes\RequiresLogin;
 
 #[Type]
 #[ApiSourceField(name: 'pages')]
-#[SourceField(name: 'chapters', attributes: [new ApiCost(complexity: 5)])]
-final class Book
+final class Book extends Publication
 {
     #[ApiField]
     public string $title = 'Indiana';
@@ -30,10 +27,5 @@ final class Book
     public function pages(): int
     {
         return 300;
-    }
-
-    public function chapters(): int
-    {
-        return 12;
     }
 }

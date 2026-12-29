@@ -287,9 +287,11 @@ class FieldsBuilder
         $fields = $this->withFieldsFromSourceAnnotations($fieldAnnotations, $refClass);
 
         if ($controller instanceof FromSourceFieldsInterface) {
-            $declaringClass = $refClass->getMethod('getSourceFields')->getDeclaringClass()->getName();
-            foreach ($this->getQueryFieldsFromSourceFields($controller->getSourceFields(), $refClass) as $field) {
-                $this->origins[$field] = ['class' => $declaringClass, 'member' => 'getSourceFields()', 'isForType' => false];
+            $refMethod = $refClass->getMethod('getSourceFields');
+            $sourceFields = $controller->getSourceFields();
+            self::noticeSubclasses($sourceFields, $refMethod);
+            foreach ($this->getQueryFieldsFromSourceFields($sourceFields, $refClass) as $field) {
+                $this->origins[$field] = ['class' => $refMethod->getDeclaringClass()->getName(), 'member' => 'getSourceFields()', 'isForType' => false];
                 $fields[$field->name] = $field;
             }
         }
@@ -903,6 +905,7 @@ class FieldsBuilder
 
         for ($declaringClass = $refClass; $declaringClass !== false; $declaringClass = $declaringClass->getParentClass()) {
             $sourceFields = $this->annotationReader->getClassAnnotations($declaringClass, SourceFieldInterface::class, false);
+            self::noticeSubclasses($sourceFields, $declaringClass);
 
             $classFields = [];
             foreach ($this->getQueryFieldsFromSourceFields($sourceFields, $refClass) as $field) {
@@ -922,19 +925,22 @@ class FieldsBuilder
     }
 
     /**
-     * The source field and the attributes it lists that extend one of GraphQLite's
+     * The source fields and the attributes they list that extend one of GraphQLite's
      *
-     * @param ReflectionClass<object> $refClass
+     * @param SourceFieldInterface[] $sourceFields
+     * @param ReflectionClass<object>|ReflectionMethod $element Where the source fields are written
      */
-    private static function noticeSubclasses(SourceFieldInterface $sourceField, ReflectionClass $refClass): void
+    private static function noticeSubclasses(array $sourceFields, ReflectionClass|ReflectionMethod $element): void
     {
-        $attributes = [$sourceField, ...$sourceField->getMiddlewareAnnotations()->getAnnotationsByType(MiddlewareAnnotationInterface::class)];
-        foreach ($sourceField->getParameterAnnotations() as $parameterAnnotations) {
-            $attributes = [...$attributes, ...$parameterAnnotations->getAllAnnotations()];
-        }
+        foreach ($sourceFields as $sourceField) {
+            $attributes = [$sourceField, ...$sourceField->getMiddlewareAnnotations()->getAnnotationsByType(MiddlewareAnnotationInterface::class)];
+            foreach ($sourceField->getParameterAnnotations() as $parameterAnnotations) {
+                $attributes = [...$attributes, ...$parameterAnnotations->getAllAnnotations()];
+            }
 
-        foreach ($attributes as $attribute) {
-            Deprecation::subclass($attribute::class, $refClass);
+            foreach ($attributes as $attribute) {
+                Deprecation::subclass($attribute::class, $element);
+            }
         }
     }
 
@@ -994,8 +1000,6 @@ class FieldsBuilder
                     get_debug_type($sourceField),
                 ));
             }
-
-            self::noticeSubclasses($sourceField, $refClass);
 
             if (! $sourceField->shouldFetchFromMagicProperty()) {
                 try {

@@ -527,8 +527,10 @@ class FieldsBuilderTest extends AbstractQueryProvider
 
         $notices = $this->collectDeprecations(static fn () => $getFields(new class (name: 'test') extends SourceField {
         }));
-        $this->assertCount(1, $notices);
-        $this->assertStringContainsString(' extends #[SourceField]. GraphQLite 9 makes its attributes final', $notices[0]);
+        $this->assertSame(
+            ['#[' . SourceField::class . '@anonymous] on ' . FromSourceFieldsInterface::class . '@anonymous::getSourceFields() extends #[SourceField]. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use #[SourceField] itself.'],
+            $notices,
+        );
     }
 
     public function testQueryProviderWithIterableClass(): void

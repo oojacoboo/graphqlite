@@ -47,6 +47,7 @@ use function array_map;
 use function basename;
 use function class_exists;
 use function glob;
+use function in_array;
 use function sort;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
@@ -410,7 +411,7 @@ final class ChangedInV9Test extends AbstractQueryProvider
     {
         $this->assertNotices(
             [
-                self::subclassNotice('ApiCost', 'AttributeSubclass\Book', 'Cost'),
+                self::subclassNotice('ApiCost', 'AttributeSubclass\Publication', 'Cost'),
                 self::subclassNotice('ApiDecorate', 'AttributeSubclass\BookFactory::decorateBook()', 'Decorate'),
                 self::subclassNotice('ApiEnumType', 'AttributeSubclass\Genre', 'Type'),
                 self::subclassNotice('ApiExtendType', 'AttributeSubclass\BookExtension', 'ExtendType'),
@@ -469,7 +470,9 @@ final class ChangedInV9Test extends AbstractQueryProvider
 
     private static function subclassNotice(string $attribute, string $place, string $parent): string
     {
-        return '#[' . self::FIXTURES . 'Attributes\\' . $attribute . '] on ' . self::FIXTURES . $place . ' extends #[' . $parent . ']. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use #[' . $parent . '] itself, or write an attribute of your own that a field middleware reads.';
+        $alternative = in_array($parent, ['Cost', 'Logged', 'Right'], true) ? ', or write an attribute of your own that a field middleware reads' : '';
+
+        return '#[' . self::FIXTURES . 'Attributes\\' . $attribute . '] on ' . self::FIXTURES . $place . ' extends #[' . $parent . ']. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use #[' . $parent . '] itself' . $alternative . '.';
     }
 
     /** @param list<string> $expected In alphabetical order */

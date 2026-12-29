@@ -11,6 +11,7 @@ use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Annotations\AbstractGraphQLElement;
 use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
+use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 use Throwable;
 
 use function array_filter;
@@ -19,10 +20,11 @@ use function array_intersect_key;
 use function array_key_exists;
 use function array_map;
 use function class_exists;
-use function class_parents;
+use function get_parent_class;
 use function implode;
 use function in_array;
 use function interface_exists;
+use function is_a;
 use function preg_replace;
 use function sprintf;
 use function str_starts_with;
@@ -169,7 +171,7 @@ final class Deprecation
             return;
         }
 
-        foreach (class_parents($className) ?: [] as $parent) {
+        for ($parent = get_parent_class($className); $parent !== false; $parent = get_parent_class($parent)) {
             // GraphQLite 9 keeps the first one open, and the second one, which it removes, raises its own notice
             if (! str_starts_with($parent, self::OLD_NAMESPACE) || in_array($parent, [AbstractGraphQLElement::class, HideIfUnauthorized::class], true)) {
                 continue;
@@ -177,10 +179,11 @@ final class Deprecation
 
             self::once(sprintf(
                 '#[%1$s] on %2$s extends #[%3$s]. GraphQLite 9 makes its attributes final, so PHP refuses to load this class there. Use '
-                . '#[%3$s] itself, or write an attribute of your own that a field middleware reads.',
+                . '#[%3$s] itself%4$s.',
                 $className,
                 self::describe($element),
                 self::shortName($parent),
+                is_a($parent, MiddlewareAnnotationInterface::class, true) ? ', or write an attribute of your own that a field middleware reads' : '',
             ), $className);
 
             return;
