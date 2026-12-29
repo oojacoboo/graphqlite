@@ -80,7 +80,12 @@ final class PrefixedCache implements CacheInterface
             $values[$key] = array_key_exists($prefixedKey, $storedValues) ? $storedValues[$prefixedKey] : $default;
         }
 
-        return array_filter(array_keys($values), is_int(...)) === [] ? $values : self::withStringKeys($values);
+        if (array_filter(array_keys($values), is_int(...)) !== []) {
+            return self::withStringKeys($values);
+        }
+
+        /** @var array<string, mixed> $values No key is an integer */
+        return $values;
     }
 
     /**
