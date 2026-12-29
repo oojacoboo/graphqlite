@@ -24,6 +24,8 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\TwoNamedTypeExtensions\EmailExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\TwoNamedTypeExtensions\PhoneExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuilt\Lamp;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\HandBuiltInterface\Vehicle;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Listed\Office;
@@ -35,6 +37,7 @@ use function implode;
 use function restore_error_handler;
 use function set_error_handler;
 use function str_contains;
+use function strstr;
 
 use const DIRECTORY_SEPARATOR;
 use const E_USER_DEPRECATED;
@@ -63,6 +66,35 @@ final class ThrowingErrorHandlerTest extends TestCase
             $schema = $this->createSchema($fixtures, $devMode);
 
             $this->assertRequests($schema, $query, $notice, $expected);
+        }
+    }
+
+    /** The first one stops the pass over the files, which has to come to the second one in the next request */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testEachExtensionByNameRaisesItsNotice(bool $devMode): void
+    {
+        $schema = $this->createSchema('ChangedInV9\TwoNamedTypeExtensions', $devMode);
+        $query = '{ person { name } personSummary { initial email phone } }';
+        $extending = [];
+
+        self::throwNotices();
+        try {
+            foreach (['first', 'second'] as $request) {
+                try {
+                    $this->execute($schema, $query);
+                    $this->fail('Expected a notice in the ' . $request . ' request.');
+                } catch (ErrorException $e) {
+                    $this->assertStringContainsString('extends type "PersonSummary" by name', $e->getMessage());
+                    $extending[] = strstr($e->getMessage(), ' ', true);
+                }
+            }
+
+            $this->assertEqualsCanonicalizing([EmailExtension::class, PhoneExtension::class], $extending);
+            $this->assertSame(['person' => ['name' => 'Kate'], 'personSummary' => ['initial' => 'K', 'email' => 'kate@example.com', 'phone' => '555']], $this->execute($schema, $query));
+        } finally {
+            Deprecation::forget();
+            restore_error_handler();
         }
     }
 

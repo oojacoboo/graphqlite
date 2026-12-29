@@ -16,6 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\SimpleCache\CacheInterface;
+use ReflectionClass;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -42,15 +43,19 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\Hel
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\MixedController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\PorpaginasExtension\Note;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\Shared\InterfaceWithBrokenAttribute;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\TwoNamedTypeExtensions\EmailExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\TwoNamedTypeExtensions\PhoneExtension;
 
 use function array_map;
 use function basename;
 use function class_exists;
+use function filemtime;
 use function glob;
 use function in_array;
 use function sort;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
+use function touch;
 
 /**
  * Code that raises no error in 8.x but means something else in GraphQLite 9
@@ -338,6 +343,25 @@ final class ChangedInV9Test extends AbstractQueryProvider
                 $this->query($this->createSchema('NamedTypeExtensionReplaced'), '{ contact { name phone } contactSummary { initial phone } }'),
             );
         });
+    }
+
+    /** A changed file has every type with an extension mapped, which is no reason to repeat the notices of the other files */
+    public function testAChangedExtensionRaisesOnlyItsOwnNotice(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+        $build = fn (): Schema => $this->createSchema('TwoNamedTypeExtensions', static fn (SchemaFactory $factory) => $factory->devMode(), $cache);
+
+        $this->assertCount(2, $this->collectDeprecations($build));
+        $this->assertSame([], $this->collectDeprecations($build));
+
+        foreach ([EmailExtension::class, PhoneExtension::class] as $changed) {
+            $fileName = (string) (new ReflectionClass($changed))->getFileName();
+            touch($fileName, (int) filemtime($fileName) + 1);
+
+            $notices = $this->collectDeprecations($build);
+            $this->assertCount(1, $notices);
+            $this->assertStringStartsWith($changed . ' extends type "PersonSummary" by name', $notices[0]);
+        }
     }
 
     public function testDocblockTypesAroundAnIterableClass(): void
