@@ -84,8 +84,10 @@ final class PrefixedCache implements CacheInterface
             return self::withStringKeys($values);
         }
 
-        /** @var array<string, mixed> $values No key is an integer */
-        return $values;
+        /** @var array<string, mixed> $stringKeyed No key is an integer */
+        $stringKeyed = $values;
+
+        return $stringKeyed;
     }
 
     /**
