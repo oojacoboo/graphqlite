@@ -45,7 +45,7 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
             throw FailedResolvingInputType::createForNotInstantiableClass($className);
         }
 
-        $fields = function () use ($isUpdate, $inputName, $className, $fieldsBuilder) {
+        $fields = function () use ($isUpdate, $inputName, $className, $fieldsBuilder): array {
             // webonyx calls this again from assertValid(), and a second pass would list every field twice.
             if ($this->fieldConfigs !== null) {
                 return $this->fieldConfigs;
