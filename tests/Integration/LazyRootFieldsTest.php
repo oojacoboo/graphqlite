@@ -105,14 +105,12 @@ class LazyRootFieldsTest extends TestCase
                 parent::__construct($adapter);
             }
 
-            /** @param iterable<string> $keys */
-            public function getMultiple($keys, $default = null): iterable
+            /** @param string $key */
+            public function get($key, $default = null): mixed
             {
-                foreach ($keys as $key) {
-                    $this->reads[] = $key;
-                }
+                $this->reads[] = $key;
 
-                return parent::getMultiple($keys, $default);
+                return parent::get($key, $default);
             }
         };
     }

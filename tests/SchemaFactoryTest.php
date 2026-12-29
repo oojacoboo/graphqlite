@@ -26,7 +26,6 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\SimpleCache\CacheInterface;
-use Psr\SimpleCache\InvalidArgumentException;
 use ReflectionMethod;
 use ReflectionProperty;
 use RuntimeException;
@@ -89,8 +88,6 @@ use function array_keys;
 use function array_map;
 use function file_get_contents;
 use function in_array;
-use function ini_get;
-use function ini_set;
 use function md5;
 use function preg_grep;
 use function str_starts_with;
@@ -522,51 +519,24 @@ class SchemaFactoryTest extends TestCase
         $this->assertSame([], array_filter($keys, static fn (string $key): bool => ! str_starts_with($key, $prefix)));
     }
 
-    public function testTheCacheRefusesReservedCharactersInAKey(): void
+    #[TestWith(['get', true])]
+    #[TestWith(['get', false])]
+    #[TestWith(['set', true])]
+    #[TestWith(['set', false])]
+    public function testAnErrorOfTheCacheIsNotHidden(string $method, bool $devMode): void
     {
-        $context = $this->contextOf(new ArrayAdapter(), 'TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration');
-
-        // Symfony checks a key in an assertion, so without assertions only the check of this library refuses it
-        $assertions = ini_get('zend.assertions');
-        if ($assertions === '1') {
-            ini_set('zend.assertions', '0');
-        }
-
-        try {
-            foreach (['set', 'setMultiple'] as $method) {
-                try {
-                    $method === 'set'
-                        ? $context->cache->set('App\Product:1', ['lamp'])
-                        : $context->cache->setMultiple(['app.products' => ['lamp'], 'App\Product:1' => ['lamp']]);
-                    $this->fail('The key was accepted by ' . $method . '()');
-                } catch (InvalidArgumentException $exception) {
-                    $this->assertStringContainsString('reserved characters', $exception->getMessage());
-                }
-            }
-
-            // A refused key leaves nothing behind that fails later reads and writes
-            $this->assertTrue($context->cache->set('app.products', ['lamp']));
-            $this->assertSame(['lamp'], $context->cache->get('app.products'));
-            $this->assertTrue($context->cache->setMultiple(['12' => 'twelve']));
-            $this->assertSame('twelve', $context->cache->get('12'));
-        } finally {
-            if ($assertions === '1') {
-                ini_set('zend.assertions', '1');
-            }
-        }
-    }
-
-    public function testASchemaIsBuiltWhenTheCacheIsDown(): void
-    {
+        $exception = new RuntimeException('The cache is down');
         $cache = $this->createStub(CacheInterface::class);
-        $cache->method('getMultiple')->willThrowException(new RuntimeException('The cache is down'));
-        $cache->method('setMultiple')->willThrowException(new RuntimeException('The cache is down'));
-
-        $this->doTestSchema((new SchemaFactory($cache, new AutowiringContainer()))
+        $cache->method($method)->willThrowException($exception);
+        $factory = (new SchemaFactory($cache, new AutowiringContainer()))
+            ->devMode($devMode)
             ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration')
             ->setAuthenticationService(new VoidAuthenticationService())
-            ->setAuthorizationService(new VoidAuthorizationService())
-            ->createSchema());
+            ->setAuthorizationService(new VoidAuthorizationService());
+
+        $this->expectExceptionObject($exception);
+
+        GraphQL::executeQuery($factory->createSchema(), '{ contact(name: "Joe") { name } }');
     }
 
     private function contextOf(ArrayAdapter $cache, string $namespace, bool $devMode = false): FactoryContext

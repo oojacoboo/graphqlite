@@ -59,7 +59,6 @@ use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use Traversable;
 
 use function array_filter;
-use function array_keys;
 use function str_contains;
 
 class ClassFinderTypeMapperTest extends AbstractQueryProvider
@@ -306,11 +305,11 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             /** @var list<string> */
             public array $written = [];
 
-            public function setMultiple($values, $ttl = null): bool
+            public function set($key, $value, $ttl = null): bool
             {
-                $this->written = [...$this->written, ...array_keys($values)];
+                $this->written[] = $key;
 
-                return parent::setMultiple($values, $ttl);
+                return parent::set($key, $value, $ttl);
             }
         };
 

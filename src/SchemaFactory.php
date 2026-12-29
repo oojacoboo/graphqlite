@@ -18,8 +18,8 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\Psr16Adapter;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
-use TheCodingMachine\GraphQLite\Cache\KeyCheckedCache;
 use TheCodingMachine\GraphQLite\Cache\ModificationTimes;
+use TheCodingMachine\GraphQLite\Cache\PrefixedCache;
 use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
@@ -363,8 +363,8 @@ class SchemaFactory
     public function createSchema(): Schema
     {
         // 1. The shared services
-        $cacheAdapter = new Psr16Adapter($this->cache, $this->cachePrefix());
-        $cache = new KeyCheckedCache($cacheAdapter);
+        $cachePrefix = $this->cachePrefix();
+        $cache = new PrefixedCache($this->cache, $cachePrefix);
         $modificationTimes = new ModificationTimes();
         $classFinder = $this->createClassFinder($cache, $modificationTimes);
         $classFinderComputedCache = $this->devMode ?
@@ -389,7 +389,7 @@ class SchemaFactory
         // 2. What changes fields, input fields and types
         $authenticationService = $this->authenticationService ?: new FailAuthenticationService();
         $authorizationService = $this->authorizationService ?: new FailAuthorizationService();
-        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage($cacheAdapter);
+        $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage(new Psr16Adapter($this->cache, $cachePrefix));
         $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
         $accessMiddleware = new AccessMiddleware(
             new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver),
