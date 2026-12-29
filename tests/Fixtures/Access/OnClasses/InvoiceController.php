@@ -23,12 +23,6 @@ class InvoiceController
         return new Receipt();
     }
 
-    #[Query]
-    public function report(): Report
-    {
-        return new Report();
-    }
-
     #[Mutation]
     public function addInvoice(InvoiceInput $invoice): bool
     {

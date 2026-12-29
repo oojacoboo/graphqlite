@@ -8,9 +8,8 @@ use TheCodingMachine\GraphQLite\Attributes\Field;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Type;
 
-/** The recommended form, and a class attribute that its author reads. */
+/** The recommended form. */
 #[Type]
-#[RequiresLogin]
 class Receipt
 {
     #[Field]

@@ -7,6 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class Logged
+final class Logged
 {
 }

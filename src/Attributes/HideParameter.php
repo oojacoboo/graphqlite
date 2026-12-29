@@ -11,6 +11,6 @@ use Attribute;
  * This is only possible if the parameter has a default value.
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class HideParameter
+final class HideParameter
 {
 }

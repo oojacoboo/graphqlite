@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
-class Cost
+final class Cost
 {
     /**
      * @param int $complexity Complexity for that field

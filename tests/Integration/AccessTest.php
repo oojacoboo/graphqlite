@@ -33,7 +33,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\Invoice;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\InvoiceController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\InvoiceInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\Receipt;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\OnClasses\Report;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\SecretController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\SecretInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Access\UnknownFunctionInput;
@@ -228,7 +227,6 @@ final class AccessTest extends TestCase
 
     #[TestWith(['{ invoice { total } }', '#[Logged] on class ', Invoice::class])]
     #[TestWith(['mutation { addInvoice(invoice: {total: 1}) }', '#[Right] on class ', InvoiceInput::class])]
-    #[TestWith(['{ report { total } }', '#[AdminOnly] on class ', Report::class])]
     #[TestWith(['{ archive }', '#[Security] on class ', BaseController::class])]
     public function testAnAccessAttributeOnAClassIsRefused(string $query, string $message, string $className): void
     {
@@ -239,13 +237,11 @@ final class AccessTest extends TestCase
             Invoice::class,
             InvoiceInput::class,
             Receipt::class,
-            Report::class,
         ]);
 
         $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query));
         $this->assertRefused($message, static fn () => GraphQL::executeQuery($schema, $query), 'second request');
 
-        // The author of #[RequiresLogin] allows it on a class
         $this->assertSame(['receipt' => ['total' => 10]], GraphQL::executeQuery($schema, '{ receipt { total } }')->toArray()['data']);
         $this->expectException(MisplacedAccessAttributeException::class);
         $schema->assertValid();

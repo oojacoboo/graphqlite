@@ -11,7 +11,7 @@ use Attribute;
  * This is meant to be used only when the input type is provided by a third-party library and you want to modify it.
  */
 #[Attribute(Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Decorate
+final class Decorate
 {
     public function __construct(private readonly string $inputTypeName)
     {

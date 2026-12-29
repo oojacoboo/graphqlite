@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Described;
 
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 use TheCodingMachine\GraphQLite\Attributes\Field;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\FailingExtendType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\Failure;
 
 /** Fails once while the type is extended. */
-#[FailingExtendType(Shop::class)]
+#[ExtendType(class: [new Failure('ExtendType'), Shop::class][1])]
 class HoursExtension
 {
     #[Field]

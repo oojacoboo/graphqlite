@@ -36,6 +36,7 @@ use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use stdClass;
+use TheCodingMachine\GraphQLite\Attributes\AbstractSourceField;
 use TheCodingMachine\GraphQLite\Attributes\Autowire;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Attributes\Field;
@@ -96,10 +97,8 @@ use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
 use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
 use TheCodingMachine\GraphQLite\Middlewares\MissingMagicGetException;
-use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
@@ -474,7 +473,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertSame('test', $fields['test']->name);
     }
 
-    public function testDynamicSourceFieldsCanBeOfASubclassOrMagic(): void
+    public function testDynamicSourceFieldsCanBeMagic(): void
     {
         $fields = $this->getFieldsBuilder()->getFields(
             new #[Type(class: TestObject::class)] class implements FromSourceFieldsInterface {
@@ -486,8 +485,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
                 public function getSourceFields(): array
                 {
                     return [
-                        new class ('test') extends SourceField {
-                        },
+                        new SourceField(name: 'test'),
                         new MagicField(name: 'magic', outputType: 'String'),
                     ];
                 }
@@ -495,6 +493,28 @@ class FieldsBuilderTest extends AbstractQueryProvider
         );
 
         $this->assertSame(['test', 'magic'], array_keys($fields));
+    }
+
+    public function testSourceAndMagicFieldsAreReadInTheirOrder(): void
+    {
+        $fields = $this->getFieldsBuilder()->getFields(
+            new #[Type(class: TestObject::class)]
+            #[MagicField(name: 'first', outputType: 'String')]
+            #[SourceField(name: 'test')]
+            #[SourceField(name: 'sibling')]
+            #[OtherSourceField(name: 'testBool')]
+            #[MagicField(name: 'test', outputType: 'ID')]
+            class {
+                public function __get(string $name): string
+                {
+                    return $name;
+                }
+            },
+        );
+
+        // The last one of a name wins, and an attribute that only extends their base class is not GraphQLite's
+        $this->assertSame(['first', 'test', 'sibling'], array_keys($fields));
+        $this->assertSame('ID', $fields['test']->getType()->toString());
     }
 
     public function testQueryProviderWithIterableClass(): void
@@ -918,7 +938,7 @@ class FieldsBuilderTest extends AbstractQueryProvider
     #[TestWith(['prefetch', Prefetch::class])]
     #[TestWith(['useInputType', UseInputType::class])]
     #[TestWith(['ofAnotherPackage', ForParameter::class])]
-    #[TestWith(['withoutTargets', HideParameterWithoutTargets::class])]
+    #[TestWith(['withoutTargets', ForParameterWithoutTargets::class])]
     public function testAParameterAttributeOnAMethodIsRefused(string $method, string $attribute): void
     {
         $this->expectException(InvalidParameterException::class);
@@ -926,13 +946,12 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
     }
 
-    /** It may be meant for the method, so GraphQLite cannot tell; it is no longer read for the parameters */
-    public function testAnAttributeForMethodsAndParametersIsReadWhereItIs(): void
+    /** It may be meant for the method, so GraphQLite cannot tell */
+    public function testAnAttributeForMethodsAndParametersIsAllowedOnAMethod(): void
     {
-        $getParameter = fn (string $method): ParameterInterface => $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method))['email'];
+        $parameters = $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, 'forBothOnMethod'));
 
-        $this->assertInstanceOf(InputTypeParameter::class, $getParameter('forBothOnMethod'));
-        $this->assertInstanceOf(DefaultValueParameter::class, $getParameter('forBothOnParameter'));
+        $this->assertInstanceOf(InputTypeParameter::class, $parameters['email']);
     }
 
     public function testSourceFieldTakesParameterAttributes(): void
@@ -1207,17 +1226,26 @@ class FieldsBuilderTest extends AbstractQueryProvider
     }
 }
 
+#[Attribute(Attribute::TARGET_CLASS)]
+class OtherSourceField extends AbstractSourceField
+{
+    public function shouldFetchFromMagicProperty(): bool
+    {
+        return false;
+    }
+}
+
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class ForParameter
 {
 }
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
-class ForMethodAndParameter extends HideParameter
+class ForMethodAndParameter
 {
 }
 
-class HideParameterWithoutTargets extends HideParameter
+class ForParameterWithoutTargets extends ForParameter
 {
 }
 
@@ -1253,17 +1281,13 @@ class ParameterAttributesOnMethods
     {
     }
 
-    #[HideParameterWithoutTargets]
+    #[ForParameterWithoutTargets]
     public function withoutTargets(string $email = ''): void
     {
     }
 
     #[ForMethodAndParameter]
     public function forBothOnMethod(string $email = ''): void
-    {
-    }
-
-    public function forBothOnParameter(#[ForMethodAndParameter] string $email = ''): void
     {
     }
 }

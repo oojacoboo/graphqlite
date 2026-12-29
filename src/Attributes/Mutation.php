@@ -7,6 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class Mutation extends AbstractGraphQLElement
+final class Mutation extends AbstractGraphQLElement
 {
 }

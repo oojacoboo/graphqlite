@@ -7,6 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class Query extends AbstractGraphQLElement
+final class Query extends AbstractGraphQLElement
 {
 }

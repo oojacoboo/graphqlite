@@ -8,8 +8,8 @@ use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionParameter;
+use TheCodingMachine\GraphQLite\Attributes\AbstractSourceField;
 use TheCodingMachine\GraphQLite\Attributes\ExtendType;
-use TheCodingMachine\GraphQLite\Attributes\SourceField;
 
 use function sprintf;
 
@@ -54,7 +54,7 @@ trait CannotMapTypeTrait
     }
 
     /** @param ReflectionClass<object> $class */
-    public function addSourceFieldInfo(ReflectionClass $class, SourceField $sourceField): void
+    public function addSourceFieldInfo(ReflectionClass $class, AbstractSourceField $sourceField): void
     {
         if ($this->locationInfoAdded !== false) {
             return;

@@ -22,7 +22,6 @@ use TheCodingMachine\GraphQLite\Attributes\Cost;
 use TheCodingMachine\GraphQLite\Attributes\HideParameter;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Right;
-use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\Attributes\TooManyAttributesException;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\SchemaFactory;
@@ -63,11 +62,11 @@ final class AttributeBagTest extends TestCase
         $bag = new AttributeBag([], new ReflectionMethod(TaggedElements::class, 'method'));
 
         // Asked for by its class, by a parent class and by an interface
-        $rule = $bag->get(RuleTag::class);
-        $this->assertSame($rule, $bag->get(RuleTag::class));
-        $this->assertSame($rule, $bag->get(Security::class));
-        $this->assertSame($rule, $bag->get(Tag::class));
-        $this->assertSame(1, CountedRule::$built);
+        $counted = $bag->get(CountedTag::class);
+        $this->assertSame($counted, $bag->get(CountedTag::class));
+        $this->assertSame($counted, $bag->get(Counted::class));
+        $this->assertSame($counted, $bag->get(Tag::class));
+        $this->assertSame(1, Counted::$built);
     }
 
     public function testBuildsOnlyWhatIsAskedFor(): void
@@ -161,7 +160,7 @@ interface Tag
 {
 }
 
-class CountedRule
+abstract class Counted
 {
     public static int $built = 0;
 
@@ -169,15 +168,10 @@ class CountedRule
     {
         self::$built++;
     }
-
-    public function __invoke(): bool
-    {
-        return true;
-    }
 }
 
 #[Attribute]
-class RuleTag extends Security implements Tag
+class CountedTag extends Counted implements Tag
 {
 }
 
@@ -188,7 +182,7 @@ class TaggedElements
 
     #[Unmarked('first')]
     #[Cost]
-    #[RuleTag(rule: new CountedRule())]
+    #[CountedTag]
     #[Unmarked('second')]
     #[NotInstalled]
     public function method(): void

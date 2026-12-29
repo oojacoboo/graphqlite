@@ -14,7 +14,7 @@ use function ltrim;
  * Put on a class to add fields to the GraphQL type of another PHP class, or to the type with the given name.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
-class ExtendType
+final class ExtendType
 {
     /** @var class-string|null */
     private readonly string|null $class;

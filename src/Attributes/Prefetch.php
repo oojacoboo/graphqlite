@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class Prefetch
+final class Prefetch
 {
     /**
      * @param string|array{class-string, string}|object $callable The prefetch method: a bare method name on

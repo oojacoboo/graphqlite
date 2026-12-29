@@ -9,7 +9,7 @@ use Attribute;
 use function in_array;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Field extends AbstractGraphQLElement
+final class Field extends AbstractGraphQLElement
 {
     /** @var string[]|null */
     private readonly array|null $for;

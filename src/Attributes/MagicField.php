@@ -13,7 +13,7 @@ use function in_array;
  * A field read through the magic method __get() of the source object
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-class MagicField extends SourceField
+final class MagicField extends AbstractSourceField
 {
     /** @param list<object> $attributes Read by the field middlewares, as if they were on the field */
     public function __construct(

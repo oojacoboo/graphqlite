@@ -11,6 +11,6 @@ use Attribute;
  * If the parameter is not nullable, the user MUST be logged to access the resource.
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class InjectUser
+final class InjectUser
 {
 }

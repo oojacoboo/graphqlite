@@ -10,7 +10,7 @@ use Attribute;
  * Put on a class to use it as a GraphQL input type.
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
-class Input
+final class Input
 {
     private readonly bool $default;
 

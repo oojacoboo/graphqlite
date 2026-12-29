@@ -7,6 +7,6 @@ namespace TheCodingMachine\GraphQLite\Attributes;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class Subscription extends AbstractGraphQLElement
+final class Subscription extends AbstractGraphQLElement
 {
 }

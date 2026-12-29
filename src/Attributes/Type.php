@@ -12,7 +12,7 @@ use function ltrim;
  * Put on a class, interface or enum to publish it, or the class it names, as a GraphQL type.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
-class Type
+final class Type
 {
     /** @var class-string|null */
     private readonly string|null $class;

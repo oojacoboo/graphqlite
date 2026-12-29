@@ -11,7 +11,6 @@ use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -31,7 +30,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampCon
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\SecondExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltExtension\Note;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\OperationSubclass\ApiControllerOutsideContainer;
 
 use function array_map;
 
@@ -129,50 +127,6 @@ final class ChangedInV9Test extends TestCase
         );
     }
 
-    public function testControllerWithOnlySubclassesOfTheOperationAttributes(): void
-    {
-        $container = new class implements ContainerInterface {
-            private AutowiringContainer $container;
-
-            public function __construct()
-            {
-                $this->container = new AutowiringContainer();
-            }
-
-            public function get(string $id): object
-            {
-                return $this->container->get($id);
-            }
-
-            public function has(string $id): bool
-            {
-                return $id !== ApiControllerOutsideContainer::class && $this->container->has($id);
-            }
-        };
-
-        $schema = $this->createSchema('OperationSubclass', container: $container);
-
-        $this->assertQueriesHaveTypes(['plain' => 'String!', 'extended' => 'String!', 'secret' => 'String!'], $schema);
-        $this->assertSame(['dropSecret'], $schema->getMutationType()->getFieldNames());
-        $this->assertSame(['secret' => 'secret'], $this->query($schema, '{ secret }'));
-    }
-
-    public function testSubclassesOfTheOtherAttributes(): void
-    {
-        $schema = $this->createSchema('AttributeSubclass');
-
-        $this->assertSame(['title', 'pages'], $schema->getType('Book')->getFieldNames());
-        $this->assertSame(['label'], $schema->getType('Shelf')->getFieldNames());
-        $this->assertEquals(
-            ['title' => 'String!', 'subtitle' => 'String', 'genre' => 'String!', 'language' => 'String!'],
-            array_map(static fn ($field): string => $field->getType()->toString(), $schema->getType('BookInput')->getFields()),
-        );
-        $this->assertSame(
-            ['saveBook' => ['title' => 'Emma 2', 'pages' => 300]],
-            $this->query($schema, 'mutation { saveBook(book: {title: "Emma", volume: 2}) { title pages } }'),
-        );
-    }
-
     public function testAttributeThatCannotBeLoadedFailsTheBuild(): void
     {
         $schema = $this->createSchema('BrokenAttribute', validate: false);
@@ -187,10 +141,9 @@ final class ChangedInV9Test extends TestCase
         string $namespace,
         callable|null $configure = null,
         CacheInterface|null $cache = null,
-        ContainerInterface|null $container = null,
         bool $validate = true,
     ): Schema {
-        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), $container ?? new AutowiringContainer()))
+        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
             ->prodMode()
             ->addNamespace(self::FIXTURES . $namespace)
             ->setAuthenticationService(new class implements AuthenticationServiceInterface {

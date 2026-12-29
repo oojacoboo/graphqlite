@@ -11,7 +11,7 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use function in_array;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
-class Security
+final class Security
 {
     private const string NOT_GIVEN = '__fail__with__magic__key__';
 

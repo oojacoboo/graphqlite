@@ -6,7 +6,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Decora
 
 use TheCodingMachine\GraphQLite\Attributes\Decorate;
 use TheCodingMachine\GraphQLite\Attributes\Factory;
-use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\FailingUseInputType;
+use TheCodingMachine\GraphQLite\Attributes\UseInputType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attributes\Failure;
 
 class OrderFactory
 {
@@ -18,7 +19,7 @@ class OrderFactory
 
     /** Fails once while the fields of the input type are built. */
     #[Decorate(inputTypeName: 'OrderInput')]
-    public function addNote(Order $order, #[FailingUseInputType('String!')]
+    public function addNote(Order $order, #[UseInputType([new Failure('UseInputType'), 'String!'][1])]
     string $note,): Order
     {
         return new Order([...$order->lines, $note]);

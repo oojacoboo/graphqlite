@@ -11,7 +11,7 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
  * Factories are methods used to declare GraphQL input types.
  */
 #[Attribute(Attribute::TARGET_METHOD)]
-class Factory
+final class Factory
 {
     public function __construct(
         private readonly string|null $name = null,

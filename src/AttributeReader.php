@@ -20,7 +20,12 @@ use function preg_match;
 use function stripos;
 use function strtolower;
 
-/** Reads PHP attributes, matching subclasses */
+/**
+ * Reads PHP attributes, matching interfaces and parent classes
+ *
+ * IS_INSTANCEOF also makes PHP load the class of each attribute. One that extends a final attribute, such as #[Right], is then a
+ * fatal error; a read by the exact name would skip it, and leave its field open.
+ */
 final class AttributeReader
 {
     /**

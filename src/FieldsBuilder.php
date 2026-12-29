@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
-use Attribute;
 use Closure;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputType;
@@ -22,6 +21,7 @@ use ReflectionMethod;
 use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\AbstractGraphQLElement;
+use TheCodingMachine\GraphQLite\Attributes\AbstractSourceField;
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\InvalidParameterException;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\MisplacedAccessAttributeException;
@@ -29,6 +29,7 @@ use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 use TheCodingMachine\GraphQLite\Attributes\Field;
 use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\Attributes\SourceField;
@@ -511,26 +512,12 @@ class FieldsBuilder
             foreach ($refClass->getAttributes($accessAttribute, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
                 /** @var class-string $attributeName */
                 $attributeName = $attribute->getName();
-                if (! self::isAllowedOnClasses($attributeName)) {
-                    throw MisplacedAccessAttributeException::onClass($attributeName, $refClass->getName());
-                }
+                throw MisplacedAccessAttributeException::onClass($attributeName, $refClass->getName());
             }
         }
 
         // Only now, or a class refused by one request would pass in the next one
         $this->withoutAccessAttributes[$refClass->getName()] = true;
-    }
-
-    /**
-     * Whether the attribute may be put on a class, so that its author reads it there; GraphQLite's own may not
-     *
-     * @param class-string $attribute
-     */
-    private static function isAllowedOnClasses(string $attribute): bool
-    {
-        $declaration = (new ReflectionClass($attribute))->getAttributes(Attribute::class)[0] ?? null;
-
-        return $declaration !== null && ($declaration->newInstance()->flags & Attribute::TARGET_CLASS) !== 0;
     }
 
     /**
@@ -618,7 +605,7 @@ class FieldsBuilder
      */
     private function describeField(
         ReflectionMethod|ReflectionProperty $member,
-        AbstractGraphQLElement|SourceField $attribute,
+        AbstractGraphQLElement|AbstractSourceField $attribute,
         string $name,
         (OutputType&Type)|null $type,
         object|null $service = null,
@@ -650,7 +637,7 @@ class FieldsBuilder
                 array_shift($refParameters);
             }
 
-            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $attribute instanceof SourceField ? $attribute : null);
+            $parameters = $this->mapParameters($member, $refParameters, $docBlock, $attribute instanceof AbstractSourceField ? $attribute : null);
             $resolver = $originalResolver = $service === null
                 ? new SourceMethodResolver($member)
                 /** @phpstan-ignore argument.type */
@@ -696,7 +683,12 @@ class FieldsBuilder
 
         $fields = [];
         for ($declaringClass = $refClass; $declaringClass !== false; $declaringClass = $declaringClass->getParentClass()) {
-            $classFields = $this->getFieldsFromSourceFields(AttributeReader::all($declaringClass, SourceField::class), $refClass);
+            // Read together, because the last one of a name wins
+            $sourceFields = array_filter(
+                AttributeReader::all($declaringClass, AbstractSourceField::class),
+                static fn (AbstractSourceField $sourceField): bool => $sourceField instanceof SourceField || $sourceField instanceof MagicField,
+            );
+            $classFields = $this->getFieldsFromSourceFields($sourceFields, $refClass);
             foreach ($classFields as $name => $field) {
                 $memberOrigin = isset($publishedMemberFields[$name]) ? $this->origins[$publishedMemberFields[$name]] ?? null : null;
                 if ($memberOrigin !== null && is_subclass_of($memberOrigin['class'], $declaringClass->getName())) {
@@ -722,7 +714,7 @@ class FieldsBuilder
     }
 
     /**
-     * @param SourceField[] $sourceFields
+     * @param AbstractSourceField[] $sourceFields
      * @param ReflectionClass<object> $refClass The type class that has the source fields, or a class below it
      *
      * @return array<string, QueryField> By the published name; the last one of a name wins
@@ -863,7 +855,7 @@ class FieldsBuilder
     private function resolveOutputType(
         string $outputType,
         ReflectionClass $refClass,
-        SourceField $sourceField,
+        AbstractSourceField $sourceField,
     ): OutputType&Type
     {
         try {
@@ -928,7 +920,7 @@ class FieldsBuilder
         ReflectionMethod $refMethod,
         array $refParameters,
         DocBlock $docBlock,
-        SourceField|null $sourceField = null,
+        AbstractSourceField|null $sourceField = null,
     ): array
     {
         /** @var array<string|int, list<object>> $attributesOfSourceField PHP turns a numeric name into an integer */

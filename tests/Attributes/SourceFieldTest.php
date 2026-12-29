@@ -109,12 +109,12 @@ class SourceFieldTest extends TestCase
         ];
 
         // It inherits no targets, and "new" does not ask for them
-        yield 'subclass of an attribute of a parameter' => [
+        yield 'subclass of an attribute of a parameter, without targets' => [
             [
-                new class extends HideParameter {
+                new class extends OnParameter {
                 },
             ],
-            'attributes of the field, and ' . HideParameter::class . '@anonymous',
+            'attributes of the field, and ' . OnParameter::class . '@anonymous',
         ];
     }
 
@@ -131,4 +131,9 @@ class SourceFieldTest extends TestCase
         $this->expectExceptionMessage('The attributes of parameter "foo" in #[SourceField(name: "test")] must be objects, such as new Logged(); string given.');
         new SourceField(name: 'test', parameterAttributes: ['foo' => [HideParameter::class]]);
     }
+}
+
+#[Attribute(Attribute::TARGET_PARAMETER)]
+class OnParameter
+{
 }

@@ -10,7 +10,7 @@ use Attribute;
  * Use this attribute to force using a specific input type for an input argument.
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
-class UseInputType
+final class UseInputType
 {
     public function __construct(private readonly string $inputType)
     {

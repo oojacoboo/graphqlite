@@ -6,7 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\ThrowingErrorHandler\Attrib
 
 use ErrorException;
 
-/** Makes the next attribute of this namespace fail when it is built, once */
+/** An argument that makes its attribute fail when it is built, once: #[Right([new Failure('Right'), 'EDIT'][1])] */
 final class Failure
 {
     private static bool $armed = false;
@@ -21,7 +21,7 @@ final class Failure
         self::$armed = false;
     }
 
-    public static function raise(string $attribute): void
+    public function __construct(string $attribute)
     {
         if (! self::$armed) {
             return;

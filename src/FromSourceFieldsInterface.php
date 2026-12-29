@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use TheCodingMachine\GraphQLite\Attributes\MagicField;
 use TheCodingMachine\GraphQLite\Attributes\SourceField;
 
 /**
@@ -17,7 +18,7 @@ interface FromSourceFieldsInterface
     /**
      * Dynamically returns the array of source fields to be fetched from the original object.
      *
-     * @return SourceField[]
+     * @return array<SourceField|MagicField>
      */
     public function getSourceFields(): array;
 }
