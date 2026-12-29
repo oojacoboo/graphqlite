@@ -34,6 +34,7 @@ final class ExtendTypeDiscoveryTest extends TestCase
         yield 'prod mode' => [false];
     }
 
+    /** The scan maps no type, because mapping one asks for its extensions and starts the scan again */
     #[DataProvider('modes')]
     public function testGoesThroughTheFilesOnce(bool $devMode): void
     {

@@ -9,7 +9,6 @@ use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use LogicException;
-use PHPUnit\Framework\Attributes\TestWith;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\ClassFinderTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
@@ -52,14 +51,9 @@ use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Tests\Loggers\ExceptionLogger;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\SchemaFactory;
-use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
-use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use Traversable;
-
-use function array_filter;
-use function str_contains;
 
 class ClassFinderTypeMapperTest extends AbstractQueryProvider
 {
@@ -294,34 +288,6 @@ class ClassFinderTypeMapperTest extends AbstractQueryProvider
             ['data' => ['shape' => ['__typename' => 'Square', 'name' => 'square', 'title' => 'SQUARE', 'area' => 4.0]]],
             GraphQL::executeQuery($schema, '{ shape { __typename name title area } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS),
         );
-    }
-
-    /** The scan maps no type, because mapping one asks for its extensions and starts the scan again */
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testExtensionsAreScannedOnce(bool $devMode): void
-    {
-        $cache = new class (new ArrayAdapter()) extends Psr16Cache {
-            /** @var list<string> */
-            public array $written = [];
-
-            public function set($key, $value, $ttl = null): bool
-            {
-                $this->written[] = $key;
-
-                return parent::set($key, $value, $ttl);
-            }
-        };
-
-        (new SchemaFactory($cache, new AutowiringContainer()))
-            ->devMode($devMode)
-            ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\Integration')
-            ->setAuthenticationService(new VoidAuthenticationService())
-            ->setAuthorizationService(new VoidAuthorizationService())
-            ->createSchema()
-            ->assertValid();
-
-        $this->assertCount(1, array_filter($cache->written, static fn (string $key): bool => str_contains($key, 'typeExtensions.')));
     }
 
     public function testTargetsOfExtensionsAreCheckedBeforeTheScanIsCached(): void
