@@ -87,8 +87,10 @@ Only `#[HideIfUnauthorized]`, which 9 no longer has, is skipped without an error
   uses the field of the one with `class:`. A `#[Logged]`, `#[Right]` or `#[Security]` on the other one is lost. Keep the field in
   one class, with its guard.
 - **`#[ExtendType(name: 'ContactOther')]` extends only that type.** In GraphQLite 8 its fields also reach the default type of the
-  class, such as `Contact`. If one of them guards a field with `#[Logged]`, `#[Right]` or `#[Security]`, put the guard on the
-  field of `Contact` too, or it is open in 9. The printed schema does not show this.
+  class, such as `Contact`, and replace a field of the same name there. In 9 `Contact` keeps its own field. That matters when
+  `Contact` declares a field without a guard and the extension declares it again with `#[Logged]`, `#[Right]` or `#[Security]`:
+  version 8 serves the guarded one on both types, version 9 serves the unguarded one on `Contact`. Put the guard on the field of
+  `Contact`. The printed schema does not show a guard. A field that only the extension declares leaves `Contact` in 9.
 - **Classes that extend GraphQLite's attributes are read.** GraphQLite 8 skips a controller that only has subclasses of `#[Query]`,
   `#[Mutation]` or `#[Subscription]`, and ignores a subclass of `#[Type]`, `#[ExtendType]`, `#[Factory]` or `#[Decorate]`. Version 9
   publishes them, so check their access rules first. 8.6 reports such a class only when PHP has loaded it already, so search
