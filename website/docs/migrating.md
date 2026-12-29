@@ -5,8 +5,8 @@ sidebar_label: Migrating
 ---
 
 The newest version comes first. If you are on 8.5, start with [Migrating from v8.5 to v8.6](#migrating-from-v85-to-v86), then come
-back to [version 9](#migrating-from-v8-to-v9). This page covers what most applications meet.
-[The upgrade reference](upgrade-reference.md) lists the changes one by one, with the old and the new form side by side.
+back to [version 9](#migrating-from-v8-to-v9). This page covers what most applications meet. The release notes in the
+[changelog](changelog.mdx) list the changes of each released version one by one.
 
 ## Migrating from v8 to v9
 
@@ -63,7 +63,12 @@ Afterwards, search your code for `Annotation`. The command leaves a few forms fo
   skips a `#[Annotations\Logged]` that is left below a changed import, without an error, and its field is open.
 - Two exceptions whose short name changes as well: `TooManyAnnotationsException` becomes `TooManyAttributesException`, and
   `MissingAnnotationException` becomes `MissingAttributeException`. A `catch` of a name that does not exist never matches.
-- [A few rarer forms](upgrade-reference.md#the-attributes-namespace), which the reference lists.
+- Names in a grouped import such as `use TheCodingMachine\GraphQLite\{Annotations\Query};`, behind an alias of a parent namespace
+  such as `#[G\Annotations\Query]`, and in strings with doubled backslashes.
+- The interfaces and classes that have no new name, such as `MiddlewareAnnotationInterface`, `ParameterAnnotationInterface`,
+  `MiddlewareAnnotations` and `ParameterAnnotations`. Version 9 removes them, and
+  [your own attributes](#middlewares-type-mappers-and-directives) no longer need them. If one stands in a grouped import,
+  split that line before you run the command.
 
 PHP skips an attribute whose class does not exist. So that an old `#[Security]` is not skipped in silence, GraphQLite 9 throws
 `OldAttributeNameException` when a class, method, property, parameter or enum case that it reads has an attribute with an old name.
@@ -75,8 +80,7 @@ Only `#[HideIfUnauthorized]`, which 9 no longer has, is skipped without an error
 
 - **`Impl` types leave the schema.** For an interface with a `#[Type]`, GraphQLite 8 always generates an object type, such as
   `PictureImpl` for `Picture`. Version 9 does so only when no class with a type implements the interface, and a client query with
-  `... on PictureImpl` then fails. [List the types that go](upgrade-reference.md#impl-types-that-leave-the-schema) while you are
-  on version 8.
+  `... on PictureImpl` then fails. The comparison of the two printed schemas shows the types that go.
 - **A field documented as `@return Closure(): Item` is no longer nullable.** Version 8 publishes `Item`, version 9 `Item!`. Write
   `Closure(): ?Item` where null is possible.
 - **Positional arguments of an attribute can change their meaning.** In 9 the second argument of `#[Security]` is `failWith`,
@@ -89,15 +93,15 @@ Only `#[HideIfUnauthorized]`, which 9 no longer has, is skipped without an error
   field of `Contact` too, or it is open in 9. The printed schema does not show this.
 - **Classes that extend GraphQLite's attributes are read.** GraphQLite 8 skips a controller that only has subclasses of `#[Query]`,
   `#[Mutation]` or `#[Subscription]`, and ignores a subclass of `#[Type]`, `#[ExtendType]`, `#[Factory]` or `#[Decorate]`. Version 9
-  publishes them, so check their access rules first.
-  [Search for these classes yourself](upgrade-reference.md#subclasses-of-the-attributes), because 8.6 cannot report every use.
+  publishes them, so check their access rules first. 8.6 reports such a class only when PHP has loaded it already, so search
+  your code for classes that extend these attributes.
 - **A prefetch method gets each object once.** GraphQLite 8 passed an object that is listed twice to it twice. Key its result by
   object or id, not by position. A prefetch method that fails is no longer run again with an empty list.
 - **A cache that throws no longer fails the request.** Version 9 swallows the error and the requests become slow, so monitor
   the cache.
 
-Comparing the two printed schemas shows you every type or field that 9 names or types differently. For changes in behavior that no
-schema shows, read the rows marked `none` in [the reference](upgrade-reference.md#reading-the-tables).
+Comparing the two printed schemas shows you every type or field that 9 names or types differently.
+The release notes of GraphQLite 9 will list the changes in behavior that no schema shows.
 
 ### The most common changes
 
@@ -154,9 +158,8 @@ Check these two first, because each can open a field without an error:
 
 :::
 
-The upgrade reference has [the other methods](upgrade-reference.md#extension-authors-middlewares-mappers-directives-own-attributes),
-and a table for
-[building the services without `SchemaFactory`](upgrade-reference.md#hand-wiring-building-the-services-without-schemafactory).
+The release notes of GraphQLite 9 will list the other methods, and what changes when you build the services without
+`SchemaFactory`.
 
 ## Migrating from v8.5 to v8.6
 
@@ -184,12 +187,12 @@ Most applications need no change. Check these points, because no notice tells yo
   the first argument. 8.5 ignores the list without an error and publishes the field without its guard, so require `^8.6` before
   you write one. Always name `attributes:`, because version 9 refuses the plain list.
 - **Subclasses of GraphQLite's own classes** can clash with methods that are new in 8.6, and `KcsClassFinder` can no longer be
-  extended. [The reference lists the methods](upgrade-reference.md#smaller-changes).
+  extended. The release notes of 8.6.0 list the methods.
 - **An error handler that turns `E_USER_DEPRECATED` into exceptions** makes a request fail when it raises one of the new notices.
   A process that keeps one `Schema` across requests should build a new one after such a failure.
 
-You do not have to clear the cache. [The reference has the details](upgrade-reference.md#version-86) of each point, and what 8.6
-fixes.
+You do not have to clear the cache. The release notes of 8.6.0, in the [changelog](changelog.mdx), have the details of each
+point, and what 8.6 fixes.
 
 ### Deprecation notices
 
