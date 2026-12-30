@@ -13,6 +13,7 @@ use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\Type;
 use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Container\ContainerInterface;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -27,7 +28,6 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs\Validator;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Color;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Position;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models\Size;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeGenerator;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\Tests\Loggers\ExceptionLogger;
@@ -325,36 +325,30 @@ class EndToEndTest extends IntegrationTestCase
         }
     }
 
-    public function testPrefetchException(): void
+    #[TestWith([null])]
+    #[TestWith([['user' => 1]])]
+    public function testPrefetchWithoutAContextObject(array|null $context): void
     {
         $schema = $this->mainContainer->get(Schema::class);
         assert($schema instanceof Schema);
-
-        $schema->assertValid();
 
         $queryString = '
         query {
             contacts {
                 name
-                company
-                uppercaseName
                 repeatName(prefix:"foo", suffix:"bar")
                 repeatInnerName
-                ... on User {
-                    email
-                }
             }
         }
         ';
+        $expected = [
+            'contacts' => [
+                ['name' => 'Joe', 'repeatName' => 'fooJoebar', 'repeatInnerName' => 'Joe'],
+                ['name' => 'Bill', 'repeatName' => 'fooBillbar', 'repeatInnerName' => 'Bill'],
+            ],
+        ];
 
-        $result = GraphQL::executeQuery(
-            $schema,
-            $queryString,
-        );
-
-        $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage('A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for instance new \\TheCodingMachine\\GraphQLite\\Context\\Context().');
-        $result->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
+        $this->assertSame($expected, $this->getSuccessResult(GraphQL::executeQuery($schema, $queryString, null, $context)));
     }
 
     public function testEndToEndInputTypeDate(): void

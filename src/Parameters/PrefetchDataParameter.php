@@ -8,7 +8,6 @@ use GraphQL\Deferred;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
 use TheCodingMachine\GraphQLite\Context\ContextInterface;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\QueryField;
@@ -23,7 +22,10 @@ use function is_object;
  */
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
-    /** @var WeakMap<object, PrefetchBuffer>|null By GraphQL context, so an operation's data goes away with its context */
+    /**
+     * @var WeakMap<object, PrefetchBuffer>|null By GraphQL context, or by parsed operation when the context is not an
+     * object, so an operation's data goes away with it
+     */
     private WeakMap|null $buffers = null;
 
     /** @var WeakMap<object, OperationDefinitionNode>|null The last operation seen with a GraphQL context */
@@ -46,8 +48,11 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         assert($source !== null);
 
-        $prefetchBuffer = $this->bufferFor($context);
-        $this->noticeSharedContext($context, $info);
+        $prefetchBuffer = $this->bufferFor($context, $info);
+        if (is_object($context)) {
+            $this->noticeSharedContext($context, $info);
+        }
+
         $prefetchBuffer->register($source, $args, $info);
 
         // The way this works is simple: GraphQL first iterates over every requested field and calls ->resolve()
@@ -66,26 +71,25 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
         });
     }
 
-    /** The buffer of the operation being executed; the context is the only object that belongs to it */
-    private function bufferFor(mixed $context): PrefetchBuffer
+    /**
+     * The buffer of the operation being executed
+     *
+     * A context object belongs to one operation. Without one, the parsed operation is all an execution has of its
+     * own, and it is shared only by executions of one parsed document.
+     */
+    private function bufferFor(mixed $context, ResolveInfo $info): PrefetchBuffer
     {
         if ($context instanceof ContextInterface) {
             return $context->getPrefetchBuffer($this);
         }
 
-        if (! is_object($context)) {
-            throw new GraphQLRuntimeException(
-                'A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for '
-                . 'instance new \TheCodingMachine\GraphQLite\Context\Context().',
-            );
-        }
-
+        $owner = is_object($context) ? $context : $info->operation;
         $buffers = $this->buffers ??= new WeakMap();
 
-        $buffer = $buffers[$context] ?? null;
+        $buffer = $buffers[$owner] ?? null;
         if ($buffer === null) {
             $buffer = new PrefetchBuffer();
-            $buffers[$context] = $buffer;
+            $buffers[$owner] = $buffer;
         }
 
         return $buffer;
