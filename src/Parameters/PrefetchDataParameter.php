@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Parameters;
 use Closure;
 use GraphQL\Deferred;
 use GraphQL\Type\Definition\ResolveInfo;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\ResolveUtils;
@@ -21,7 +20,10 @@ use function is_object;
  */
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
-    /** @var WeakMap<object, PrefetchBuffer> By GraphQL context, so an operation's data goes away with its context */
+    /**
+     * @var WeakMap<object, PrefetchBuffer> By GraphQL context, or by parsed operation when the context is not an
+     * object, so an operation's data goes away with it
+     */
     private WeakMap $buffers;
 
     /** @var Closure(MissingArgumentException): MissingArgumentException */
@@ -46,7 +48,7 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         assert($source !== null);
 
-        $batch = $this->bufferFor($context)->register($source, $args);
+        $batch = $this->bufferFor($context, $info)->register($source, $args);
 
         // The way this works is simple: GraphQL first iterates over every requested field and calls ->resolve()
         // on it. That, in turn, calls this method. GraphQL doesn't need the actual value just yet; it simply
@@ -63,20 +65,20 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
         ));
     }
 
-    /** The buffer of the operation being executed; the context is the only object that belongs to it */
-    private function bufferFor(mixed $context): PrefetchBuffer
+    /**
+     * The buffer of the operation being executed
+     *
+     * A context object belongs to one operation. Without one, the parsed operation is all an execution has of its
+     * own, and it is shared only by executions of one parsed document.
+     */
+    private function bufferFor(mixed $context, ResolveInfo $info): PrefetchBuffer
     {
-        if (! is_object($context)) {
-            throw new GraphQLRuntimeException(
-                'A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for '
-                . 'instance new \TheCodingMachine\GraphQLite\Context\Context().',
-            );
-        }
+        $owner = is_object($context) ? $context : $info->operation;
 
-        $buffer = $this->buffers[$context] ?? null;
+        $buffer = $this->buffers[$owner] ?? null;
         if ($buffer === null) {
             $buffer = new PrefetchBuffer();
-            $this->buffers[$context] = $buffer;
+            $this->buffers[$owner] = $buffer;
         }
 
         return $buffer;

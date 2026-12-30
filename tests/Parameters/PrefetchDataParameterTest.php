@@ -5,10 +5,10 @@ namespace TheCodingMachine\GraphQLite\Tests\Parameters;
 use GraphQL\Deferred;
 use GraphQL\Executor\Promise\Adapter\SyncPromiseAdapter;
 use GraphQL\Executor\Promise\Promise;
+use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Parameters\PrefetchDataParameter;
 use stdClass;
 use TheCodingMachine\GraphQLite\Context\Context;
@@ -95,13 +95,50 @@ class PrefetchDataParameterTest extends TestCase
 
     #[TestWith([null])]
     #[TestWith([['user' => 1]])]
-    public function testAContextMustBeAnObject(array|null $context): void
+    public function testWithoutAContextObjectTheParsedOperationHoldsTheBatch(array|null $context): void
     {
-        $parameter = new PrefetchDataParameter('', static fn (): array => [], []);
+        $calls = [];
+        $parameter = new PrefetchDataParameter('', static function (array $sources) use (&$calls): array {
+            $calls[] = $sources;
 
-        $this->expectException(GraphQLRuntimeException::class);
-        $this->expectExceptionMessage('A field that uses #[Prefetch] needs a GraphQL context: pass any object, new for each operation, for instance new \TheCodingMachine\GraphQLite\Context\Context().');
-        $parameter->resolve(new stdClass(), [], $context, $this->createStub(ResolveInfo::class));
+            return $sources;
+        }, []);
+        [$first, $second] = [new stdClass(), new stdClass()];
+        $info = $this->infoOf(new OperationDefinitionNode([]));
+
+        $promises = [
+            $parameter->resolve($first, [], $context, $info),
+            $parameter->resolve($second, [], $context, $info),
+            // Another parsed operation is another execution, with a batch of its own
+            $parameter->resolve($first, [], $context, $this->infoOf(new OperationDefinitionNode([]))),
+        ];
+
+        self::assertSame([$first, $second], $this->deferredValue($promises[0]));
+        self::assertSame([$first, $second], $this->deferredValue($promises[1]));
+        self::assertSame([$first], $this->deferredValue($promises[2]));
+        self::assertSame([[$first, $second], [$first]], $calls);
+    }
+
+    public function testAParsedOperationIsNotKept(): void
+    {
+        $parameter = new PrefetchDataParameter('', static fn (array $sources): array => $sources, []);
+        $operation = new OperationDefinitionNode([]);
+        $info = $this->infoOf($operation);
+        $this->deferredValue($parameter->resolve(new stdClass(), [], null, $info));
+
+        $reference = WeakReference::create($operation);
+        unset($operation, $info);
+        gc_collect_cycles();
+
+        self::assertNull($reference->get());
+    }
+
+    private function infoOf(OperationDefinitionNode $operation): ResolveInfo
+    {
+        $info = $this->createStub(ResolveInfo::class);
+        $info->operation = $operation;
+
+        return $info;
     }
 
     private function deferredValue(Deferred $promise): mixed

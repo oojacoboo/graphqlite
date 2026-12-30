@@ -136,13 +136,17 @@ This has a few limits:
 ### GraphQLite context
 
 Webonyx allows you pass a "context" object when running a query.
-For some GraphQLite features to work (namely: the prefetch feature), GraphQLite needs a context. It can be any object of
-your own, such as one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you
-have nothing to put in it.
+GraphQLite keeps the data of the [prefetch feature](prefetch-method.mdx) with it. It can be any object of your own, such as
+one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you have nothing to
+put in it.
 
 Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context. Operations of
 one batch that share an object also share their calls of the prefetch methods. In a long-running worker, a request that reuses
 the object of an earlier one may get the data of that request.
+
+Without a context object, GraphQLite keeps the prefetched data with the parsed query. A query passed as a string is
+parsed for each execution, so nothing is shared. Pass a context when you execute one parsed `DocumentNode` more than
+once.
 
 For instance:
 
