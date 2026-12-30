@@ -8,7 +8,6 @@ use Attribute;
 use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
@@ -22,7 +21,6 @@ final class UppercaseDirective implements BehavioralFieldDirective
     {
         return new DirectiveDefinition(
             name: 'uppercase',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
         );
     }
 

@@ -8,6 +8,7 @@ use SplQueue;
 use TheCodingMachine\GraphQLite\InputField;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 
+/** @deprecated Use SchemaFactory::addInputFieldMiddleware(). Removed in GraphQLite 9. */
 final class InputFieldMiddlewarePipe implements InputFieldMiddlewareInterface
 {
     private SplQueue $pipeline;

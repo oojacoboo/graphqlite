@@ -30,6 +30,9 @@ interface TypeMapperInterface
     /**
      * Maps a PHP fully qualified class name to a GraphQL type.
      *
+     * $subType is removed in GraphQLite 9. An implementation for both versions gives it a default:
+     * `OutputType|null $subType = null`.
+     *
      * @param class-string<object> $className The exact class name to look for (this function does not look into parent classes).
      * @param (OutputType&Type)|null $subType An optional sub-type if the main class is an iterator that needs to be typed.
      *

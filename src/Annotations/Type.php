@@ -8,7 +8,10 @@ use Attribute;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Annotations\Exceptions\ClassNotFoundException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function array_key_exists;
+use function class_alias;
 use function class_exists;
 use function interface_exists;
 use function ltrim;
@@ -16,11 +19,13 @@ use function ltrim;
 /**
  * The Type attribute must be put in a GraphQL type class attribute and is used to map to the underlying PHP class
  * this is exposed via this type.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 class Type implements TypeInterface
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private string|null $class = null;
 
     private string|null $name = null;
@@ -38,7 +43,7 @@ class Type implements TypeInterface
 
     /**
      * @param mixed[] $attributes
-     * @param class-string<object>|null $class
+     * @param class-string|null $class
      */
     public function __construct(
         array $attributes = [],
@@ -49,6 +54,23 @@ class Type implements TypeInterface
         bool|null $useEnumValues = null,
         string|null $description = null,
     ) {
+        if ($external !== null || array_key_exists('external', $attributes)) {
+            Deprecation::once(
+                ($external ?? $attributes['external']) === false && ($class ?? $attributes['class'] ?? null) !== null
+                    ? '#[Type(external: false)] is deprecated and refused in GraphQLite 9. Remove it, and the class too: a type '
+                        . 'that names no class is its own class.'
+                    : '#[Type(external: ...)] is deprecated and refused in GraphQLite 9. Remove it: a type is external when it '
+                        . 'names a class.',
+            );
+        }
+
+        Deprecation::arrayArgument(
+            'Type',
+            $attributes,
+            ['class', 'name', 'default', 'useEnumValues', 'description'],
+            refused: ['external'],
+        );
+
         $external = $external ?? $attributes['external'] ?? null;
         $class = $class ?? $attributes['class'] ?? null;
         if ($class !== null) {
@@ -74,7 +96,9 @@ class Type implements TypeInterface
     /**
      * Returns the fully qualified class name of the targeted class.
      *
-     * @return class-string<object>
+     * Answers null in GraphQLite 9 when the type is its own class, which {@see isSelfType()} tells in both.
+     *
+     * @return class-string
      */
     public function getClass(): string
     {
@@ -85,16 +109,16 @@ class Type implements TypeInterface
         return $this->class;
     }
 
+    /** @deprecated Pass the class to the constructor. Removed in GraphQLite 9. */
     public function setClass(string $className): void
     {
         $className = ltrim($className, '\\');
-        $isInterface = interface_exists($className);
-        if (! class_exists($className) && ! $isInterface) {
+        if (! class_exists($className) && ! interface_exists($className)) {
             throw ClassNotFoundException::couldNotFindClass($className);
         }
         $this->class = $className;
 
-        if (! $isInterface) {
+        if (! interface_exists($className)) {
             return;
         }
 
@@ -144,3 +168,5 @@ class Type implements TypeInterface
         return $this->description;
     }
 }
+
+class_alias(Type::class, 'TheCodingMachine\GraphQLite\Attributes\Type');

@@ -8,6 +8,7 @@ use GraphQL\Type\Definition\FieldDefinition;
 use SplQueue;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
+/** @deprecated Use SchemaFactory::addFieldMiddleware(). Removed in GraphQLite 9. */
 final class FieldMiddlewarePipe implements FieldMiddlewareInterface
 {
     private SplQueue $pipeline;

@@ -6,9 +6,15 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+
+use function class_alias;
+use function sprintf;
 
 /**
  * Factories are methods used to declare GraphQL input types.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_METHOD)]
 class Factory
@@ -32,6 +38,19 @@ class Factory
         if ($this->name === null && $this->default === false) {
             throw new GraphQLRuntimeException('A #[Factory] that has "default=false" attribute must be given a name (i.e. add a name="FooBarInput" attribute).');
         }
+
+        if ($default !== null || isset($attributes['default']) || ! isset($attributes['name'])) {
+            Deprecation::arrayArgument('Factory', $attributes, ['name', 'default', 'description']);
+
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            'Passing an array to #[Factory] is deprecated and refused in GraphQLite 9. Write #[Factory(name: "%s", default: '
+            . 'false%s)]; without default: false it becomes the default factory of its class.',
+            (string) $this->name,
+            isset($attributes['description']) ? ', description: ...' : '',
+        ));
     }
 
     /**
@@ -64,3 +83,5 @@ class Factory
         return $this->description;
     }
 }
+
+class_alias(Factory::class, 'TheCodingMachine\GraphQLite\Attributes\Factory');

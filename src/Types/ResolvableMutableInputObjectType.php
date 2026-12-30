@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Types;
 
+use Closure;
 use GraphQL\Error\ClientAware;
 use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
 use GraphQL\Language\AST\InputObjectTypeExtensionNode;
@@ -30,14 +31,14 @@ use function is_callable;
  */
 class ResolvableMutableInputObjectType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var callable&array{object|string, string} */
+    /** @var callable */
     private $resolve;
     /** @var ParameterInterface[]|null */
     private array|null $parameters = null;
     /**
      * The list of decorator callables to be applied.
      *
-     * @var array<int, callable&array<int, object|string>>
+     * @var array<int, callable>
      */
     private array $decorators = [];
     /**
@@ -48,7 +49,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
      */
     private array $decoratorsParameters = [];
 
-    /** @param array{name?: string|null, description?: string|null, parseValue?: callable(array<string, mixed>): mixed, astNode?: InputObjectTypeDefinitionNode|null, extensionASTNodes?: array<int, InputObjectTypeExtensionNode>|null} $additionalConfig */
+    /** @param array{name?: string|null, description?: string|null, parseValue?: callable(array<string, mixed>): mixed, astNode?: InputObjectTypeDefinitionNode|null, extensionASTNodes?: array<int, InputObjectTypeExtensionNode>|null} $additionalConfig Removed in GraphQLite 9 */
     public function __construct(
         string $name,
         private FieldsBuilder $fieldsBuilder,
@@ -92,6 +93,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     private function getParameters(): array
     {
         if ($this->parameters === null) {
+            assert(is_array($this->resolve));
             $method = new ReflectionMethod($this->resolve[0], $this->resolve[1]);
             $this->parameters = $this->fieldsBuilder->getParameters($method);
         }
@@ -103,7 +105,9 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     private function getParametersForDecorator(int $key): array
     {
         if (! isset($this->decoratorsParameters[$key])) {
-            $method = new ReflectionMethod($this->decorators[$key][0], $this->decorators[$key][1]);
+            $decorator = $this->decorators[$key];
+            assert(is_array($decorator));
+            $method = new ReflectionMethod($decorator[0], $decorator[1]);
             $this->decoratorsParameters[$key] = $this->fieldsBuilder->getParametersForDecorator($method);
         }
 
@@ -175,6 +179,24 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         }
 
         $this->canBeInstantiatedWithoutParameters = false;
+    }
+
+    /**
+     * Returns what drops the decorators added after this call as well
+     *
+     * @internal
+     */
+    public function savepoint(): Closure
+    {
+        $dropFields = parent::savepoint();
+        $decorators = $this->decorators;
+        $canBeInstantiated = $this->canBeInstantiatedWithoutParameters;
+
+        return function () use ($dropFields, $decorators, $canBeInstantiated): void {
+            $dropFields();
+            $this->decorators = $decorators;
+            $this->canBeInstantiatedWithoutParameters = $canBeInstantiated;
+        };
     }
 
     public function isInstantiableWithoutParameters(): bool

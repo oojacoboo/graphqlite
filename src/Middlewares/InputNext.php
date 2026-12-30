@@ -12,6 +12,8 @@ use function assert;
 
 /**
  * Iterate a queue of middlewares and execute them.
+ *
+ * @deprecated Use SchemaFactory::addInputFieldMiddleware(). Removed in GraphQLite 9.
  */
 final class InputNext implements InputFieldHandlerInterface
 {

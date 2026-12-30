@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite;
 
 use ReflectionAttribute;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionParameter;
@@ -29,6 +30,7 @@ use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_diff_key;
 use function array_filter;
@@ -37,16 +39,21 @@ use function array_map;
 use function array_merge;
 use function array_values;
 use function assert;
+use function class_exists;
 use function count;
 use function get_class;
 use function is_a;
 use function reset;
-use function trigger_error;
+use function str_ireplace;
+use function str_replace;
+use function strcasecmp;
 
-use const E_USER_DEPRECATED;
-
+/** @deprecated Use {@see AttributeReader::all()} or {@see AttributeReader::first()}. Removed in GraphQLite 9. */
 class AnnotationReader
 {
+    private const OLD_NAMESPACE = 'TheCodingMachine\GraphQLite\Annotations\\';
+    private const NEW_NAMESPACE = 'TheCodingMachine\GraphQLite\Attributes\\';
+
     /** @var array<string, (object|null)> */
     private array $methodAnnotationCache = [];
 
@@ -55,6 +62,83 @@ class AnnotationReader
 
     /** @var array<string, array<object>> */
     private array $propertyAnnotationsCache = [];
+
+    /**
+     * The attribute under its old or its new name, compared as written: a subclass is not found
+     *
+     * Only an old name loads a class, GraphQLite's own, for the notice about it.
+     *
+     * @internal
+     *
+     * @param ReflectionClass<object>|ReflectionMethod|ReflectionParameter|ReflectionClassConstant $element
+     * @param class-string<T> $annotationClass
+     *
+     * @return ReflectionAttribute<T>|null
+     *
+     * @template T of object
+     */
+    public static function named(
+        ReflectionClass|ReflectionMethod|ReflectionParameter|ReflectionClassConstant $element,
+        string $annotationClass,
+    ): ReflectionAttribute|null {
+        /** @var class-string<T> $oldName */
+        $oldName = str_replace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $annotationClass);
+        /** @var class-string<T> $newName */
+        $newName = str_replace(self::OLD_NAMESPACE, self::NEW_NAMESPACE, $annotationClass);
+
+        $attribute = $element->getAttributes($oldName)[0] ?? $element->getAttributes($newName)[0] ?? null;
+        if ($attribute !== null) {
+            Deprecation::attribute($attribute->getName(), $element);
+        }
+
+        return $attribute;
+    }
+
+    /**
+     * The names of the attributes that are one of the given classes or extend it, found without building them
+     *
+     * For the notices only. A subclass that is not loaded yet is left out: PHP stops when it loads a class it cannot link.
+     *
+     * @internal
+     *
+     * @param ReflectionClass<object> $refClass
+     * @param class-string ...$annotationClasses
+     *
+     * @return list<class-string>
+     */
+    public static function namesOf(ReflectionClass $refClass, string ...$annotationClasses): array
+    {
+        $names = [];
+        foreach ($refClass->getAttributes() as $attribute) {
+            $name = $attribute->getName();
+            $oldName = str_ireplace(self::NEW_NAMESPACE, self::OLD_NAMESPACE, $name);
+            $isLoaded = class_exists($name, false);
+            foreach ($annotationClasses as $annotationClass) {
+                if (strcasecmp($oldName, $annotationClass) !== 0 && (! $isLoaded || ! is_a($name, $annotationClass, true))) {
+                    continue;
+                }
+
+                /** @var class-string $attributeClass One of the given classes, or a loaded class that extends one */
+                $attributeClass = $name;
+                $names[] = $attributeClass;
+                break;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * The attributes that extend one of GraphQLite's, also those that are ignored because only that very class is read
+     *
+     * @param ReflectionClass<object>|ReflectionMethod $element
+     */
+    private static function noticeSubclasses(ReflectionClass|ReflectionMethod $element): void
+    {
+        foreach ($element->getAttributes() as $attribute) {
+            Deprecation::subclass($attribute->getName(), $element);
+        }
+    }
 
     /**
      * Returns a class annotation. Does not look in the parent class.
@@ -70,7 +154,7 @@ class AnnotationReader
      */
     private function getClassAnnotation(ReflectionClass $refClass, string $annotationClass): object|null
     {
-        $attribute = $refClass->getAttributes($annotationClass)[0] ?? null;
+        $attribute = self::named($refClass, $annotationClass);
         if (! $attribute) {
             return null;
         }
@@ -82,7 +166,7 @@ class AnnotationReader
     /**
      * Returns a method annotation and handles correctly errors.
      *
-     * @param class-string<object> $annotationClass
+     * @param class-string $annotationClass
      */
     private function getMethodAnnotation(ReflectionMethod $refMethod, string $annotationClass): object|null
     {
@@ -91,9 +175,10 @@ class AnnotationReader
             return $this->methodAnnotationCache[$cacheKey];
         }
 
-        $attribute = $refMethod->getAttributes($annotationClass)[0] ?? null;
+        $attribute = self::named($refMethod, $annotationClass);
         if (! $attribute) {
             $this->methodAnnotationCache[$cacheKey] = null;
+            self::noticeSubclasses($refMethod);
 
             return null;
         }
@@ -119,13 +204,17 @@ class AnnotationReader
         do {
             /** @var A[] $attributes */
             $attributes = array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refClass) {
+                    Deprecation::attribute($attribute->getName(), $refClass);
+
                     return $attribute->newInstance();
                 },
                 array_filter($refClass->getAttributes(), static function ($annotation) use ($annotationClass): bool {
                     return is_a($annotation->getName(), $annotationClass, true);
                 }),
             );
+            // After the filter, which loads every attribute of the class
+            self::noticeSubclasses($refClass);
             if (count($attributes) > 0) {
                 $toAddAnnotations[] = $attributes;
             }
@@ -210,7 +299,7 @@ class AnnotationReader
      */
     public function getEnumValueAnnotation(ReflectionEnumUnitCase $refCase): EnumValue|null
     {
-        $attribute = $refCase->getAttributes(EnumValue::class)[0] ?? null;
+        $attribute = self::named($refCase, EnumValue::class);
         if ($attribute === null) {
             return null;
         }
@@ -284,12 +373,12 @@ class AnnotationReader
 
         $parameterAnnotations = $this->getMethodAnnotations($method, ParameterAnnotationInterface::class);
         foreach ($parameterAnnotations as $parameterAnnotation) {
-            trigger_error(
+            Deprecation::once(
                 "Using '" . ParameterAnnotationInterface::class . "' over methods is deprecated. " .
                 "Found attribute '" . $parameterAnnotation::class .
                 "' over '" . $method->getDeclaringClass()->getName() . ':' . $method->getName() . "'. " .
-                "Please target annotation to the parameter '$" . $parameterAnnotation->getTarget() . "' instead",
-                E_USER_DEPRECATED,
+                "Please target annotation to the parameter '$" . $parameterAnnotation->getTarget() . "' instead. " .
+                'GraphQLite 9 no longer reads it there, so a validation or default it adds would stop working.',
             );
 
             $parameterAnnotationsPerParameter[$parameterAnnotation->getTarget()][] = $parameterAnnotation;
@@ -313,7 +402,9 @@ class AnnotationReader
             $parameterAnnotationsPerParameter[$refParameter->getName()] = [...$parameterAnnotationsPerParameter[$refParameter->getName()] ??
                 [],
                 ...array_map(
-                    static function ($attribute) {
+                    static function ($attribute) use ($refParameter) {
+                        Deprecation::attribute($attribute->getName(), $refParameter);
+
                         return $attribute->newInstance();
                     },
                     array_filter($attributes, static function ($annotation): bool {
@@ -323,13 +414,13 @@ class AnnotationReader
             ];
         }
 
-        return array_map(
-            static function (array $parameterAnnotations): ParameterAnnotations {
-                /** @var ParameterAnnotationInterface[] $parameterAnnotations */
-                return new ParameterAnnotations($parameterAnnotations);
-            },
-            $parameterAnnotationsPerParameter,
-        );
+        $attributesPerParameter = [];
+        foreach ($refParameters as $refParameter) {
+            $name = $refParameter->getName();
+            $attributesPerParameter[$name] = new ParameterAnnotations($parameterAnnotationsPerParameter[$name], $refParameter);
+        }
+
+        return $attributesPerParameter;
     }
 
     /**
@@ -395,7 +486,7 @@ class AnnotationReader
             $middlewareAnnotations = $this->getPropertyAnnotations($reflection, MiddlewareAnnotationInterface::class);
         }
 
-        return new MiddlewareAnnotations($middlewareAnnotations);
+        return new MiddlewareAnnotations($middlewareAnnotations, $reflection);
     }
 
     /**
@@ -421,7 +512,9 @@ class AnnotationReader
         /** @var array<int, T> $toAddAnnotations */
         $toAddAnnotations = [
             ...array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refMethod) {
+                    Deprecation::attribute($attribute->getName(), $refMethod);
+
                     return $attribute->newInstance();
                 },
                 array_filter($attributes, static function ($annotation) use ($annotationClass): bool {
@@ -458,7 +551,9 @@ class AnnotationReader
         /** @var array<int, T> $toAddAnnotations */
         $toAddAnnotations = [
             ...array_map(
-                static function ($attribute) {
+                static function ($attribute) use ($refProperty) {
+                    Deprecation::attribute($attribute->getName(), $refProperty);
+
                     return $attribute->newInstance();
                 },
                 array_filter($attributes, static function ($annotation) use ($annotationClass): bool {

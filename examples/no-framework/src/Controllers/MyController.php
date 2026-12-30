@@ -1,7 +1,7 @@
 <?php
 namespace App\Controllers;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 
 class MyController
 {

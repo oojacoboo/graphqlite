@@ -22,23 +22,60 @@
                 <referencedClass name="phpDocumentor\Reflection\Types\Collection"/>
             </errorLevel>
         </UndefinedClass>
-        <!-- Docblock says array, native type is iterable. -->
-        <NoValue>
-            <errorLevel type="suppress">
-                <file name="src/AggregateQueryProvider.php"/>
-            </errorLevel>
-        </NoValue>
-        <!-- Applications extend it to filter the root fields. Elsewhere the issue stays a note, as for the next one. -->
-        <ClassMustBeFinal errorLevel="info">
-            <errorLevel type="suppress">
-                <file name="src/AggregateQueryProvider.php"/>
-            </errorLevel>
-        </ClassMustBeFinal>
-        <!-- It inherits private properties of webonyx's ObjectType, which webonyx sets on first use. -->
+        <!-- They inherit private properties of webonyx's ObjectType, which webonyx sets on first use. Elsewhere the issue stays a note. -->
         <PropertyNotSetInConstructor errorLevel="info">
             <errorLevel type="suppress">
                 <file name="src/Types/RootObjectType.php"/>
+                <file name="src/Types/TypeAnnotatedObjectType.php"/>
             </errorLevel>
         </PropertyNotSetInConstructor>
+        <!-- Applications extend the library's classes; Psalm only sees this repository. -->
+        <ClassMustBeFinal errorLevel="suppress"/>
+        <!-- The class under "if (false)" is never declared; Composer's class map and static analysis read it. AttributeBag has none. -->
+        <TypeDoesNotContainType errorLevel="info">
+            <errorLevel type="info">
+                <file name="src/Attributes/AttributeBag.php"/>
+            </errorLevel>
+            <errorLevel type="suppress">
+                <directory name="src/Attributes"/>
+                <file name="src/MissingAttributeException.php"/>
+            </errorLevel>
+        </TypeDoesNotContainType>
+        <!-- 8.6 keeps supporting what it deprecates until 9. What a dependency deprecates stays a note. -->
+        <DeprecatedClass errorLevel="info">
+            <errorLevel type="suppress">
+                <referencedClass name="TheCodingMachine\GraphQLite\*"/>
+            </errorLevel>
+        </DeprecatedClass>
+        <DeprecatedInterface errorLevel="info">
+            <errorLevel type="suppress">
+                <referencedClass name="TheCodingMachine\GraphQLite\*"/>
+            </errorLevel>
+        </DeprecatedInterface>
+        <DeprecatedMethod errorLevel="info">
+            <errorLevel type="suppress">
+                <referencedMethod name="/^thecodingmachine\\graphqlite\\/"/>
+            </errorLevel>
+        </DeprecatedMethod>
+        <DeprecatedProperty errorLevel="info">
+            <errorLevel type="suppress">
+                <referencedProperty name="TheCodingMachine\GraphQLite\Types\MutableInputObjectType::$finalFields"/>
+            </errorLevel>
+        </DeprecatedProperty>
+        <!-- Psalm cannot name the constant or trait here, so these list the files that use GraphQLite's own. -->
+        <DeprecatedConstant errorLevel="info">
+            <errorLevel type="suppress">
+                <file name="src/Directives/DirectiveLocation.php"/>
+            </errorLevel>
+        </DeprecatedConstant>
+        <DeprecatedTrait errorLevel="info">
+            <errorLevel type="suppress">
+                <file name="src/InputFieldDescriptor.php"/>
+                <file name="src/InputObjectTypeDescriptor.php"/>
+                <file name="src/Mappers/GlobAnnotationsCache.php"/>
+                <file name="src/ObjectTypeDescriptor.php"/>
+                <file name="src/QueryFieldDescriptor.php"/>
+            </errorLevel>
+        </DeprecatedTrait>
     </issueHandlers>
 </psalm>

@@ -7,7 +7,9 @@ namespace TheCodingMachine\GraphQLite\Parameters;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Types\ArgumentResolver;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+/** @deprecated Type against {@see InputTypeParameter}, its parent. Removed in GraphQLite 9. */
 class InputTypeProperty extends InputTypeParameter
 {
     public function __construct(
@@ -36,8 +38,14 @@ class InputTypeProperty extends InputTypeParameter
         );
     }
 
+    /** @deprecated Read the name of the ReflectionProperty you passed to mapInputProperty(). Removed in GraphQLite 9. */
     public function getPropertyName(): string
     {
+        Deprecation::removed(
+            'InputTypeProperty::getPropertyName()',
+            'Read the name of the ReflectionProperty you passed to mapInputProperty().',
+        );
+
         return $this->propertyName;
     }
 }

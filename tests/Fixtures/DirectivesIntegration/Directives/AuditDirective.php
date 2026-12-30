@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
@@ -20,7 +19,6 @@ final class AuditDirective implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'audit',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
             description: 'Marks a field for audit-log tracking.',
         );
     }

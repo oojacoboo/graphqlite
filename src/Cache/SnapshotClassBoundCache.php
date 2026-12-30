@@ -9,6 +9,7 @@ use ReflectionClass;
 
 use function str_replace;
 
+/** @deprecated In GraphQLite 9 `new ClassBoundCache($cache, new ModificationTimes())` replaces it. */
 class SnapshotClassBoundCache implements ClassBoundCache
 {
     /** @param callable(ReflectionClass, bool $withInheritance): FilesSnapshot $filesSnapshotFactory */

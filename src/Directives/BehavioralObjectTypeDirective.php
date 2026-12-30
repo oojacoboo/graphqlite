@@ -15,5 +15,9 @@ use TheCodingMachine\GraphQLite\Types\MutableObjectType;
  */
 interface BehavioralObjectTypeDirective extends ObjectTypeDirective
 {
+    /**
+     * GraphQLite 9 has no $next: `applyToObjectType(MutableObjectType $type, ReflectionClass $class):
+     * MutableObjectType`.
+     */
     public function applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType;
 }

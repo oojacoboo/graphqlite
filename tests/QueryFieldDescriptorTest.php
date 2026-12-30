@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\QueryField;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 class QueryFieldDescriptorTest extends TestCase
 {
@@ -18,8 +19,9 @@ class QueryFieldDescriptorTest extends TestCase
         string $added,
     ): void
     {
+        Deprecation::forget();
         $this->expectUserDeprecationMessage(
-            'QueryFieldDescriptor::withAddedDescriptionLines() is deprecated; use withAddedDescriptionItem() instead.',
+            'QueryFieldDescriptor::withAddedDescriptionLines() is deprecated; use withAddedDescriptionItem() instead. Removed in GraphQLite 9.',
         );
 
         $resolver = fn () => null;

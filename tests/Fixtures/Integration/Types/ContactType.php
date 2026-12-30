@@ -25,7 +25,7 @@ use function strtoupper;
 #[SourceField(name: 'birthDate')]
 #[SourceField(name: 'manager')]
 #[SourceField(name: 'relations')]
-#[SourceField(name: 'injectServiceFromExternal', annotations: [new Autowire(for: 'testService', identifier: 'testService'), new HideParameter(for: 'testSkip'), new UseInputType(for: '$id', inputType: 'String')])]
+#[SourceField(name: 'injectServiceFromExternal', parameterAttributes: ['testService' => [new Autowire('testService')], 'testSkip' => [new HideParameter()], 'id' => [new UseInputType('String')]])]
 class ContactType
 {
     #[Field]

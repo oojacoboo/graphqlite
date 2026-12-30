@@ -6,10 +6,13 @@ namespace TheCodingMachine\GraphQLite\Containers;
 
 use Closure;
 use Psr\Container\ContainerInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * This class is a minimalist dependency injection container.
  * It has compatibility with container-interop's ContainerInterface and delegate-lookup feature.
+ *
+ * @deprecated Use any PSR-11 container. Removed in GraphQLite 9.
  */
 class LazyContainer implements ContainerInterface
 {
@@ -29,6 +32,8 @@ class LazyContainer implements ContainerInterface
      */
     public function __construct(private array $entries, ContainerInterface|null $delegateLookupContainer = null)
     {
+        Deprecation::removed(self::class, 'Use any PSR-11 container.');
+
         $this->delegateLookupContainer = $delegateLookupContainer ?: $this;
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\ResolveInfo;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use WeakMap;
 
 use function array_key_exists;
@@ -13,6 +14,8 @@ use function serialize;
 
 /**
  * A class in charge of holding the fields for a deferred computation.
+ *
+ * @deprecated Use #[Prefetch]. The class is internal in GraphQLite 9, with other methods.
  */
 class PrefetchBuffer
 {
@@ -105,12 +108,18 @@ class PrefetchBuffer
         return $this->results[$source][$this->computeHash($arguments, $info)];
     }
 
-    /** @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field. */
+    /**
+     * @deprecated Use a new context for each operation. Removed in GraphQLite 9.
+     *
+     * @param array<array-key, mixed> $arguments The input arguments passed from GraphQL to the field.
+     */
     public function purgeResult(
         object $source,
         array $arguments = [],
         ResolveInfo|null $info = null,
     ): void {
+        Deprecation::removed('PrefetchBuffer::purgeResult()', 'Use a new context for each operation.');
+
         $results = $this->results[$source] ?? [];
         unset($results[$this->computeHash($arguments, $info)]);
 

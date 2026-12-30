@@ -94,6 +94,8 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     }
 
     /**
+     * @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9.
+     *
      * @param class-string<object> $className
      * @param NamedType&(ObjectType|InterfaceType) $type
      *
@@ -105,6 +107,8 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
     }
 
     /**
+     * @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9.
+     *
      * @param NamedType&(ObjectType|InterfaceType) $type
      *
      * @return CannotMapTypeException
@@ -114,6 +118,7 @@ class CannotMapTypeException extends Exception implements CannotMapTypeException
         return new self('cannot extend GraphQL type "' . $type->name . '" with type "' . $name . '". Check your TypeMapper configuration.');
     }
 
+    /** @deprecated Return without doing anything when a mapper has nothing to add. Removed in GraphQLite 9. */
     public static function createForDecorateName(string $name, InputObjectType $type): self
     {
         return new self('cannot decorate GraphQL input type "' . $type->name . '" with type "' . $name . '". Check your TypeMapper configuration.');

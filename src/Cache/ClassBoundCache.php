@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Cache;
 
 use ReflectionClass;
 
+/** @deprecated Do not implement it: it is a final class in GraphQLite 9. */
 interface ClassBoundCache
 {
     /**

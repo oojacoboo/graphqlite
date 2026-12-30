@@ -11,6 +11,7 @@ use TheCodingMachine\GraphQLite\Annotations\Exceptions\DuplicateDescriptionOnTyp
 use TheCodingMachine\GraphQLite\Annotations\ExtendType;
 use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
+use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\ObjectTypeMiddlewareInterface;
@@ -20,10 +21,12 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeAnnotatedInterfaceType;
 use TheCodingMachine\GraphQLite\Types\TypeAnnotatedObjectType;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function assert;
 use function interface_exists;
+use function sprintf;
 
 /**
  * This class is in charge of creating Webonyx GraphQL types from annotated objects that do not extend the
@@ -43,6 +46,7 @@ class TypeGenerator
      */
     private array $explicitDescriptionSources = [];
 
+    /** Built by {@see SchemaFactory}. The arguments change in GraphQLite 9, where none of them is optional. */
     public function __construct(
         private AnnotationReader $annotationReader,
         private NamingStrategyInterface $namingStrategy,
@@ -143,6 +147,18 @@ class TypeGenerator
             return $this->typeRegistry->getMutableInterface($type->name);
         }
 
+        if ($isInterface) {
+            // Found by name: checking where a directive may be used would refuse one that is ignored here.
+            foreach (AnnotationReader::namesOf($refTypeClass, TypeSystemDirective::class) as $directive) {
+                Deprecation::once(sprintf(
+                    'Directive #[%s] on interface %s is ignored, and refused in GraphQLite 9. Remove it, or put it on the classes '
+                    . 'that implement the interface.',
+                    Deprecation::shortName($directive),
+                    $refTypeClass->getName(),
+                ));
+            }
+        }
+
         if ($type instanceof MutableObjectType && $this->objectTypeMiddleware !== null && $this->directiveRegistry !== null) {
             $directives = $this->directiveRegistry->objectTypeDirectives($refTypeClass);
             if ($directives !== []) {
@@ -208,7 +224,8 @@ class TypeGenerator
 
         $sourceLabel = '#[ExtendType] on ' . $refTypeClass->getName();
 
-        if (isset($this->explicitDescriptionSources[$typeName])) {
+        // The same extension comes back when extending the type failed the first time
+        if (($this->explicitDescriptionSources[$typeName] ?? $sourceLabel) !== $sourceLabel) {
             $targetClass = $extendTypeAnnotation->getClass() ?? $refTypeClass->getName();
             throw DuplicateDescriptionOnTypeException::forType(
                 $targetClass,

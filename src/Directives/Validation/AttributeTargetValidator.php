@@ -7,10 +7,11 @@ namespace TheCodingMachine\GraphQLite\Directives\Validation;
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
+use TheCodingMachine\GraphQLite\Directives\DirectiveResolver;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 
 /**
- * Checks a directive's `#[Attribute(...)]` targets cover every GraphQL location it declares.
+ * Checks a directive's `#[Attribute(...)]` targets cover every one of its GraphQL locations.
  *
  * @internal
  */
@@ -18,7 +19,7 @@ final class AttributeTargetValidator
 {
     public static function validate(string $directiveClass, DirectiveDefinition $definition, int $phpFlags): void
     {
-        foreach ($definition->locations as $location) {
+        foreach (DirectiveResolver::locations($directiveClass, $definition) as $location) {
             foreach (self::requiredPhpTargetsFor($location) as $requiredTarget => $label) {
                 if (($phpFlags & $requiredTarget) === $requiredTarget) {
                     continue;

@@ -16,6 +16,8 @@ use TheCodingMachine\GraphQLite\Utils\Cloneable;
  *
  * Both `#[Input]` types (`InputType`) and `#[Factory]` types (`ResolvableMutableInputObjectType`)
  * extend `MutableInputObjectType`, so either works here.
+ *
+ * Removed in GraphQLite 9, which passes the type and its class on their own.
  */
 class InputObjectTypeDescriptor
 {

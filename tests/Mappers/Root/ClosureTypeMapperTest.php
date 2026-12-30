@@ -4,12 +4,14 @@ namespace TheCodingMachine\GraphQLite\Tests\Mappers\Root;
 
 use Closure;
 use Generator;
+use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\StringType;
 use GraphQL\Type\Definition\Type as GraphQLType;
+use TheCodingMachine\GraphQLite\Annotations\Query;
 use TheCodingMachine\GraphQLite\Mappers\Root\ClosureTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use phpDocumentor\Reflection\DocBlock;
@@ -19,6 +21,7 @@ use phpDocumentor\Reflection\Types\Array_;
 use phpDocumentor\Reflection\Types\Callable_;
 use phpDocumentor\Reflection\Types\CallableParameter;
 use phpDocumentor\Reflection\Types\Compound;
+use phpDocumentor\Reflection\Types\Null_;
 use phpDocumentor\Reflection\Types\Nullable;
 use phpDocumentor\Reflection\Types\Object_;
 use phpDocumentor\Reflection\Types\String_;
@@ -29,6 +32,8 @@ use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+
+use function array_map;
 
 #[CoversClass(ClosureTypeMapper::class)]
 #[CoversClass(CannotMapTypeException::class)]
@@ -60,6 +65,67 @@ class ClosureTypeMapperTest extends AbstractQueryProvider
         $result = $mapper->toGraphQLOutputType($type, null, $reflection, $docBlock);
 
         $this->assertSame(GraphQLType::string(), $result);
+    }
+
+    /** @param callable(): Type $createReturnType */
+    #[DataProvider('nullableReturnTypeProvider')]
+    public function testReturnTypeMayBeNullable(callable $createReturnType): void
+    {
+        $topRootMapper = $this->createMock(RootTypeMapperInterface::class);
+        $topRootMapper->expects($this->once())
+            ->method('toGraphQLOutputType')
+            ->with(new String_())
+            ->willReturn(GraphQLType::string());
+
+        $mapper = new ClosureTypeMapper($this->createMock(RootTypeMapperInterface::class), $topRootMapper);
+        $type = new Compound([
+            new Callable_(returnType: $createReturnType()),
+            new Object_(new Fqsen('\\' . Closure::class)),
+        ]);
+
+        $this->assertSame(
+            GraphQLType::string(),
+            $mapper->toGraphQLOutputType($type, null, new ReflectionMethod(__CLASS__, 'testSkipsNonCallables'), new DocBlock()),
+        );
+    }
+
+    public static function nullableReturnTypeProvider(): iterable
+    {
+        yield '?string' => [static fn () => new Nullable(new String_())];
+        yield 'string|null' => [static fn () => new Compound([new String_(), new Null_()])];
+    }
+
+    public function testFieldIsNullableWithEitherReturnType(): void
+    {
+        $controller = new class {
+            /** @return \Closure(): \TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject */
+            #[Query]
+            public function plain(): Closure
+            {
+                return static fn (): TestObject => new TestObject('test');
+            }
+
+            /** @return \Closure(): ?\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject */
+            #[Query]
+            public function nullable(): Closure
+            {
+                return static fn (): TestObject|null => null;
+            }
+
+            /** @return \Closure(): (\TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject[]|null) */
+            #[Query]
+            public function nullableList(): Closure
+            {
+                return static fn (): array|null => null;
+            }
+        };
+
+        $types = array_map(
+            static fn (FieldDefinition $field): string => (string) $field->getType(),
+            $this->getFieldsBuilder()->getQueries($controller),
+        );
+
+        $this->assertSame(['plain' => 'TestObject', 'nullable' => 'TestObject', 'nullableList' => '[TestObject!]'], $types);
     }
 
     public function testThrowsWhenUsingCallable(): void

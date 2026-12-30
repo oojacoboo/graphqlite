@@ -10,16 +10,22 @@ use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\ObjectType;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Types\DropsFailedExtension;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
+use function array_intersect_key;
 use function array_keys;
 use function get_class;
+use function sprintf;
 
 /**
  * @internal
  */
 trait MutableAdapterTrait
 {
+    use DropsFailedExtension;
 
     private ObjectType|InterfaceType $type;
     private ?string $className =null;
@@ -116,15 +122,28 @@ trait MutableAdapterTrait
             }
 
             $this->finalFields = $this->type->getFields();
-            foreach ($this->fieldsCallables as $fieldsCallable) {
-                /**
-                 * @var FieldDefinition[] $fields
-                 */
-                $fields =  FieldDefinition::defineFieldMap($this, $fieldsCallable()) + $this->finalFields;
+            $addedFields = [];
+            try {
+                foreach ($this->fieldsCallables as $fieldsCallable) {
+                    /** @var array<string,FieldDefinition> $fields */
+                    $fields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
+                    foreach (array_keys(array_intersect_key($fields, $addedFields)) as $fieldName) {
+                        Deprecation::once(sprintf(
+                            'Field "%s" is added to type "%s" more than once. The last one is used now, the first one in GraphQLite 9. '
+                            . 'Keep it in one #[ExtendType] class, and register that class once.',
+                            $fieldName,
+                            $this->name,
+                        ));
+                    }
 
+                    $addedFields += $fields;
+                    $this->finalFields = $fields + $this->finalFields;
+                }
+            } catch (Throwable $e) {
+                // The next caller would take an incomplete list for the whole one, and miss the field that guards another
+                $this->finalFields = null;
 
-
-                $this->finalFields = $fields;
+                throw $e;
             }
             if (empty($this->finalFields)) {
                 throw NoFieldsException::create($this->name);

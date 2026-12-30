@@ -6,20 +6,21 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
+use function class_alias;
 
 /**
  * The Input attribute must be put in a GraphQL input type class docblock and is used to map to the underlying PHP class
  * this is exposed via this input type.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 class Input implements TypeInterface
 {
-    /** @var class-string<object>|null */
+    /** @var class-string|null */
     private string|null $class = null;
 
     private string|null $name = null;
@@ -39,12 +40,14 @@ class Input implements TypeInterface
         bool|null $update = null,
     ) {
         if ($update !== null || array_key_exists('update', $attributes)) {
-            trigger_error(
-                'Using #[Input(update: ...)] is deprecated and will be removed in a future major version. '
-                . 'For partial updates, prefer nullable fields with Undefined to distinguish omitted values from explicit nulls.',
-                E_USER_DEPRECATED,
-            );
+            Deprecation::once(! ($update ?? $attributes['update'])
+                ? '#[Input(update: false)] is deprecated and refused in GraphQLite 9. Remove it; false is the default.'
+                : '#[Input(update: ...)] is deprecated and refused in GraphQLite 9. Write a separate #[Input] class whose optional '
+                    . 'fields are typed with Undefined and default to Undefined::VALUE, and apply only the values that are not '
+                    . 'Undefined. A plain PHP default would be published and overwrite what is stored.');
         }
+
+        Deprecation::arrayArgument('Input', $attributes, ['name', 'default', 'description'], refused: ['update']);
 
         $this->name = $name ?? $attributes['name'] ?? null;
         $this->default = $default ?? $attributes['default'] ?? $this->name === null;
@@ -55,7 +58,9 @@ class Input implements TypeInterface
     /**
      * Returns the fully qualified class name of the targeted class.
      *
-     * @return class-string<object>
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
+     *
+     * @return class-string
      */
     public function getClass(): string
     {
@@ -66,7 +71,11 @@ class Input implements TypeInterface
         return $this->class;
     }
 
-    /** @param class-string<object> $className */
+    /**
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
+     *
+     * @param class-string $className
+     */
     public function setClass(string $className): void
     {
         $this->class = $className;
@@ -100,7 +109,7 @@ class Input implements TypeInterface
      * Returns true if this type should behave as update resource.
      * Such input type has all fields optional and without default value in the documentation.
      *
-     * @deprecated Using #[Input(update: ...)] is deprecated; prefer nullable fields with Undefined.
+     * @deprecated Look at the types of the fields. Removed in GraphQLite 9.
      */
     public function isUpdate(): bool
     {
@@ -110,9 +119,13 @@ class Input implements TypeInterface
     /**
      * By default there isn't support for defining the type outside
      * This is used by the #[Type] attribute with the "external" attribute.
+     *
+     * @deprecated An input is always the class it is on. Removed in GraphQLite 9.
      */
     public function isSelfType(): bool
     {
         return true;
     }
 }
+
+class_alias(Input::class, 'TheCodingMachine\GraphQLite\Attributes\Input');

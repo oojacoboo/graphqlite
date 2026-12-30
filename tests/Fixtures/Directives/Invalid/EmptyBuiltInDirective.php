@@ -16,7 +16,6 @@ final class EmptyBuiltInDirective implements TypeSystemDirective
     {
         return new DirectiveDefinition(
             name: 'skip',
-            locations: [],
             builtIn: true,
         );
     }

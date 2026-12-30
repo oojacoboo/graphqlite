@@ -18,7 +18,7 @@ class InterfaceFromObjectType extends InterfaceType
 {
     /**
      * @param string $name The name of the interface
-     * @param (OutputType&Type)|null $subType
+     * @param (OutputType&Type)|null $subType Removed in GraphQLite 9
      */
     public function __construct(string $name, ObjectType $type, OutputType|null $subType, RecursiveTypeMapperInterface $typeMapper)
     {

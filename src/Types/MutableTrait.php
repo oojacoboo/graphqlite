@@ -8,6 +8,7 @@ use Exception;
 use GraphQL\Error\InvariantViolation;
 use GraphQL\Type\Definition\FieldDefinition;
 use RuntimeException;
+use Throwable;
 
 use function array_keys;
 use function array_merge;
@@ -16,6 +17,8 @@ use function assert;
 
 trait MutableTrait
 {
+    use DropsFailedExtension;
+
     private string|null $status = null;
 
     /** @var array<int,callable> */
@@ -133,10 +136,17 @@ trait MutableTrait
         }
 
         $this->addedFields = [];
-        foreach ($this->fieldsCallables as $fieldsCallable) {
-            /** @var FieldDefinition[] $newFields */
-            $newFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
-            $this->addedFields +=  $newFields;
+        try {
+            foreach ($this->fieldsCallables as $fieldsCallable) {
+                /** @var FieldDefinition[] $newFields */
+                $newFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
+                $this->addedFields +=  $newFields;
+            }
+        } catch (Throwable $e) {
+            // The next caller would take an incomplete list for the whole one, and miss the field that guards another
+            $this->addedFields = null;
+
+            throw $e;
         }
 
         if (empty($this->addedFields) && empty(parent::getFieldNames())) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Mappers;
 
+/** @deprecated Nothing replaces it. Removed in GraphQLite 9. */
 class MappedClass
 {
     /** @var string */

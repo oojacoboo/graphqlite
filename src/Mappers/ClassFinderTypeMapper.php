@@ -23,16 +23,20 @@ use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use Throwable;
 
 use function array_filter;
 use function array_reduce;
 use function array_values;
 use function assert;
+use function sprintf;
+use function str_starts_with;
 
 /**
  * Analyzes classes and uses the @Type annotation to find the types automatically.
  */
-class ClassFinderTypeMapper implements TypeMapperInterface
+class ClassFinderTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     private GlobTypeMapperCache|null $globTypeMapperCache = null;
     private GlobExtendTypeMapperCache|null $globExtendTypeMapperCache = null;
@@ -144,8 +148,9 @@ class ClassFinderTypeMapper implements TypeMapperInterface
         try {
             $globExtendTypeMapperCache = $this->classFinderComputedCache->compute(
                 $this->classFinder,
-                'classToExtendAnnotations',
-                fn (ReflectionClass $refClass): GlobExtendAnnotationsCache|null => $this->extendAnnotations($refClass),
+                // Not the key of 8.5, whose entries have no class for the hand-built types, so that their extensions were lost
+                'classToExtendAnnotationsWithClass',
+                fn (ReflectionClass $refClass): GlobExtendAnnotationsCache|null => $this->extendAnnotations($refClass, true),
                 static fn (array $entries) => array_reduce($entries, static function (GlobExtendTypeMapperCache $globExtendTypeMapperCache, GlobExtendAnnotationsCache|null $annotationsCache) {
                     if ($annotationsCache === null) {
                         return $globExtendTypeMapperCache;
@@ -156,6 +161,11 @@ class ClassFinderTypeMapper implements TypeMapperInterface
                     return $globExtendTypeMapperCache;
                 }, new GlobExtendTypeMapperCache()),
             );
+        } catch (Throwable $e) {
+            // An error handler can throw on a notice. The next request goes on with the notices that are left.
+            $this->globExtendTypeMapperCache = null;
+
+            throw $e;
         } finally {
             $this->isFindingExtendTypes = false;
         }
@@ -167,8 +177,9 @@ class ClassFinderTypeMapper implements TypeMapperInterface
      * What the #[ExtendType] of a class extends, or null for a class without one
      *
      * @param ReflectionClass<object> $refClass
+     * @param bool $noticesByName Whether an extension by name raises its notice
      */
-    private function extendAnnotations(ReflectionClass $refClass): GlobExtendAnnotationsCache|null
+    private function extendAnnotations(ReflectionClass $refClass, bool $noticesByName): GlobExtendAnnotationsCache|null
     {
         // Enum's are not types
         if ($refClass->isEnum()) {
@@ -198,6 +209,9 @@ class ClassFinderTypeMapper implements TypeMapperInterface
                 throw CannotMapTypeException::extendTypeWithBadTargetedClass($refClass->getName(), $extendType);
             }
             $extendClassName = $targetType->getMappedClassName();
+            if ($noticesByName) {
+                $this->noticeExtensionByName($refClass->getName(), $typeName, $extendClassName);
+            }
         }
 
         // FIXME: $extendClassName === NULL!!!!!!
@@ -209,13 +223,16 @@ class ClassFinderTypeMapper implements TypeMapperInterface
      *
      * Answers a type that is mapped while the extended types are being found. The types mapped from here ask in turn,
      * so this runs one level deeper for each of them, and the deepest level has the answer for all of them.
+     *
+     * It raises no notice about an extension by name: the list also has the classes whose file has not changed, and
+     * the pass over the files comes to the others.
      */
     private function extendTypesOfListedClasses(): GlobExtendTypeMapperCache
     {
         $globExtendTypeMapperCache = new GlobExtendTypeMapperCache();
 
         foreach ($this->getExtendTypeClasses() as $className) {
-            $annotationsCache = $this->extendAnnotations(new ReflectionClass($className));
+            $annotationsCache = $this->extendAnnotations(new ReflectionClass($className), false);
 
             // The type this class extends asked in turn, and that level went through the whole list.
             if ($this->globExtendTypeMapperCache !== null) {
@@ -259,6 +276,37 @@ class ClassFinderTypeMapper implements TypeMapperInterface
         return array_values(array_filter($entries, static fn (string|null $className): bool => $className !== null));
     }
 
+    /** @param class-string|null $extendClassName The class the extended type is mapped to */
+    private function noticeExtensionByName(string $extendingClassName, string $typeName, string|null $extendClassName): void
+    {
+        if ($extendClassName === null) {
+            if (str_starts_with($typeName, 'PorpaginasResult_')) {
+                Deprecation::once(sprintf(
+                    '%s extends the generated type "%s", which GraphQLite 9 refuses. Return a class of your own with #[Type] that '
+                    . 'wraps the result, and put the field there.',
+                    $extendingClassName,
+                    $typeName,
+                ));
+            }
+
+            return;
+        }
+
+        $defaultType = $this->getMaps()->getTypeByObjectClass($extendClassName);
+        if ($defaultType === null || $defaultType === $this->getMaps()->getTypeByGraphQLTypeName($typeName)) {
+            return;
+        }
+
+        Deprecation::once(sprintf(
+            '%1$s extends type "%2$s" by name, and its fields are also added to the default type of %3$s. GraphQLite 9 only '
+            . 'extends the named type. Declare the fields on the class that has the #[Type] of "%2$s" instead, and on an '
+            . '#[ExtendType(class: ...)] class as well if the default type needs them.',
+            $extendingClassName,
+            $typeName,
+            $extendClassName,
+        ));
+    }
+
     /**
      * Returns true if this type mapper can map the $className FQCN to a GraphQL type.
      *
@@ -280,7 +328,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface
      */
     public function mapClassToType(string $className, OutputType|null $subType): MutableInterface
     {
-        /** @var class-string<object>|null $inputTypeClassName */
+        /** @var class-string|null $inputTypeClassName */
         $inputTypeClassName = $this->getMaps()->getInputByObjectClass($className)
             ? $this->getMaps()->getInputByObjectClass($className)[0]
             : null;
@@ -466,7 +514,7 @@ class ClassFinderTypeMapper implements TypeMapperInterface
     /**
      * Decorates the existing GraphQL input type that is mapped to the $typeName GraphQL input type.
      *
-     * @param ResolvableMutableInputInterface &InputObjectType $type
+     * @param ResolvableMutableInputInterface&InputObjectType $type
      *
      * @throws CannotMapTypeExceptionInterface
      */

@@ -12,21 +12,27 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Mappers\GlobExtendAnnotationsCache;
+use TheCodingMachine\GraphQLite\Mappers\GlobExtendTypeMapperCache;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Models\Gadget;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ExtendHandBuiltType\Types\GadgetExtension;
 
 use function array_column;
+use function array_keys;
 use function sort;
+use function str_starts_with;
+use function strstr;
 use function strtoupper;
 
 /** #[ExtendType] on a hand-built webonyx type registered with StaticTypeMapper. */
 final class ExtendHandBuiltTypeTest extends TestCase
 {
-    private function buildSchema(): Schema
+    private function buildSchema(ArrayAdapter $cache = new ArrayAdapter()): Schema
     {
-        $factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new BasicAutoWiringContainer(new EmptyContainer()));
+        $factory = new SchemaFactory(new Psr16Cache($cache), new BasicAutoWiringContainer(new EmptyContainer()));
         $factory->prodMode();
         $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\ExtendHandBuiltType');
         $factory->addTypeMapper(new StaticTypeMapper(types: [
@@ -82,6 +88,29 @@ final class ExtendHandBuiltTypeTest extends TestCase
         $names = array_column($data['__type']['fields'], 'name');
         sort($names);
         $this->assertSame(['label', 'loud', 'repeat', 'shout'], $names);
+    }
+
+    public function testExtensionsAreNotReadFromTheCacheOf85(): void
+    {
+        $query = '{ __type(name: "Gadget") { fields { name } } }';
+        $expected = GraphQL::executeQuery($this->buildSchema($cache = new ArrayAdapter()), $query)->toArray();
+
+        // The entry of 8.5 has the extension without the class of the type
+        $cacheOf85 = new ArrayAdapter();
+        $extension = GadgetExtension::class;
+        $extensions = new GlobExtendTypeMapperCache();
+        $extensions->registerAnnotations($extension, new GlobExtendAnnotationsCache($extension, null, 'Gadget'));
+        foreach (array_keys($cache->getValues()) as $key) {
+            if (! str_starts_with($key, 'classToExtendAnnotations')) {
+                continue;
+            }
+
+            (new Psr16Cache($cacheOf85))->set('classToExtendAnnotations' . strstr($key, '.'), $extensions);
+        }
+        $this->assertCount(1, $cacheOf85->getValues());
+
+        $this->assertCount(4, $expected['data']['__type']['fields']);
+        $this->assertSame($expected, GraphQL::executeQuery($this->buildSchema($cacheOf85), $query)->toArray());
     }
 
     public function testUnknownFieldIsStillRejected(): void

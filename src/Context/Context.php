@@ -23,6 +23,8 @@ class Context implements ContextInterface, ResetableContextInterface
     /**
      * Returns the prefetch buffer associated to the field $field.
      * (the buffer is created on the fly if it does not exist yet).
+     *
+     * @deprecated Any object can be the context. Removed in GraphQLite 9.
      */
     public function getPrefetchBuffer(ParameterInterface $field): PrefetchBuffer
     {
@@ -36,6 +38,7 @@ class Context implements ContextInterface, ResetableContextInterface
         return $prefetchBuffer;
     }
 
+    /** @deprecated Any object can be the context. Removed in GraphQLite 9. */
     public function reset(): void
     {
         $this->prefetchBuffers = new WeakMap();

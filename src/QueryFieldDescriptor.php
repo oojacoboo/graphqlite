@@ -7,16 +7,14 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\MagicPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourcePropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\Cloneable;
-
-use function trigger_error;
-
-use const E_USER_DEPRECATED;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A class that describes a field to be created.
@@ -30,7 +28,8 @@ class QueryFieldDescriptor
     /**
      * @param array<string, ParameterInterface> $parameters
      * @param callable $resolver
-     * @param bool $injectSource Whether we should inject the source as the first parameter or not.
+     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9; pass the
+     *     arguments after $parameters by name
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
      */
     public function __construct(
@@ -80,11 +79,13 @@ class QueryFieldDescriptor
         return $this->with(parameters: $parameters);
     }
 
+    /** @deprecated In GraphQLite 9 passesSource() on the original resolver replaces it. */
     public function isInjectSource(): bool
     {
         return $this->injectSource;
     }
 
+    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
     public function withInjectSource(bool $injectSource): self
     {
         return $this->with(injectSource: $injectSource);
@@ -119,13 +120,14 @@ class QueryFieldDescriptor
     /**
      * Appends raw text to the description, on a new line
      *
-     * @deprecated Use {@see withAddedDescriptionItem()}, which renders metadata as a list after the description
+     * @deprecated Use {@see withAddedDescriptionItem()}, which renders metadata as a list after the description.
+     *     Removed in GraphQLite 9.
      */
     public function withAddedDescriptionLines(string $description): self
     {
-        trigger_error(
-            'QueryFieldDescriptor::withAddedDescriptionLines() is deprecated; use withAddedDescriptionItem() instead.',
-            E_USER_DEPRECATED,
+        Deprecation::once(
+            'QueryFieldDescriptor::withAddedDescriptionLines() is deprecated; use withAddedDescriptionItem() instead. '
+            . 'Removed in GraphQLite 9.',
         );
 
         if (! $this->description) {
@@ -145,11 +147,19 @@ class QueryFieldDescriptor
         return $this->with(deprecationReason: $deprecationReason);
     }
 
+    /** The attributes of the field, with or without a library interface */
+    public function getAttributes(): AttributeBag
+    {
+        return $this->middlewareAnnotations;
+    }
+
+    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
     public function getMiddlewareAnnotations(): MiddlewareAnnotations
     {
         return $this->middlewareAnnotations;
     }
 
+    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
     public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
     {
         return $this->with(middlewareAnnotations: $middlewareAnnotations);

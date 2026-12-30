@@ -5,20 +5,32 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Parameters;
 
 use GraphQL\Deferred;
+use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
 use TheCodingMachine\GraphQLite\Context\ContextInterface;
-use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
 use TheCodingMachine\GraphQLite\QueryField;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
+use WeakMap;
 
 use function assert;
+use function is_object;
 
 /**
  * Typically the first parameter of "self" fields or the second parameter of "external" fields that will be filled with the data fetched from the prefetch method.
  */
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
+    /**
+     * @var WeakMap<object, PrefetchBuffer>|null By GraphQL context, or by parsed operation when the context is not an
+     * object, so an operation's data goes away with it
+     */
+    private WeakMap|null $buffers = null;
+
+    /** @var WeakMap<object, OperationDefinitionNode>|null The last operation seen with a GraphQL context */
+    private WeakMap|null $operations = null;
+
     /**
      * @param callable $resolver
      * @param array<string, ParameterInterface> $parameters Indexed by argument name.
@@ -36,13 +48,11 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     {
         assert($source !== null);
 
-        // The PrefetchBuffer must be tied to the current request execution. The only object we have for this is $context
-        // $context MUST be a ContextInterface
-        if (! $context instanceof ContextInterface) {
-            throw new GraphQLRuntimeException('When using "prefetch", you should ensure that the GraphQL execution "context" (passed to the GraphQL::executeQuery method) is an instance of \TheCodingMachine\GraphQLite\Context\Context');
+        $prefetchBuffer = $this->bufferFor($context, $info);
+        if (is_object($context)) {
+            $this->noticeSharedContext($context, $info);
         }
 
-        $prefetchBuffer = $context->getPrefetchBuffer($this);
         $prefetchBuffer->register($source, $args, $info);
 
         // The way this works is simple: GraphQL first iterates over every requested field and calls ->resolve()
@@ -59,6 +69,51 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
 
             return $prefetchBuffer->getResult($source, $args, $info);
         });
+    }
+
+    /**
+     * The buffer of the operation being executed
+     *
+     * A context object belongs to one operation. Without one, the parsed operation is all an execution has of its
+     * own, and it is shared only by executions of one parsed document.
+     */
+    private function bufferFor(mixed $context, ResolveInfo $info): PrefetchBuffer
+    {
+        if ($context instanceof ContextInterface) {
+            return $context->getPrefetchBuffer($this);
+        }
+
+        $owner = is_object($context) ? $context : $info->operation;
+        $buffers = $this->buffers ??= new WeakMap();
+
+        $buffer = $buffers[$owner] ?? null;
+        if ($buffer === null) {
+            $buffer = new PrefetchBuffer();
+            $buffers[$owner] = $buffer;
+        }
+
+        return $buffer;
+    }
+
+    private function noticeSharedContext(object $context, ResolveInfo $info): void
+    {
+        /** @psalm-suppress RedundantCondition, TypeDoesNotContainType It is not set on a ResolveInfo built without its constructor */
+        $operation = $info->operation ?? null;
+        $operations = $this->operations ??= new WeakMap();
+        $lastOperation = $operations[$context] ?? null;
+        if ($operation === null || $operation === $lastOperation) {
+            return;
+        }
+
+        $operations[$context] = $operation;
+        if ($lastOperation === null) {
+            return;
+        }
+
+        Deprecation::once(
+            'One GraphQL context object is used for several operations. GraphQLite 9 no longer resets it, and #[Prefetch] '
+            . 'would mix their data. Give each operation its own: $config->setContext(static fn () => new Context()).',
+        );
     }
 
     /** @param array<string, mixed> $args */

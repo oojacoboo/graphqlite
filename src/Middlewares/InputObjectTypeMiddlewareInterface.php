@@ -12,6 +12,8 @@ use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
  * {@see MutableInputObjectType} instances right after they're built (both `#[Input]` and
  * `#[Factory]` types).
  *
+ * @deprecated Write a directive that implements BehavioralInputObjectTypeDirective. Removed in GraphQLite 9.
+ *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */
 interface InputObjectTypeMiddlewareInterface

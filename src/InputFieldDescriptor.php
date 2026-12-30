@@ -7,12 +7,14 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\InputType;
 use GraphQL\Type\Definition\Type;
 use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceMethodResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 use TheCodingMachine\GraphQLite\Utils\Cloneable;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 /**
  * A class that describes a field to be created.
@@ -26,8 +28,10 @@ class InputFieldDescriptor
     /**
      * @param array<string, ParameterInterface> $parameters
      * @param callable $resolver
-     * @param bool $injectSource Whether we should inject the source as the first parameter or not.
+     * @param bool $injectSource Whether we should inject the source as the first parameter or not. Removed in GraphQLite 9.
+     * @param bool $forConstructorHydration Removed in GraphQLite 9, where it follows from $originalResolver
      * @param list<string> $descriptionItems Metadata rendered as a list after the description
+     * @param bool $isUpdate Removed in GraphQLite 9; pass the arguments after $parameters by name
      */
     public function __construct(
         private readonly string $name,
@@ -59,13 +63,20 @@ class InputFieldDescriptor
         return $this->with(undefinedWhenOmitted: $undefinedWhenOmitted);
     }
 
+    /** @deprecated Look at the type and the default value. Removed in GraphQLite 9. */
     public function isUpdate(): bool
     {
         return $this->isUpdate;
     }
 
+    /** @deprecated Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true). Removed in GraphQLite 9. */
     public function withIsUpdate(bool $isUpdate): self
     {
+        Deprecation::removed(
+            'InputFieldDescriptor::withIsUpdate()',
+            'Remove the call, or use withHasDefaultValue(false) instead of withIsUpdate(true).',
+        );
+
         return $this->with(isUpdate: $isUpdate);
     }
 
@@ -121,21 +132,28 @@ class InputFieldDescriptor
         return $this->with(parameters: $parameters);
     }
 
+    /** @deprecated In GraphQLite 9 passesSource() on the original resolver replaces it. */
     public function isInjectSource(): bool
     {
         return $this->injectSource;
     }
 
+    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
     public function withInjectSource(bool $injectSource): self
     {
         return $this->with(injectSource: $injectSource);
     }
 
+    /**
+     * @deprecated Check whether {@see getOriginalResolver()} is a {@see SourceConstructorParameterResolver}.
+     *     Removed in GraphQLite 9.
+     */
     public function isForConstructorHydration(): bool
     {
         return $this->forConstructorHydration;
     }
 
+    /** @deprecated In GraphQLite 9 it follows from the original resolver, and this method is removed. */
     public function withForConstructorHydration(bool $forConstructorHydration): self
     {
         return $this->with(forConstructorHydration: $forConstructorHydration);
@@ -167,11 +185,19 @@ class InputFieldDescriptor
         return $this->with(descriptionItems: [...$this->descriptionItems, $item]);
     }
 
+    /** The attributes of the field, with or without a library interface */
+    public function getAttributes(): AttributeBag
+    {
+        return $this->middlewareAnnotations;
+    }
+
+    /** @deprecated Use {@see getAttributes()}. Removed in GraphQLite 9. */
     public function getMiddlewareAnnotations(): MiddlewareAnnotations
     {
         return $this->middlewareAnnotations;
     }
 
+    /** @deprecated In GraphQLite 9 withAttributes() replaces it. */
     public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self
     {
         return $this->with(middlewareAnnotations: $middlewareAnnotations);

@@ -7,10 +7,13 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 use Attribute;
 use BadMethodCallException;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
+use function class_alias;
 use function is_string;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD | Attribute::IS_REPEATABLE)]
 class Security implements MiddlewareAnnotationInterface
 {
@@ -56,6 +59,13 @@ class Security implements MiddlewareAnnotationInterface
     ) {
         if (is_string($data)) {
             $data = ['expression' => $data];
+        } else {
+            Deprecation::arrayArgument(
+                'Security',
+                $data,
+                ['expression', 'rule', 'failWith', 'message', 'statusCode'],
+                ['value' => 'expression'],
+            );
         }
 
         $expression = $data['value'] ?? $data['expression'] ?? $expression;
@@ -169,3 +179,5 @@ class Security implements MiddlewareAnnotationInterface
         return $this->message ?? 'Access denied.';
     }
 }
+
+class_alias(Security::class, 'TheCodingMachine\GraphQLite\Attributes\Security');

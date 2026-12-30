@@ -6,12 +6,16 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
+use function class_alias;
 use function ltrim;
 
 /**
  * Use this attribute to tell GraphQLite to ignore a parameter and not expose it as an input parameter.
  * This is only possible if the parameter has a default value.
+ *
+ * @final In GraphQLite 9 PHP refuses a class that extends it
  */
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class HideParameter implements ParameterAnnotationInterface
@@ -26,6 +30,7 @@ class HideParameter implements ParameterAnnotationInterface
         }
 
         $this->for = ltrim($for ?? $values['for'], '$');
+        Deprecation::forArgument('HideParameter', $this->for);
     }
 
     public function getTarget(): string
@@ -36,3 +41,5 @@ class HideParameter implements ParameterAnnotationInterface
         return $this->for;
     }
 }
+
+class_alias(HideParameter::class, 'TheCodingMachine\GraphQLite\Attributes\HideParameter');

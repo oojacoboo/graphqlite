@@ -8,7 +8,6 @@ use Attribute;
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use TheCodingMachine\GraphQLite\Directives\BehavioralInputObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Middlewares\InputObjectTypeHandlerInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
@@ -29,7 +28,6 @@ final class OneOf implements BehavioralInputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: WebonyxDirective::ONE_OF_NAME,
-            locations: [DirectiveLocation::INPUT_OBJECT],
             builtIn: true,
         );
     }

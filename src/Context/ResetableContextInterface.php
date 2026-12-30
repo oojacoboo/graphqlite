@@ -6,6 +6,8 @@ namespace TheCodingMachine\GraphQLite\Context;
 
 /**
  * Contexts implementing this interface can be reseted.
+ *
+ * @deprecated Any object can be the context. Removed in GraphQLite 9.
  */
 interface ResetableContextInterface
 {

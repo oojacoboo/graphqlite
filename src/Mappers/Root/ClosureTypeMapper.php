@@ -24,6 +24,8 @@ use function iterator_to_array;
 
 /**
  * This mapper maps callable types into their return types, so that fields can defer their execution.
+ *
+ * @deprecated In GraphQLite 9 {@see NullableTypeMapperAdapter} does its work.
  */
 class ClosureTypeMapper implements RootTypeMapperInterface
 {
@@ -67,6 +69,9 @@ class ClosureTypeMapper implements RootTypeMapperInterface
         if ($callableType->getParameters()) {
             throw CannotMapTypeException::createForUnexpectedClosureParameters();
         }
+
+        // The field is published nullable either way; the return type may say so
+        $returnType = NullableTypeMapperAdapter::getNonNullableType($returnType) ?? $returnType;
 
         return $this->topRootTypeMapper->toGraphQLOutputType($returnType, null, $reflector, $docBlockObj);
     }

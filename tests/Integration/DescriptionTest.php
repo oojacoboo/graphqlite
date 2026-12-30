@@ -27,6 +27,7 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
 use function array_column;
@@ -130,11 +131,8 @@ class DescriptionTest extends TestCase
 
     public function testEnumWithZeroEnumValueAttributesTriggersDeprecation(): void
     {
-        // The Era fixture deliberately declares zero #[EnumValue] attributes, so it stays in
-        // legacy mode (every case exposed) and the advisory fires. That is the scenario the
-        // advisory targets; partial annotation on other enums (like Genre in the Description
-        // namespace) is deliberately silent because it has already opted in.
-        $this->expectUserDeprecationMessageMatches('/declares no #\[EnumValue\] attributes.*legacy mode/s');
+        Deprecation::forget();
+        $this->expectUserDeprecationMessage('Enum "TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionLegacyEnum\Era" declares no #[EnumValue] attributes. All cases are exposed for now; GraphQLite 9 refuses the enum. Add #[EnumValue] to every case you want in the schema.');
 
         $schema = $this->buildSchema(Era::class);
         // Force enum resolution — types are lazy-mapped until referenced.
@@ -147,6 +145,7 @@ class DescriptionTest extends TestCase
         // deliberately OK: leaving a case unannotated is the mechanism for hiding it from the
         // public schema after the future default flip, and therefore must not itself produce an
         // advisory. Asserting no deprecation here locks that contract in.
+        Deprecation::forget();
         $captured = [];
         set_error_handler(
             static function (int $errno, string $errstr) use (&$captured): bool {

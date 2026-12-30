@@ -37,6 +37,7 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
+    /** @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9. */
     public static function phpTargetMissingForLocation(string $directiveClass, DirectiveLocation $location, string $requiredTarget): self
     {
         return new self(sprintf(
@@ -48,18 +49,23 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
-    /** @param list<DirectiveLocation> $locations */
+    /**
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
+     *
+     * @param list<DirectiveLocation> $locations
+     */
     public static function interfaceWithoutMatchingLocation(string $directiveClass, string $interface, array $locations): self
     {
         return new self(sprintf(
             'Directive "%s" implements %s but its declared locations [%s] do not include the corresponding GraphQL location. ' .
-            'Either remove the interface or add the location to DirectiveDefinition::$locations.',
+            'Either remove the interface or leave the locations out of the DirectiveDefinition; they follow from the interfaces.',
             $directiveClass,
             $interface,
             self::locationList($locations),
         ));
     }
 
+    /** @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9. */
     public static function locationWithoutMatchingInterface(string $directiveClass, DirectiveLocation $location, string $expectedInterface): self
     {
         return new self(sprintf(
@@ -71,12 +77,16 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
         ));
     }
 
-    /** @param list<DirectiveLocation> $supportedLocations */
+    /**
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
+     *
+     * @param list<DirectiveLocation> $supportedLocations
+     */
     public static function noLocations(string $directiveClass, array $supportedLocations): self
     {
         return new self(sprintf(
             'Directive "%s" declares no locations, so it could never be applied. ' .
-            'Add at least one of %s to DirectiveDefinition::$locations.',
+            'Implement the directive interface for at least one of %s.',
             $directiveClass,
             self::locationList($supportedLocations),
         ));
@@ -84,6 +94,8 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
 
     /**
      * A custom directive declared a location GraphQLite has no way to apply it on.
+     *
+     * @deprecated The locations of a directive follow from its interfaces. Removed in GraphQLite 9.
      *
      * @param list<DirectiveLocation> $unsupportedLocations
      * @param list<DirectiveLocation> $supportedLocations
@@ -129,7 +141,7 @@ final class InvalidDirectiveException extends GraphQLRuntimeException
     {
         return new self(sprintf(
             'Directive "%s" declares %s, but webonyx/graphql-php defines "@%s" only on %s. ' .
-            'Remove the other locations from DirectiveDefinition::$locations.',
+            'Remove the other locations and the interfaces they follow from.',
             $directiveClass,
             self::locationList($undefinedLocations),
             $name,

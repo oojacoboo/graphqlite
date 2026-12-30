@@ -20,6 +20,7 @@ use function array_values;
  * are still recorded on the input field's `astNode`.
  *
  * @internal
+ * @deprecated SchemaFactory applies the directives. Removed in GraphQLite 9.
  */
 final readonly class DirectiveInputFieldMiddleware implements InputFieldMiddlewareInterface
 {

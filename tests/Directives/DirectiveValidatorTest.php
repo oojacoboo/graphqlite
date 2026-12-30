@@ -20,6 +20,8 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\UnappliedBuilt
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\EnumValueWithoutConstantTargetDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\UnknownBuiltInDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid\UnwiredLocationDirective;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\InternalFieldDirective;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\NoteFieldDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\SpecLocationsDeprecatedOverride;
 
 final class DirectiveValidatorTest extends TestCase
@@ -77,6 +79,15 @@ final class DirectiveValidatorTest extends TestCase
         $this->expectExceptionMessageMatches($message);
 
         DirectiveValidator::validate($directiveClass, $directiveClass::definition());
+    }
+
+    public function testAcceptsEitherWayOfGivingLocations(): void
+    {
+        DirectiveValidator::validate(NoteFieldDirective::class, NoteFieldDirective::definition());
+        DirectiveValidator::validate(InternalFieldDirective::class, InternalFieldDirective::definition());
+
+        $this->assertNotSame([], NoteFieldDirective::definition()->locations);
+        $this->assertSame([], InternalFieldDirective::definition()->locations);
     }
 
     public function testUnwiredTypeSystemLocationIsNotFlaggedExecutable(): void

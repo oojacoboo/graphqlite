@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 
 /** Declares ENUM_VALUE but its attribute can't target class constants, so it could never sit on a case. */
@@ -17,7 +16,6 @@ final class EnumValueWithoutConstantTargetDirective implements EnumValueDirectiv
     {
         return new DirectiveDefinition(
             name: 'enumValueWithoutConstantTarget',
-            locations: [DirectiveLocation::ENUM_VALUE],
         );
     }
 }

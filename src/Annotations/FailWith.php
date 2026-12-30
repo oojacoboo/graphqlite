@@ -6,10 +6,13 @@ namespace TheCodingMachine\GraphQLite\Annotations;
 
 use Attribute;
 use BadMethodCallException;
+use TheCodingMachine\GraphQLite\Utils\Deprecation;
 
 use function array_key_exists;
+use function class_alias;
 use function is_array;
 
+/** @final In GraphQLite 9 PHP refuses a class that extends it */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
 class FailWith implements MiddlewareAnnotationInterface
 {
@@ -30,6 +33,15 @@ class FailWith implements MiddlewareAnnotationInterface
         } else {
             throw new BadMethodCallException('The #[FailWith] attribute must be passed a defaultValue. For instance: "#[FailWith(null)]"');
         }
+
+        if (! is_array($values) || ! array_key_exists('value', $values)) {
+            return;
+        }
+
+        Deprecation::once(
+            '#[FailWith([\'value\' => ...])] is deprecated: in GraphQLite 9 the array itself is the answer. Pass the value '
+            . 'itself: #[FailWith(value: ...)].',
+        );
     }
 
     /**
@@ -40,3 +52,5 @@ class FailWith implements MiddlewareAnnotationInterface
         return $this->value;
     }
 }
+
+class_alias(FailWith::class, 'TheCodingMachine\GraphQLite\Attributes\FailWith');

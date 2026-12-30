@@ -8,6 +8,7 @@ use SplQueue;
 use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 
+/** @deprecated Write a directive that implements BehavioralInputObjectTypeDirective. Removed in GraphQLite 9. */
 final class InputObjectTypeMiddlewarePipe implements InputObjectTypeMiddlewareInterface
 {
     private SplQueue $pipeline;

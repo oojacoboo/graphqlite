@@ -12,6 +12,8 @@ use function assert;
 
 /**
  * Iterates the queue of object-type middlewares and dispatches each one.
+ *
+ * @deprecated Write a directive that implements BehavioralObjectTypeDirective. Removed in GraphQLite 9.
  */
 final class ObjectTypeNext implements ObjectTypeHandlerInterface
 {

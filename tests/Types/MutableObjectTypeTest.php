@@ -2,6 +2,7 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Types;
 
+use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -129,5 +130,36 @@ class MutableObjectTypeTest extends TestCase
         $this->expectException(NoFieldsException::class);
         $this->expectExceptionMessage('The GraphQL object type "TestObject" has no fields defined. Please check that some fields are defined (using the @Field annotation). If some fields are defined, please check that at least one is visible to the current user.');
         $type->getFields();
+    }
+
+    public function testGetInterfacesOfASubclassCanAskImplementsInterface(): void
+    {
+        $node = new InterfaceType(['name' => 'Node', 'fields' => ['id' => Type::id()]]);
+        $named = new InterfaceType(['name' => 'Named', 'fields' => ['name' => Type::string()]]);
+        $type = new class (['name' => 'Product', 'fields' => ['id' => Type::id()], 'interfaces' => [$named]], $node) extends MutableObjectType {
+            private int $calls = 0;
+
+            /** @param array<string, mixed> $config */
+            public function __construct(array $config, private readonly InterfaceType $node)
+            {
+                parent::__construct($config);
+            }
+
+            /** @return array<int, InterfaceType> */
+            public function getInterfaces(): array
+            {
+                if (++$this->calls > 5) {
+                    throw new RuntimeException('implementsInterface() calls the overridden getInterfaces().');
+                }
+
+                return $this->implementsInterface($this->node)
+                    ? parent::getInterfaces()
+                    : [...parent::getInterfaces(), $this->node];
+            }
+        };
+
+        $this->assertSame([$named, $node], $type->getInterfaces());
+        $this->assertTrue($type->implementsInterface($named));
+        $this->assertFalse($type->implementsInterface($node));
     }
 }

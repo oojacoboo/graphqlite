@@ -7,7 +7,11 @@ namespace TheCodingMachine\GraphQLite\Middlewares;
 use TheCodingMachine\GraphQLite\InputObjectTypeDescriptor;
 use TheCodingMachine\GraphQLite\Types\MutableInputObjectType;
 
-/** @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html */
+/**
+ * Removed in GraphQLite 9, where BehavioralInputObjectTypeDirective::applyToInputObjectType() gets no handler.
+ *
+ * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
+ */
 interface InputObjectTypeHandlerInterface
 {
     public function handle(InputObjectTypeDescriptor $descriptor): MutableInputObjectType;

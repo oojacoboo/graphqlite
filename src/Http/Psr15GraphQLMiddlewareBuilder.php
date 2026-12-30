@@ -38,6 +38,9 @@ class Psr15GraphQLMiddlewareBuilder
     private string $url = '/graphql';
     private ServerConfig $config;
 
+    /** Replaced by one context per operation when the config still holds it as the middleware is created */
+    private readonly Context $defaultContext;
+
     private ResponseFactoryInterface|null $responseFactory = null;
 
     private StreamFactoryInterface|null $streamFactory = null;
@@ -57,7 +60,8 @@ class Psr15GraphQLMiddlewareBuilder
         $this->config->setErrorFormatter([WebonyxErrorHandler::class, 'errorFormatter']);
         /** @phpstan-ignore argument.type */
         $this->config->setErrorsHandler([WebonyxErrorHandler::class, 'errorHandler']);
-        $this->config->setContext(new Context());
+        $this->defaultContext = new Context();
+        $this->config->setContext($this->defaultContext);
         $this->config->setPersistedQueryLoader(new NotSupportedPersistedQueryLoader());
         $this->httpCodeDecider = new HttpCodeDecider();
     }
@@ -140,6 +144,10 @@ class Psr15GraphQLMiddlewareBuilder
             throw new GraphQLRuntimeException('You need to set a StreamFactory to use the Psr15GraphQLMiddlewareBuilder. Call Psr15GraphQLMiddlewareBuilder::setStreamFactory or try installing zend-diactoros: composer require zendframework/zend-diactoros'); // @codeCoverageIgnore
         }
         $this->streamFactory = $this->streamFactory ?: new StreamFactory();
+
+        if ($this->config->getContext() === $this->defaultContext) {
+            $this->config->setContext(static fn (): Context => new Context());
+        }
 
         // If getValidationRules() is null in the config, DocumentValidator will default to DocumentValidator::allRules().
         // So if we only added given rule, all of the default rules would not be validated, so we must also provide them.

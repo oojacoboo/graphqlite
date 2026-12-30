@@ -58,7 +58,7 @@ final class ExtendTypeDiscoveryTest extends TestCase
         $this->printedSchema($cache, $devMode);
 
         // A pass over the files stores what it found once it is through them.
-        $this->assertSame(1, $this->writes($writes, 'classToExtendAnnotations.'));
+        $this->assertSame(1, $this->writes($writes, 'classToExtendAnnotationsWithClass.'));
         $this->assertSame(1, $this->writes($writes, 'extendTypeClasses.'));
     }
 

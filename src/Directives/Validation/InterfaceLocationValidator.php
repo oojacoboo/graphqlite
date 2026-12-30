@@ -8,13 +8,8 @@ use GraphQL\Type\Definition\Directive as WebonyxDirective;
 use ReflectionClass;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
 use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
-use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
-use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
+use TheCodingMachine\GraphQLite\Directives\DirectiveResolver;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
-use TheCodingMachine\GraphQLite\Directives\FieldDirective;
-use TheCodingMachine\GraphQLite\Directives\InputFieldDirective;
-use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
-use TheCodingMachine\GraphQLite\Directives\ObjectTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\TypeSystemDirective;
 
 use function array_filter;
@@ -27,7 +22,7 @@ use function in_array;
 /**
  * Checks a directive's family interfaces and declared locations agree (FieldDirective and
  * FIELD_DEFINITION imply each other, likewise for the input-field, object, input-object, enum and
- * enum-value families).
+ * enum-value families). They always do when the definition lists no locations.
  *
  * Those six are the only locations GraphQLite applies a directive on, so a directive must declare at
  * least one of them. A custom directive declares nothing else. A `builtIn: true` directive must name
@@ -38,21 +33,12 @@ use function in_array;
  */
 final class InterfaceLocationValidator
 {
-    private const FAMILY_LOCATIONS = [
-        FieldDirective::class => DirectiveLocation::FIELD_DEFINITION,
-        InputFieldDirective::class => DirectiveLocation::INPUT_FIELD_DEFINITION,
-        ObjectTypeDirective::class => DirectiveLocation::OBJECT,
-        InputObjectTypeDirective::class => DirectiveLocation::INPUT_OBJECT,
-        EnumTypeDirective::class => DirectiveLocation::ENUM,
-        EnumValueDirective::class => DirectiveLocation::ENUM_VALUE,
-    ];
-
     /** @param ReflectionClass<TypeSystemDirective> $reflection */
     public static function validate(string $directiveClass, DirectiveDefinition $definition, ReflectionClass $reflection): void
     {
-        $locations = $definition->locations;
+        $locations = DirectiveResolver::locations($directiveClass, $definition);
 
-        foreach (self::FAMILY_LOCATIONS as $interface => $expectedLocation) {
+        foreach (DirectiveResolver::FAMILY_LOCATIONS as $interface => $expectedLocation) {
             $implements = $reflection->implementsInterface($interface);
             $declaresLocation = in_array($expectedLocation, $locations, true);
 
@@ -66,10 +52,10 @@ final class InterfaceLocationValidator
         }
 
         if ($definition->builtIn) {
-            self::assertWebonyxDefinitionCovers($directiveClass, $definition);
+            self::assertWebonyxDefinitionCovers($directiveClass, $definition, $locations);
         }
 
-        $supportedLocations = array_values(self::FAMILY_LOCATIONS);
+        $supportedLocations = array_values(DirectiveResolver::FAMILY_LOCATIONS);
 
         if ($locations === []) {
             throw InvalidDirectiveException::noLocations($directiveClass, $supportedLocations);
@@ -91,7 +77,8 @@ final class InterfaceLocationValidator
         throw InvalidDirectiveException::unsupportedLocations($directiveClass, $unsupportedLocations, $supportedLocations);
     }
 
-    private static function assertWebonyxDefinitionCovers(string $directiveClass, DirectiveDefinition $definition): void
+    /** @param list<DirectiveLocation> $locations */
+    private static function assertWebonyxDefinitionCovers(string $directiveClass, DirectiveDefinition $definition, array $locations): void
     {
         $webonyxDirectives = WebonyxDirective::builtInDirectives();
         $webonyxDirective = $webonyxDirectives[$definition->name] ?? null;
@@ -106,7 +93,7 @@ final class InterfaceLocationValidator
         ));
 
         $undefinedLocations = array_values(array_filter(
-            $definition->locations,
+            $locations,
             static fn (DirectiveLocation $location): bool => ! in_array($location, $webonyxLocations, true),
         ));
 

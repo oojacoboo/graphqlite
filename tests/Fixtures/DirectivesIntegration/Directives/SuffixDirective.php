@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
 
 use function trim;
@@ -24,7 +23,6 @@ final class SuffixDirective implements BehavioralEnumValueDirective
     {
         return new DirectiveDefinition(
             name: 'suffix',
-            locations: [DirectiveLocation::ENUM_VALUE],
         );
     }
 
