@@ -44,9 +44,9 @@ final class AccessCheck
     /**
      * The first attribute that refuses, in the order Logged, every Right, every Security
      *
-     * @return (Closure(object|null $source, array<int|string, mixed> $arguments, bool $isCallerAdmitted=): (Logged|Right|Security|null))|null
-     *     Null when the field carries none of the three. A caller that {@see forCaller()} let through is admitted, and
-     *     is only checked against Security.
+     * @return (Closure(object|null $source, array<int|string, mixed> $arguments, bool=): (Logged|Right|Security|null))|null
+     *     Null when the field carries none of the three. The last argument says that {@see forCaller()} let the caller
+     *     through, which leaves only Security to check.
      *
      * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
      */
