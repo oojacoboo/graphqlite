@@ -81,7 +81,7 @@ final class PorpaginasTypeMapper implements RootTypeMapperInterface
         $itemTypeName = substr($typeName, strlen(self::NAME_PREFIX));
         $itemType = $this->recursiveTypeMapper->mapNameToType($itemTypeName);
         if (! $itemType instanceof OutputType) {
-            throw CannotMapTypeException::mustBeOutputType($itemTypeName);
+            throw TypeNotFoundException::createForMistake($typeName, CannotMapTypeException::mustBeOutputType($itemTypeName));
         }
 
         return $this->getResultType($itemType);

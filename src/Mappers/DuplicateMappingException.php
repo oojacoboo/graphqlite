@@ -29,7 +29,7 @@ class DuplicateMappingException extends RuntimeException
 
     public static function createForTypeName(string $type, string $sourceClass1, string $sourceClass2): self
     {
-        throw new self(sprintf("The type '%s' is created by 2 different classes: '%s' and '%s'", $type, $sourceClass1, $sourceClass2));
+        return new self(sprintf("The type '%s' is created by 2 different classes: '%s' and '%s'", $type, $sourceClass1, $sourceClass2));
     }
 
     /** @return static */

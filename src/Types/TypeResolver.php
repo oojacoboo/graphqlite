@@ -16,6 +16,7 @@ use JsonException;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 
 /**
  * Resolves a type by its GraphQL name.
@@ -43,6 +44,11 @@ class TypeResolver
 
             $type             = AST::typeFromAST([$this->schema, 'getType'], $parsedOutputType);
         } catch (Error $e) {
+            $mistake = $e instanceof TypeNotFoundException ? $e->getMistake() : null;
+            if ($mistake !== null) {
+                throw $mistake;
+            }
+
             throw CannotMapTypeException::createForParseError($e);
         }
 

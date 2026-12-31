@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
+use GraphQL\Error\InvariantViolation;
 use GraphQL\Error\SerializationError;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\EnumType;
@@ -17,6 +18,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
@@ -208,17 +210,19 @@ class EnumExposureTest extends TestCase
         $schema = $this->buildSchema(Weekday::class);
 
         $message = 'cannot map enum "' . Weekday::class . '": none of its cases has #[EnumValue]. Add it to every case you want in the schema.';
-        $builds = [
-            'For return type of ' . WeekdayController::class . '::weekday, ' . $message => static fn () => $schema->getQueryType()?->getField('weekday'),
-            $message => static fn () => $schema->getType('Weekday'),
-        ];
-        foreach ($builds as $expected => $build) {
-            try {
-                $build();
-                $this->fail('The enum was mapped');
-            } catch (CannotMapTypeException $e) {
-                $this->assertSame($expected, $e->getMessage());
-            }
+        try {
+            $schema->getQueryType()?->getField('weekday');
+            $this->fail('The enum was mapped');
+        } catch (CannotMapTypeException $e) {
+            $this->assertSame('For return type of ' . WeekdayController::class . '::weekday, ' . $message, $e->getMessage());
+        }
+
+        try {
+            $schema->getType('Weekday');
+            $this->fail('The enum was mapped');
+        } catch (TypeNotFoundException $e) {
+            $this->assertSame('Unknown type "Weekday"', $e->getMessage());
+            $this->assertSame($message, $e->getMistake()?->getMessage());
         }
     }
 
@@ -241,10 +245,18 @@ class EnumExposureTest extends TestCase
         try {
             $schema->getType('Status');
             $this->fail('Both enums were mapped');
-        } catch (DuplicateMappingException $e) {
-            $this->assertStringStartsWith("The type 'Status' is created by 2 different classes: ", $e->getMessage());
-            $this->assertStringContainsString("'" . Billing\Status::class . "'", $e->getMessage());
-            $this->assertStringContainsString("'" . Lease\Status::class . "'", $e->getMessage());
+        } catch (TypeNotFoundException $e) {
+            $this->assertSame('Unknown type "Status"', $e->getMessage());
+            $mistake = $e->getMistake();
+            $this->assertInstanceOf(DuplicateMappingException::class, $mistake);
+            $this->assertStringStartsWith("The type 'Status' is created by 2 different classes: ", $mistake->getMessage());
+            $this->assertStringContainsString("'" . Billing\Status::class . "'", $mistake->getMessage());
+            $this->assertStringContainsString("'" . Lease\Status::class . "'", $mistake->getMessage());
         }
+
+        // Mapped by class, as the fields that return them do
+        $this->expectException(InvariantViolation::class);
+        $this->expectExceptionMessage('Schema must contain unique named types but contains multiple types named "Status"');
+        $schema->assertValid();
     }
 }

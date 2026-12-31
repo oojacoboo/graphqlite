@@ -141,7 +141,7 @@ final class PorpaginasTypeMapperTest extends TestCase
     {
         yield 'unknown item type' => ['PorpaginasResult_Missing', TypeNotFoundException::class, 'Missing'];
         yield 'unknown type' => ['Missing', TypeNotFoundException::class, 'Missing'];
-        yield 'input type' => ['PorpaginasResult_LabelInput', CannotMapTypeException::class, 'type "LabelInput" must be an output type.'];
+        yield 'input type' => ['PorpaginasResult_LabelInput', TypeNotFoundException::class, 'PorpaginasResult_LabelInput'];
     }
 
     /** @param class-string<Throwable> $exception */

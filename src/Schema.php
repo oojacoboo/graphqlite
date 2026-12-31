@@ -80,7 +80,8 @@ class Schema extends \GraphQL\Type\Schema
             try {
                 return $rootTypeMapper->mapNameToType($name);
             } catch (TypeNotFoundException $exception) {
-                if ($isEverythingBuilt) {
+                // The other types are built for a name that nothing knows yet, not for one that a mistake keeps from being mapped
+                if ($isEverythingBuilt || $exception->getMistake() !== null) {
                     throw $exception;
                 }
             }

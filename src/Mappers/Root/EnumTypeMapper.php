@@ -32,6 +32,7 @@ use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\EnumType;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
@@ -254,10 +255,14 @@ class EnumTypeMapper implements RootTypeMapperInterface
         }
 
         if (count($classNames) > 1) {
-            throw DuplicateMappingException::createForTypeName($typeName, $classNames[0], $classNames[1]);
+            throw TypeNotFoundException::createForMistake($typeName, DuplicateMappingException::createForTypeName($typeName, $classNames[0], $classNames[1]));
         }
 
-        $type = $this->mapByClassName($classNames[0]);
+        try {
+            $type = $this->mapByClassName($classNames[0]);
+        } catch (CannotMapTypeException $e) {
+            throw TypeNotFoundException::createForMistake($typeName, $e);
+        }
         assert($type !== null);
 
         return $type;
