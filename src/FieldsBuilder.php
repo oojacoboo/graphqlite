@@ -995,7 +995,11 @@ class FieldsBuilder
             }
         }
 
-        foreach ($sourceField?->getAttributes()->given() ?? [] as $attribute) {
+        if ($sourceField === null) {
+            return;
+        }
+
+        foreach ($sourceField->getAttributes()->given() as $attribute) {
             if (AttributeReader::namesParameter($attribute, $refParameters)) {
                 throw InvalidParameterException::attributeWithTargetInSourceField($attribute::class, $sourceField->getName(), $refMethod);
             }
