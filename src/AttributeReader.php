@@ -102,8 +102,8 @@ final class AttributeReader
      * The name in the Attributes namespace of an attribute that PHP would skip, as its class in an Annotations namespace is gone
      *
      * That namespace is GraphQLite 8's, or the one of the class or trait the attribute is written in: `#[Annotations\Logged]`
-     * resolves to it below an import that was renamed or removed. A class of that name in any other namespace belongs to another
-     * package.
+     * resolves to it below an import that was renamed or removed, and `#[GraphQLite\Annotations\Logged]` to a GraphQLite namespace
+     * in it. A class of that name in any other namespace belongs to another package.
      *
      * @internal
      *
@@ -129,7 +129,12 @@ final class AttributeReader
         $class = $element instanceof ReflectionClass ? $element : $element->getDeclaringClass();
         // A member that comes from a trait is declared by the class that uses the trait
         $writtenIn = $class === null ? [] : [$class, ...self::traitsOf($class)];
-        $namespaces = [__NAMESPACE__, ...array_map(static fn (ReflectionClass $class): string => $class->getNamespaceName(), $writtenIn)];
+        $namespaces = [__NAMESPACE__];
+        foreach ($writtenIn as $classOrTrait) {
+            $namespace = $classOrTrait->getNamespaceName();
+            $namespaces[] = $namespace;
+            $namespaces[] = $namespace === '' ? 'GraphQLite' : $namespace . '\\GraphQLite';
+        }
 
         return in_array(strtolower($match[1]), array_map(strtolower(...), $namespaces), true) ? $newName : null;
     }

@@ -87,6 +87,7 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
     /** `#[Annotations\Logged]` that was left below an import that is gone or renamed resolves to the namespace of its file */
     #[TestWith(['logged', 'TheCodingMachine\GraphQLite\Tests\Annotations\Logged', 'TheCodingMachine\GraphQLite\Attributes\Logged'])]
     #[TestWith(['title', 'TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNames\Shared\Annotations\Logged', 'TheCodingMachine\GraphQLite\Attributes\Logged'])]
+    #[TestWith(['ofAnImportOfTheLibrary', 'TheCodingMachine\GraphQLite\Tests\GraphQLite\Annotations\Logged', 'TheCodingMachine\GraphQLite\Attributes\Logged'])]
     #[TestWith(['otherCase', 'thecodingmachine\graphqlite\annotations\Right', 'TheCodingMachine\GraphQLite\Attributes\Right'])]
     public function testANameThatResolvesToTheNamespaceOfItsFileIsRefused(string $method, string $writtenName, string $newName): void
     {
@@ -115,9 +116,9 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
     public static function elementOfATraitProvider(): iterable
     {
         foreach (['the class that uses the trait' => ProductController::class, 'its child' => ShopProductController::class] as $of => $class) {
-            yield 'method of ' . $of => [static fn () => new ReflectionMethod($class, 'purchasePrice'), 'purchasePrice()', Attributes\Logged::class];
-            yield 'property of ' . $of => [static fn () => new ReflectionProperty($class, 'margin'), '$margin', Attributes\Logged::class];
-            yield 'parameter of ' . $of => [static fn () => new ReflectionParameter([$class, 'priceFor'], 'contact'), 'priceFor($contact)', Attributes\HideParameter::class];
+            yield 'method of ' . $of => [static fn (): ReflectionMethod => new ReflectionMethod($class, 'purchasePrice'), 'purchasePrice()', Attributes\Logged::class];
+            yield 'property of ' . $of => [static fn (): ReflectionProperty => new ReflectionProperty($class, 'margin'), '$margin', Attributes\Logged::class];
+            yield 'parameter of ' . $of => [static fn (): ReflectionParameter => new ReflectionParameter([$class, 'priceFor'], 'contact'), 'priceFor($contact)', Attributes\HideParameter::class];
         }
     }
 
@@ -233,6 +234,13 @@ class LeftBehind
     #[Attributes\Field]
     #[namespace\Annotations\Logged]
     public function logged(): void
+    {
+    }
+
+    /** What `use TheCodingMachine\GraphQLite;` leaves behind */
+    #[Attributes\Field]
+    #[GraphQLite\Annotations\Logged]
+    public function ofAnImportOfTheLibrary(): void
     {
     }
 
