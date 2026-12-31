@@ -235,6 +235,12 @@ $middleware = $builder->createMiddleware();
 $zendMiddlewarePipe->pipe($middleware);
 ```
 
+The middleware answers `GET` and `POST` requests for its URL, `/graphql` by default, and passes any other request on.
+
+A `POST` request must have the content type `application/json`. An HTML form, or a request without a content type, is
+answered with status 415: a form on another site could otherwise run a mutation with the cookies of the visitor. A `GET`
+request runs queries only. See [file uploads](file-uploads.mdx) for multipart requests.
+
 The builder offers a number of setters to modify its behaviour:
 
 ```php
