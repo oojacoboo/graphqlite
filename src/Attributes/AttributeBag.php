@@ -35,6 +35,18 @@ final class AttributeBag
     }
 
     /**
+     * Those that were built already, whatever their class
+     *
+     * @internal
+     *
+     * @return array<int, object>
+     */
+    public function given(): array
+    {
+        return $this->given;
+    }
+
+    /**
      * @param class-string<T> $attributeClass
      *
      * @return list<T> Those of the element first

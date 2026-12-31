@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Tests;
 
 use Attribute;
 use DateTimeImmutable;
+use Error;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\Argument;
 use GraphQL\Type\Definition\BooleanType;
@@ -107,6 +108,7 @@ use TheCodingMachine\GraphQLite\Types\DateTimeType;
 use TheCodingMachine\GraphQLite\Types\VoidType;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 
+use function array_column;
 use function array_keys;
 use function array_map;
 use function reset;
@@ -952,7 +954,6 @@ class FieldsBuilderTest extends AbstractQueryProvider
      * @param class-string $attribute
      */
     #[TestWith(['namesItsParameter', NamesItsParameter::class])]
-    #[TestWith(['namesItsParameterByItsParent', NamesItsParameterByItsParent::class])]
     #[TestWith(['namesItsParameterForEveryTarget', NamesItsParameterForEveryTarget::class])]
     public function testAnAttributeThatNamesItsParameterIsRefusedOnAMethod(string $method, string $attribute): void
     {
@@ -967,6 +968,43 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
     }
 
+    /** Its parent's targets do not make it an attribute, so what it names cannot be asked */
+    public function testAnAttributeWithTargetThatPhpCannotBuildIsRefusedOnAMethod(): void
+    {
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Attempting to use non-attribute class "' . NamesItsParameterByItsParent::class . '" as attribute');
+        $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, 'namesItsParameterByItsParent'));
+    }
+
+    public function testAnAttributeOfASourceFieldThatNamesItsParameterIsRefused(): void
+    {
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage('The attributes of #[SourceField(name: "text")] must be attributes of the field, and ' . NamesItsParameter::class
+            . ' is for a parameter of ' . SourceWithParameters::class . '::getText(). Pass it as parameterAttributes: ["parameterName" => [...]]. '
+            . 'GraphQLite 9 does not call its getTarget(). If the attribute is for the field, rename or remove getTarget().');
+        $this->getFieldsBuilder()->getFields(new #[Type(class: SourceWithParameters::class), SourceField(name: 'text', attributes: [new Logged(), new NamesItsParameter('mark')])] class {
+        });
+    }
+
+    public function testAnAttributeOfASourceFieldOrMagicFieldMayNameNoParameter(): void
+    {
+        $fields = $this->getFieldsBuilder()->getFields(
+            new
+            #[Type(class: SourceWithParameters::class)]
+            #[SourceField(name: 'text', attributes: [new NamesItsParameter('CAN_READ')])]
+            #[MagicField(name: 'magic', outputType: 'String', attributes: [new NamesItsParameter('mark')])]
+            class {
+                public function __get(string $name): string
+                {
+                    return $name;
+                }
+            },
+        );
+
+        $this->assertSame(['text', 'magic'], array_keys($fields));
+        $this->assertSame(['length', 'mark'], array_column($fields['text']->args, 'name'));
+    }
+
     public function testAnAttributeThatNamesItsParameterIsReadOnTheParameter(): void
     {
         $parameters = $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, 'namesItsParameterOnTheParameter'));
@@ -974,8 +1012,8 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->assertInstanceOf(InputTypeParameter::class, $parameters['email']);
     }
 
-    /** They may be meant for the method, so GraphQLite cannot tell */
     #[TestWith(['forBothOnMethod'])]
+    #[TestWith(['namesNoParameter'])]
     #[TestWith(['withTargetOnlyForMethods'])]
     #[TestWith(['withTargetOfAnotherType'])]
     #[TestWith(['withTargetOfAnArgument'])]
@@ -1313,7 +1351,7 @@ class WithTargetOnlyForMethods
 {
     public function getTarget(): string
     {
-        return 'author';
+        return 'email';
     }
 }
 
@@ -1340,7 +1378,7 @@ class WithPrivateTarget
 {
     private function getTarget(): string
     {
-        return 'author';
+        return 'email';
     }
 }
 
@@ -1393,6 +1431,11 @@ class ParameterAttributesOnMethods
 
     #[NamesItsParameterByItsParent(for: 'email')]
     public function namesItsParameterByItsParent(string $email = ''): void
+    {
+    }
+
+    #[NamesItsParameter(for: 'CAN_READ')]
+    public function namesNoParameter(string $email = ''): void
     {
     }
 

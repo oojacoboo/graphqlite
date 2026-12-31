@@ -935,7 +935,7 @@ class FieldsBuilder
             return [];
         }
 
-        $this->refuseParameterAttributesOnMethod($refMethod);
+        $this->refuseParameterAttributesOnMethod($refMethod, $refParameters, $sourceField);
 
         /** @var DocBlock\Tags\Param[] $paramTags */
         $paramTags = $docBlock->getTagsByName('param');
@@ -972,9 +972,16 @@ class FieldsBuilder
      * PHP refuses such an attribute only when it is built, or not at all when its class allows methods too. Nothing reads it there,
      * so the argument it hides or fills would be published, and the one it validates accepted.
      *
+     * @param ReflectionParameter[] $refParameters
+     * @param AbstractSourceField|null $sourceField Its list of attributes counts as on the method
+     *
      * @throws InvalidParameterException
      */
-    private function refuseParameterAttributesOnMethod(ReflectionMethod $refMethod): void
+    private function refuseParameterAttributesOnMethod(
+        ReflectionMethod $refMethod,
+        array $refParameters,
+        AbstractSourceField|null $sourceField,
+    ): void
     {
         foreach ($refMethod->getAttributes() as $attribute) {
             /** @var class-string $attributeName */
@@ -983,8 +990,14 @@ class FieldsBuilder
                 throw InvalidParameterException::attributeOnMethod($attributeName, $refMethod);
             }
 
-            if (AttributeReader::namesItsParameter($attributeName)) {
+            if (AttributeReader::namesParameter($attribute, $refParameters)) {
                 throw InvalidParameterException::attributeWithTargetOnMethod($attributeName, $refMethod);
+            }
+        }
+
+        foreach ($sourceField?->getAttributes()->given() ?? [] as $attribute) {
+            if (AttributeReader::namesParameter($attribute, $refParameters)) {
+                throw InvalidParameterException::attributeWithTargetInSourceField($attribute::class, $sourceField->getName(), $refMethod);
             }
         }
     }

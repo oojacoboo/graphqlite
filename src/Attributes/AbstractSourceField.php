@@ -38,15 +38,13 @@ abstract class AbstractSourceField
         $attributes = self::expectObjects($attributes, 'The attributes of ' . $holder);
         foreach ($attributes as $attribute) {
             // Its middleware would never see it, and the argument it hides or fills would be published
-            $isOnlyForParameters = AttributeReader::isOnlyForParameters($attribute::class);
-            if ($isOnlyForParameters || AttributeReader::namesItsParameter($attribute::class)) {
+            if (AttributeReader::isOnlyForParameters($attribute::class)) {
                 throw new BadMethodCallException(sprintf(
                     'The attributes of %s must be attributes of the field, and %s is for a parameter. %s '
-                    . 'If a field middleware reads it, %s instead.',
+                    . 'If a field middleware reads it, add Attribute::TARGET_METHOD to its targets instead.',
                     $holder,
                     $attribute::class,
                     $isMagic ? 'A magic field has no parameters; remove it.' : 'Pass it as parameterAttributes: ["parameterName" => [...]].',
-                    $isOnlyForParameters ? 'add Attribute::TARGET_METHOD to its targets' : 'rename or remove its getTarget()',
                 ));
             }
         }

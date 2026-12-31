@@ -116,7 +116,6 @@ class SourceFieldTest extends TestCase
             ],
             'attributes of the field, and ' . OnParameter::class . '@anonymous',
         ];
-        yield 'attribute that names its parameter' => [[new Logged(), new WithTarget('isbn')], 'attributes of the field, and ' . WithTarget::class . ' is for a parameter.'];
     }
 
     public function testAParameterAttributeOfTheFieldIsRefused(): void
@@ -124,20 +123,6 @@ class SourceFieldTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('is for a parameter. Pass it as parameterAttributes: ["parameterName" => [...]]. If a field middleware reads it, add Attribute::TARGET_METHOD to its targets instead.');
         new SourceField(name: 'test', attributes: [new HideParameter()]);
-    }
-
-    public function testAnAttributeOfTheFieldThatNamesItsParameterIsRefused(): void
-    {
-        $this->expectException(BadMethodCallException::class);
-        $this->expectExceptionMessage('is for a parameter. Pass it as parameterAttributes: ["parameterName" => [...]]. If a field middleware reads it, rename or remove its getTarget() instead.');
-        new SourceField(name: 'test', attributes: [new WithTarget('isbn')]);
-    }
-
-    public function testAnAttributeThatNamesItsParameterIsAllowedOnTheParameter(): void
-    {
-        $attribute = new WithTarget('isbn');
-
-        $this->assertSame(['isbn' => [$attribute]], (new SourceField(name: 'test', parameterAttributes: ['isbn' => [$attribute]]))->getParameterAttributes());
     }
 
     public function testAParameterAttributeListHoldsObjects(): void
@@ -151,17 +136,4 @@ class SourceFieldTest extends TestCase
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class OnParameter
 {
-}
-
-#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
-class WithTarget
-{
-    public function __construct(private readonly string $for)
-    {
-    }
-
-    public function getTarget(): string
-    {
-        return $this->for;
-    }
 }

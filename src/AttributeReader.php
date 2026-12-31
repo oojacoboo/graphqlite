@@ -13,6 +13,7 @@ use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 
+use function array_column;
 use function array_map;
 use function class_exists;
 use function in_array;
@@ -167,26 +168,37 @@ final class AttributeReader
     }
 
     /**
-     * Whether the attribute tells by getTarget(), as in GraphQLite 8, which parameter it is for when it is on the method
+     * Whether the attribute tells by getTarget(), as in GraphQLite 8, that it is for one of the parameters
      *
-     * Nothing asks for that name, so on a method such an attribute does nothing. An attribute with a getTarget() of another
-     * signature never implemented the interface of GraphQLite 8, and one that is not allowed on parameters is for the method.
+     * GraphQLite 8 took no other name than that of a parameter, so an attribute that answers something else is for the method.
+     * So is one that is not allowed on parameters, or whose getTarget() has another signature than the interface of GraphQLite 8.
      *
      * @internal
+     *
+     * @param ReflectionAttribute<object>|object $attribute Built only when its class has such a getTarget()
+     * @param ReflectionParameter[] $refParameters
      */
-    public static function namesItsParameter(string $attributeClass): bool
+    public static function namesParameter(object $attribute, array $refParameters): bool
     {
+        $attributeClass = $attribute instanceof ReflectionAttribute ? $attribute->getName() : $attribute::class;
         $both = Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD;
         if ((self::targetsOf($attributeClass) & $both) !== $both || ! method_exists($attributeClass, 'getTarget')) {
             return false;
         }
 
         $getTarget = new ReflectionMethod($attributeClass, 'getTarget');
+        if (
+            ! $getTarget->isPublic()
+            || $getTarget->isStatic()
+            || $getTarget->getNumberOfRequiredParameters() !== 0
+            || (string) $getTarget->getReturnType() !== 'string'
+        ) {
+            return false;
+        }
 
-        return $getTarget->isPublic()
-            && ! $getTarget->isStatic()
-            && $getTarget->getNumberOfRequiredParameters() === 0
-            && (string) $getTarget->getReturnType() === 'string';
+        $target = $getTarget->invoke($attribute instanceof ReflectionAttribute ? $attribute->newInstance() : $attribute);
+
+        return in_array($target, array_column($refParameters, 'name'), true);
     }
 
     /** The targets of the nearest class that names them, or 0 when there is none */
