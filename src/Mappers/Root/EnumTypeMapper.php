@@ -260,7 +260,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         try {
             $type = $this->mapByClassName($classNames[0]);
-        } catch (CannotMapTypeException $e) {
+        } catch (CannotMapTypeException | InvalidDirectiveException $e) {
             throw TypeNotFoundException::createForMistake($typeName, $e);
         }
         assert($type !== null);

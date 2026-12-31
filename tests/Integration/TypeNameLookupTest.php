@@ -10,17 +10,27 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\NoteFieldDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\BookInput;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\BookPageInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\BooksByNameController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\Colour;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\ColourByNameController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\Order;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\OrderByNameController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\OrderInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\PlainController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\Product;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\ProductByNameController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\ProductInput;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\Size;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\SizeByNameController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TypesNamedInAttributes\SizeController;
@@ -30,7 +40,16 @@ use Throwable;
 /** A name that a mistake in the application keeps from being mapped is unknown to a client, and refused for the application. */
 final class TypeNameLookupTest extends TestCase
 {
-    private const TYPES = [Order\Status::class, Product\Status::class, Size::class, BookInput::class];
+    private const TYPES = [
+        Order\Status::class,
+        Product\Status::class,
+        Size::class,
+        Colour::class,
+        BookPageInput::class,
+        BookInput::class,
+        OrderInput::class,
+        ProductInput::class,
+    ];
 
     /** @param class-string ...$controllers */
     private function createSchema(string ...$controllers): Schema
@@ -44,7 +63,13 @@ final class TypeNameLookupTest extends TestCase
 
     #[TestWith(['Status'])]
     #[TestWith(['Size'])]
+    #[TestWith(['Colour'])]
+    #[TestWith(['OrderInput'])]
+    #[TestWith(['ProductInput'])]
     #[TestWith(['PorpaginasResult_BookInput'])]
+    #[TestWith(['PorpaginasResult_OrderInput'])]
+    #[TestWith(['PorpaginasResult_ProductInput'])]
+    #[TestWith(['PorpaginasResult_Book'])]
     #[TestWith(['Missing'])]
     public function testUnknownToAClient(string $name): void
     {
@@ -88,6 +113,21 @@ final class TypeNameLookupTest extends TestCase
             SizeByNameController::class,
             CannotMapTypeException::class,
             'cannot map enum "' . Size::class . '": none of its cases has #[EnumValue].',
+        ];
+        yield 'enum with a directive for fields' => [
+            ColourByNameController::class,
+            InvalidDirectiveException::class,
+            'Directive "' . NoteFieldDirective::class . '" cannot be used on ENUM',
+        ];
+        yield 'abstract input class' => [
+            OrderByNameController::class,
+            FailedResolvingInputType::class,
+            "Class '" . OrderInput::class . "' annotated with #[Input] must be instantiable.",
+        ];
+        yield 'input class with a directive for fields' => [
+            ProductByNameController::class,
+            InvalidDirectiveException::class,
+            'Directive "' . NoteFieldDirective::class . '" cannot be used on INPUT_OBJECT',
         ];
         yield 'result of an input type' => [BooksByNameController::class, CannotMapTypeException::class, 'type "BookInput" must be an output type.'];
     }

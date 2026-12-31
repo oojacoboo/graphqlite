@@ -18,6 +18,8 @@ use Porpaginas\Result;
 use ReflectionMethod;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\Cost;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
@@ -73,13 +75,17 @@ final class PorpaginasTypeMapper implements RootTypeMapperInterface
             // First, because a type of the application may have the prefix in its name
             return $this->next->mapNameToType($typeName);
         } catch (TypeNotFoundException $e) {
-            if (! str_starts_with($typeName, self::NAME_PREFIX)) {
+            if (! str_starts_with($typeName, self::NAME_PREFIX) || $e->getMistake() !== null) {
                 throw $e;
             }
         }
 
         $itemTypeName = substr($typeName, strlen(self::NAME_PREFIX));
-        $itemType = $this->recursiveTypeMapper->mapNameToType($itemTypeName);
+        try {
+            $itemType = $this->recursiveTypeMapper->mapNameToType($itemTypeName);
+        } catch (FailedResolvingInputType | InvalidDirectiveException $e) {
+            throw TypeNotFoundException::createForMistake($typeName, $e);
+        }
         if (! $itemType instanceof OutputType) {
             throw TypeNotFoundException::createForMistake($typeName, CannotMapTypeException::mustBeOutputType($itemTypeName));
         }
