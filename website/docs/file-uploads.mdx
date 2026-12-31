@@ -27,8 +27,10 @@ multipart request with status 415. The upload middleware reads it and passes it 
 :::caution
 
 A form on another site can send a multipart request with the cookies of the visitor, and the upload middleware passes it on
-like any other. If your users are signed in with a cookie, set its `SameSite` attribute to `Lax` or `Strict`, or refuse a
-multipart request that lacks a header of your own before it reaches the upload middleware. A form cannot set a header.
+like any other. If your users are signed in with a cookie, set its `SameSite` attribute to `Lax` or `Strict`, or refuse
+every `POST` request that lacks a header of your own before it reaches the upload middleware. A form cannot set a header.
+Do not check only requests of the type `multipart/form-data`: the upload middleware also reads a request of another type
+that has this text in a parameter of its `Content-Type`.
 
 :::
 
