@@ -82,7 +82,13 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
             $this->buffers[$owner] = $buffers;
         }
 
-        return $buffers[$info->operation] ??= new PrefetchBuffer();
+        $buffer = $buffers[$info->operation] ?? null;
+        if ($buffer === null) {
+            $buffer = new PrefetchBuffer();
+            $buffers[$info->operation] = $buffer;
+        }
+
+        return $buffer;
     }
 
     /** @inheritDoc */

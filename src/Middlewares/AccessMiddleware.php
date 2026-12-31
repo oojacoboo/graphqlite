@@ -65,7 +65,7 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
         return $field->withResolver(new AccessResolver(
             $this->accessCheck->forCaller($field),
             $findRefusal,
-            fn (Logged|Right|Security $refusal): mixed => throw $this->accessCheck->toException($refusal),
+            fn (Logged|Right|Security $refusal): never => throw $this->accessCheck->toException($refusal),
             $field->getResolver(),
         ));
     }

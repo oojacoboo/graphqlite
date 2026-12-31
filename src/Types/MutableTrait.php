@@ -112,7 +112,7 @@ trait MutableTrait
         try {
             parent::initializeFields();
 
-            $this->setFields($this->fields);
+            $this->separateHiddenFields();
 
             $added = [];
             $extensions = [];
@@ -129,7 +129,8 @@ trait MutableTrait
 
                 $added += $extensionFields;
             }
-            $this->setFields([...HiddenField::withoutReplaced($this->fields + $this->hiddenFields, $added), ...$added]);
+            $this->fields = [...HiddenField::withoutReplaced($this->fields + $this->hiddenFields, $added), ...$added];
+            $this->separateHiddenFields();
         } catch (Throwable $e) {
             // The next caller would take an incomplete list for the whole one, and miss the field that guards another
             unset($this->fields);
@@ -151,10 +152,10 @@ trait MutableTrait
             && $field->origin === $otherField->origin;
     }
 
-    /** @param array<string,FieldDefinition|UnresolvedFieldDefinition> $fields Among them those that a middleware leaves out */
-    private function setFields(array $fields): void
+    /** Takes the fields that a middleware leaves out from those of the type */
+    private function separateHiddenFields(): void
     {
-        $this->hiddenFields = array_filter($fields, static fn (FieldDefinition|UnresolvedFieldDefinition $field): bool => $field instanceof HiddenField);
-        $this->fields = array_diff_key($fields, $this->hiddenFields);
+        $this->hiddenFields = array_filter($this->fields, static fn (FieldDefinition|UnresolvedFieldDefinition $field): bool => $field instanceof HiddenField);
+        $this->fields = array_diff_key($this->fields, $this->hiddenFields);
     }
 }

@@ -24,7 +24,9 @@ final class HiddenField extends FieldDefinition
 
     public function __construct(QueryFieldDescriptor $descriptor, public readonly string $declaredName)
     {
-        parent::__construct(['name' => $descriptor->getName(), 'type' => $descriptor->getType(), 'visible' => false]);
+        $this->type = $descriptor->getType();
+
+        parent::__construct(['name' => $descriptor->getName(), 'type' => $this->type, 'visible' => false]);
     }
 
     /**

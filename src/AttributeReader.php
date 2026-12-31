@@ -182,7 +182,7 @@ final class AttributeReader
     {
         $attributeClass = $attribute instanceof ReflectionAttribute ? $attribute->getName() : $attribute::class;
         $both = Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD;
-        if ((self::targetsOf($attributeClass) & $both) !== $both || ! method_exists($attributeClass, 'getTarget')) {
+        if (! class_exists($attributeClass) || (self::targetsOf($attributeClass) & $both) !== $both || ! method_exists($attributeClass, 'getTarget')) {
             return false;
         }
 
