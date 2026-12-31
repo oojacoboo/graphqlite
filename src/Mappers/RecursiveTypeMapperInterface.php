@@ -10,6 +10,8 @@ use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
@@ -86,6 +88,8 @@ interface RecursiveTypeMapperInterface
      * @return (NamedType&Type&InputType)|(NamedType&Type&OutputType)
      *
      * @throws TypeNotFoundException
+     * @throws FailedResolvingInputType When the class of the input type cannot be instantiated or decorated.
+     * @throws InvalidDirectiveException
      */
     public function mapNameToType(string $typeName): Type&NamedType;
 
