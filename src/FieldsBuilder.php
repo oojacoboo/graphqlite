@@ -508,7 +508,7 @@ class FieldsBuilder
 
             foreach ($getFieldsOfMember($member) as $name => $field) {
                 if ($this->isHidden($field)) {
-                    $hiddenFields[] = [$name, $field, $member->getDeclaringClass()->getName()];
+                    $hiddenFields[] = [$name, $field, $member->getDeclaringClass()->getName(), $members];
                     continue;
                 }
 
@@ -521,9 +521,24 @@ class FieldsBuilder
             }
         }
 
-        foreach ($hiddenFields as [$name, $field, $className]) {
-            // A middleware may choose between two members of one class, but the one of a parent class is replaced
-            if (isset($members[$name]) && ! is_subclass_of($className, $members[$name]->getDeclaringClass()->getName())) {
+        foreach ($hiddenFields as [$name, $field, $className, $earlierMembers]) {
+            // A middleware may choose between the members of one class, but the one of a parent class is replaced
+            $otherMembers = array_filter(
+                $members,
+                static fn (ReflectionMethod|ReflectionProperty $member): bool => ! is_subclass_of($className, $member->getDeclaringClass()->getName()),
+            );
+            if (isset($otherMembers[$name])) {
+                continue;
+            }
+
+            unset($fields[$name]);
+            if (isset($earlierMembers[$field->name])) {
+                // A middleware gave this field the name of that member, which it replaces as well
+                unset($otherMembers[$field->name]);
+            }
+
+            // A middleware may have given the name to another member. A hidden input field stays, to keep the parent's one out
+            if ($field instanceof HiddenField && in_array($field->name, array_column(array_intersect_key($fields, $otherMembers), 'name'), true)) {
                 continue;
             }
 

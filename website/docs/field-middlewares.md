@@ -124,6 +124,11 @@ classes below it have no `email`, unless one of those classes declares it again.
 `ContactInterface` that `User` implements, which `$schema->assertValid()` reports as an error. Leave the field of `Contact` out as
 well if the schema has to be valid.
 
+Within one class, a middleware can give the name of a hidden field to another one: with `null` for `price` and
+`withName('price')` for `priceV2`, the type has `priceV2` under the name `price`. Register a middleware that renames fields before
+one that hides them. In the other order GraphQLite does not learn the new name of a hidden field, and a field that already has that
+name stays in the schema, without the guard of the hidden one.
+
 Middlewares run when a field is built. A query, mutation or subscription is built when a request uses it, so don't rely on
 your middleware having seen the other ones. They are all built, and may go through the middlewares a second time, when
 the complete list is needed: when introspection lists them, and when a request names a field or a type that GraphQLite does

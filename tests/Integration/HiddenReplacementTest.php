@@ -30,9 +30,15 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\LeafletControll
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\Magazine;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\MagazineData;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\OpenBookExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\Poster;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\PosterController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\PosterData;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\PosterExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\Product;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\ProductController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\ProductData;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\PublishedAsMiddleware;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\SignedPoster;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\StaffOnlyMiddleware;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\Titled;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\HiddenReplacement\TitledExtension;
@@ -231,5 +237,34 @@ final class HiddenReplacementTest extends TestCase
 
         $this->assertSame(['text', 'variant'], $schema->getType('Leaflet')->getFieldNames());
         $this->assertData(['leaflet' => ['variant' => 'open']], $schema, '{ leaflet { variant } }');
+    }
+
+    #[TestWith([true], 'renamed first')]
+    #[TestWith([false], 'hidden first')]
+    public function testFieldThatAMiddlewareGivesTheNameOfAHiddenOneStays(bool $isRenamedFirst): void
+    {
+        $middlewares = [new PublishedAsMiddleware(), new StaffOnlyMiddleware(false)];
+        $factory = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new BasicAutoWiringContainer(new EmptyContainer())))
+            ->prodMode()
+            ->addNamespace('Unused')
+            ->setFinder(new StaticClassFinder([PosterController::class, Poster::class, SignedPoster::class, PosterExtension::class, ProductData::class, PosterData::class]));
+        foreach ($isRenamedFirst ? $middlewares : [$middlewares[1], $middlewares[0]] as $middleware) {
+            $factory->addFieldMiddleware($middleware)->addInputFieldMiddleware($middleware);
+        }
+
+        $schema = $factory->createSchema();
+
+        $this->assertData(
+            [
+                'poster' => ['price' => 'renamed', 'author' => 'renamed', 'stock' => 'renamed'],
+                'signedPoster' => ['price' => 'renamed below', 'author' => 'renamed', 'stock' => 'renamed'],
+            ],
+            $schema,
+            '{ poster { price author stock } signedPoster { price author stock } }',
+        );
+        $this->assertData(['savePoster' => 'renamed'], $schema, '{ savePoster(data: {price: "open"}) }');
+
+        // A middleware that hides a field cannot know the name that a later one would give it
+        $this->assertSame(! $isRenamedFirst, $schema->getType('Poster')->hasField('format'));
     }
 }
