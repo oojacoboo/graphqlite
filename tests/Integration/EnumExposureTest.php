@@ -8,6 +8,8 @@ use GraphQL\Error\SerializationError;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Introspection;
+use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -26,6 +28,7 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\WeekdayController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumHiddenCase\Moderation;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumHiddenCase\Post;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumHiddenDefault\PostFilter;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNames\Department;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Billing;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Lease;
@@ -139,6 +142,65 @@ class EnumExposureTest extends TestCase
             $this->assertCount(1, $errors);
             $this->assertStringEndsWith($message, $errors[0]['message']);
         }
+    }
+
+    public function testHiddenDefaultIsLeftOutOfTheSchema(): void
+    {
+        $schema = $this->buildSchema(PostFilter::class);
+        $schema->assertValid();
+
+        $printed = SchemaPrinter::doPrint($schema);
+        $this->assertStringContainsString('exposed(moderation: Moderation! = Visible): String!', $printed);
+        $this->assertStringContainsString('single(moderation: Moderation): String!', $printed);
+        $this->assertStringContainsString('nullable(moderation: Moderation): String!', $printed);
+        $this->assertStringContainsString('several(moderations: [Moderation!]): String!', $printed);
+        $this->assertStringContainsString('untyped(moderation: Moderation): String!', $printed);
+        $this->assertStringContainsString('filteredByDefault(filter: PostFilterInput): String!', $printed);
+        $this->assertStringContainsString("\n  title: String! = \"any\"\n", $printed);
+        $this->assertStringContainsString("\n  moderation: Moderation\n", $printed);
+
+        $introspected = GraphQL::executeQuery($schema, Introspection::getIntrospectionQuery())->toArray();
+        $this->assertArrayNotHasKey('errors', $introspected);
+        $this->assertStringNotContainsString('Muted', $printed . json_encode($introspected));
+    }
+
+    #[DataProvider('omittedHiddenDefaultProvider')]
+    public function testHiddenDefaultAppliesWhenOmitted(string $query, string $expected): void
+    {
+        $result = GraphQL::executeQuery($this->buildSchema(PostFilter::class), '{ result: ' . $query . ' }')->toArray();
+
+        $this->assertSame(['data' => ['result' => $expected]], $result);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function omittedHiddenDefaultProvider(): iterable
+    {
+        yield 'argument' => ['single', 'Muted'];
+        yield 'nullable argument' => ['nullable', 'Muted'];
+        yield 'list' => ['several', 'Visible, Muted'];
+        yield 'argument typed in the docblock' => ['untyped', 'Muted'];
+        yield 'input field' => ['filtered(filter: {})', 'any Muted'];
+        yield 'input object' => ['filteredByDefault', 'any Muted'];
+        yield 'an exposed case is sent' => ['single(moderation: Visible)', 'Visible'];
+        yield 'null is sent for a nullable argument' => ['nullable(moderation: null)', 'none'];
+    }
+
+    #[DataProvider('nullForHiddenDefaultProvider')]
+    public function testNullIsRefusedForANonNullHiddenDefault(string $query, string $name): void
+    {
+        $result = GraphQL::executeQuery($this->buildSchema(PostFilter::class), '{ ' . $query . ' }')->toArray();
+
+        $this->assertCount(1, $result['errors'] ?? []);
+        $this->assertSame("Argument '" . $name . "' may be omitted but cannot be null", $result['errors'][0]['message']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function nullForHiddenDefaultProvider(): iterable
+    {
+        yield 'argument' => ['single(moderation: null)', 'moderation'];
+        yield 'list' => ['several(moderations: null)', 'moderations'];
+        yield 'argument typed in the docblock' => ['untyped(moderation: null)', 'moderation'];
+        yield 'input field' => ['filtered(filter: { moderation: null })', 'moderation'];
     }
 
     public function testEnumWithoutEnumValueIsRefused(): void

@@ -77,8 +77,7 @@ class EnumType extends BaseEnumType
             throw new InvalidArgumentException('Expected a UnitEnum instance');
         }
 
-        $exposedCases = $this->getValueLookup();
-        if (! isset($exposedCases[$value])) {
+        if (! $this->exposes($value)) {
             throw new SerializationError(sprintf(
                 'Cannot serialize %s::%s: the enum type "%s" does not expose this case. Add #[EnumValue] to it to expose it.',
                 $value::class,
@@ -87,7 +86,13 @@ class EnumType extends BaseEnumType
             ));
         }
 
-        return $exposedCases[$value]->name;
+        return $this->getValueLookup()[$value]->name;
+    }
+
+    /** Whether the case is in the schema */
+    public function exposes(UnitEnum $case): bool
+    {
+        return isset($this->getValueLookup()[$case]);
     }
 
     private function nameOf(UnitEnum $case): string
