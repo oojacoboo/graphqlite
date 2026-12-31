@@ -7,8 +7,11 @@ namespace TheCodingMachine\GraphQLite\Utils;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
+use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
 
+use function get_class_methods;
 use function method_exists;
 
 /**
@@ -28,6 +31,25 @@ final class UncalledMethods
     public static function refuseInFieldsBuilder(FieldsBuilder $fieldsBuilder): void
     {
         self::refuseRootFieldMethods($fieldsBuilder, new ReflectionMethod($fieldsBuilder, 'getOperations'), 'getOperations(object $controller, Operation $operation)');
+    }
+
+    /** @throws UncalledMethodException */
+    public static function refuseInTypeMapper(TypeMapperInterface $typeMapper): void
+    {
+        if ($typeMapper instanceof TypeExtenderInterface) {
+            return;
+        }
+
+        foreach (get_class_methods(TypeExtenderInterface::class) as $name) {
+            if (! method_exists($typeMapper, $name)) {
+                continue;
+            }
+
+            $method = new ReflectionMethod($typeMapper, $name);
+            if ($method->isPublic()) {
+                throw UncalledMethodException::forTypeMapper($method);
+            }
+        }
     }
 
     /**

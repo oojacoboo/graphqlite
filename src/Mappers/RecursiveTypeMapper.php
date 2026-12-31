@@ -25,6 +25,7 @@ use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ObjectFromInterfaceType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 use Throwable;
 use TypeError;
 
@@ -75,6 +76,7 @@ class RecursiveTypeMapper implements RecursiveTypeMapperInterface
         private CacheInterface|null $cache,
         private TypeRegistry $typeRegistry,
     ) {
+        UncalledMethods::refuseInTypeMapper($typeMapper);
     }
 
     private function readSupportedClasses(): void

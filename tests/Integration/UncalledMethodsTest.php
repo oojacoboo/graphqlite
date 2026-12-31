@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
 use Closure;
+use GraphQL\Error\UserError;
 use GraphQL\GraphQL;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\Type;
@@ -21,7 +22,11 @@ use TheCodingMachine\GraphQLite\Attributes\Mutation;
 use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\FactoryContext;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
+use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
+use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\QueryProviderFactoryInterface;
 use TheCodingMachine\GraphQLite\QueryProviderInterface;
@@ -29,6 +34,9 @@ use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\CapturingTypeMapperFactory;
+use TheCodingMachine\GraphQLite\TypeRegistry;
+use TheCodingMachine\GraphQLite\Types\MutableInterface;
 
 use function array_diff_key;
 use function array_keys;
@@ -157,7 +165,40 @@ final class WrappingProvider implements QueryProviderInterface
     }
 }
 
-/** An override of getQueries(), getMutations() or getSubscriptions() of GraphQLite 8 is refused, because it may hide a field. */
+/** Written for GraphQLite 8, where this replaced the field with a guarded one */
+final class GuardingTypeMapper implements TypeMapperInterface
+{
+    public function getSupportedClasses(): array
+    {
+        return [];
+    }
+
+    public function mapClassToType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapClassToInputType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapNameToType(string $typeName): null
+    {
+        return null;
+    }
+
+    public function extendTypeForClass(string $className, MutableInterface $type): void
+    {
+        $type->addFields(static fn (): array => ['price' => new FieldDefinition([
+            'name' => 'price',
+            'type' => Type::string(),
+            'resolve' => static fn (): never => throw new UserError('Log in first'),
+        ])]);
+    }
+}
+
+/** A method of GraphQLite 8 that may hide or guard a field is refused where GraphQLite 9 does not call it. */
 final class UncalledMethodsTest extends TestCase
 {
     /** @param Closure(FactoryContext): QueryProviderInterface $create */
@@ -292,5 +333,34 @@ final class UncalledMethodsTest extends TestCase
 
         $this->assertSame(['placeOrder'], array_keys($schema->getMutationType()?->getFields() ?? []));
         $this->assertSame(['data' => ['placeOrder' => 'placed']], GraphQL::executeQuery($schema, 'mutation { placeOrder }')->toArray());
+    }
+
+    /** @return iterable<string, array{Closure(SchemaFactory): SchemaFactory}> */
+    public static function typeMapperProvider(): iterable
+    {
+        yield 'type mapper' => [static fn (SchemaFactory $factory): SchemaFactory => $factory->addTypeMapper(new GuardingTypeMapper())];
+        yield 'type mapper factory' => [
+            static fn (SchemaFactory $factory): SchemaFactory => $factory->addTypeMapperFactory(new CapturingTypeMapperFactory(new GuardingTypeMapper())),
+        ];
+    }
+
+    /** @param Closure(SchemaFactory): SchemaFactory $addTypeMapper */
+    #[DataProvider('typeMapperProvider')]
+    public function testTypeMapperWithoutTypeExtenderInterfaceIsRefused(Closure $addTypeMapper): void
+    {
+        $factory = $addTypeMapper(new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new EmptyContainer()))
+            ->addQueryProvider(new PlainProvider());
+
+        $this->expectException(UncalledMethodException::class);
+        $this->expectExceptionMessage(
+            GuardingTypeMapper::class . '::extendTypeForClass() is not called in GraphQLite 9. What it adds to a type would be ignored. Implement ' . TypeExtenderInterface::class . ' in the type mapper.',
+        );
+        $factory->createSchema();
+    }
+
+    public function testTypeMapperOfARecursiveTypeMapperBuiltByHandIsRefused(): void
+    {
+        $this->expectException(UncalledMethodException::class);
+        new RecursiveTypeMapper(new GuardingTypeMapper(), new NamingStrategy(), null, new TypeRegistry());
     }
 }

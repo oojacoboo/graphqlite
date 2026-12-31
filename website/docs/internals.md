@@ -97,7 +97,8 @@ first type found wins.
 
 A type mapper that also adds fields to the types of other mappers, or decorates input types, implements
 [`TypeExtenderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeExtenderInterface.php)
-as well. All such type mappers are called for each type, and return without doing anything when nothing applies.
+as well. All such type mappers are called for each type, and return without doing anything when nothing applies. A type mapper
+that has a method of this interface without implementing it is refused with an `UncalledMethodException`.
 
 Class type mappers do not know the item type of a class, such as `User` in `Connection|User[]` or in `Connection<User>`. Write a
 root type mapper when you need it. It gets the class as `$type` and the item type as `$subType`, except for `Connection<User>` with

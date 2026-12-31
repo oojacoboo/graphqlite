@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Exceptions;
 
 use LogicException;
 use ReflectionMethod;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
 
 use function sprintf;
 use function str_replace;
@@ -17,6 +18,11 @@ class UncalledMethodException extends LogicException
     public static function forRootFields(ReflectionMethod $method, string $replacement): self
     {
         return self::create($method, 'What it adds, changes or removes would be ignored. Implement ' . $replacement . ' instead.');
+    }
+
+    public static function forTypeMapper(ReflectionMethod $method): self
+    {
+        return self::create($method, 'What it adds to a type would be ignored. Implement ' . TypeExtenderInterface::class . ' in the type mapper.');
     }
 
     private static function create(ReflectionMethod $method, string $advice): self
