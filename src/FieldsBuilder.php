@@ -362,11 +362,17 @@ class FieldsBuilder
 
     private function setMemberOrigin(FieldDefinition|InputField $field, ReflectionMethod|ReflectionProperty $member, AbstractGraphQLElement $attribute, string|null $typeName): void
     {
-        $this->origins[$field] = [
+        $origin = [
             'class' => $member->getDeclaringClass()->getName(),
             'member' => $member instanceof ReflectionMethod ? $member->getName() . '()' : '$' . $member->getName(),
             'isForType' => $attribute instanceof Field && in_array($typeName, $attribute->getFor() ?? [], true),
         ];
+        $this->origins[$field] = $origin;
+        if (! ($field instanceof QueryField) && ! ($field instanceof HiddenField)) {
+            return;
+        }
+
+        $field->origin = $origin['class'] . '::' . $origin['member'];
     }
 
     /**
@@ -757,6 +763,7 @@ class FieldsBuilder
                 }
 
                 $this->origins[$field] = ['class' => $declaringClass->getName(), 'member' => '@' . $name, 'isForType' => false];
+                $field->origin = $declaringClass->getName() . '::@' . $name;
             }
 
             $fields += HiddenField::withoutReplaced($classFields, $fields);

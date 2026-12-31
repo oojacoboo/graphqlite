@@ -9,6 +9,7 @@ use GraphQL\GraphQL;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
@@ -23,10 +24,16 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\Contact;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\ContactController;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\Customer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\CustomerExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\FaxExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\GuardedByClass;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\GuardedByName;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\GuardedListedExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\LetterExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\MailExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\OpenByClass;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\OpenByParentClass;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\OpenHistoryExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\OpenListedExtension;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\FieldAddedTwice\Party;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\UserAccess;
 
@@ -108,5 +115,56 @@ final class FieldAddedTwiceTest extends TestCase
             ['data' => ['contact' => ['phone' => 'open'], 'customer' => ['phone' => 'of the customer']]],
             GraphQL::executeQuery($schema, '{ contact { phone } customer { phone } }')->toArray(),
         );
+    }
+
+    /**
+     * @param class-string $first
+     * @param class-string $second
+     */
+    #[TestWith([FaxExtension::class, MailExtension::class, 'fax', 'mail'], 'by class and by name')]
+    #[TestWith([FaxExtension::class, LetterExtension::class, 'fax', 'letter'], 'by class and by a parent class without a type')]
+    public function testFieldInheritedFromAParentClassOfBothIsAddedOnce(string $first, string $second, string $firstField, string $secondField): void
+    {
+        foreach ([[$first, $second], [$second, $first]] as $extensions) {
+            $schema = $this->createSchema($extensions);
+
+            $this->assertSame(
+                ['data' => ['contact' => [$firstField => $firstField, $secondField => $secondField]]],
+                GraphQL::executeQuery($schema, '{ contact { ' . $firstField . ' ' . $secondField . ' } }')->toArray(),
+            );
+
+            foreach (['history', 'taxId'] as $field) {
+                $query = '{ contact { ' . $field . ' } }';
+
+                $this->assertSame('You need to be logged to access this field', GraphQL::executeQuery($schema, $query)->errors[0]?->getMessage());
+                $this->assertSame(
+                    ['data' => ['contact' => [$field => 'guarded']]],
+                    GraphQL::executeQuery($this->createSchema($extensions, true), $query)->toArray(),
+                );
+            }
+
+            $this->assertEqualsCanonicalizing(
+                ['name', 'history', 'taxId', $firstField, $secondField],
+                $this->createSchema($extensions, isBuiltByHand: true)->getType('Contact')->getFieldNames(),
+            );
+        }
+    }
+
+    /**
+     * @param class-string $guarded
+     * @param class-string $open
+     */
+    #[TestWith([FaxExtension::class, OpenHistoryExtension::class, 'history'], 'declared again')]
+    #[TestWith([GuardedListedExtension::class, OpenListedExtension::class, 'taxId'], 'from getSourceFields()')]
+    public function testFieldThatDiffersBelowAParentClassOfBothIsRefused(string $guarded, string $open, string $field): void
+    {
+        foreach ([[$guarded, $open], [$open, $guarded]] as $extensions) {
+            try {
+                GraphQL::executeQuery($this->createSchema($extensions), '{ contact { ' . $field . ' } }')->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS);
+                $this->fail('The type has the field of one of the two extensions');
+            } catch (DuplicateMappingException $e) {
+                $this->assertStringStartsWith("The field '" . $field . "' is added to the type 'Contact' twice: by class '", $e->getMessage());
+            }
+        }
     }
 }

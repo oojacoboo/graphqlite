@@ -11,4 +11,6 @@ abstract class Person extends Party
 {
     #[Field]
     public string $name = 'Kate';
+
+    public string $taxId = 'guarded';
 }

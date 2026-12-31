@@ -9,6 +9,7 @@ use GraphQL\Type\Definition\UnresolvedFieldDefinition;
 use RuntimeException;
 use TheCodingMachine\GraphQLite\HiddenField;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\QueryField;
 use Throwable;
 
 use function array_diff_key;
@@ -93,7 +94,7 @@ trait MutableTrait
     /**
      * Joins the added fields to those of the config, whose place they take when they have the same name
      *
-     * @throws DuplicateMappingException When a field is added twice, because one of the two may have a guard that the other lacks.
+     * @throws DuplicateMappingException When two definitions of a field are added, because one may have a guard that the other lacks.
      */
     protected function initializeFields(): void
     {
@@ -119,11 +120,11 @@ trait MutableTrait
                 $extensionFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
                 foreach ($extensionFields as $name => $field) {
                     $otherField = HiddenField::findCounterpart($field, $added);
-                    if ($otherField !== null) {
+                    if ($otherField !== null && ! self::isReadFromSameMember($field, $otherField)) {
                         throw DuplicateMappingException::createForExtendedField($this->name, $name, $extensions[$otherField->getName()], $extension);
                     }
 
-                    $extensions[$name] = $extension;
+                    $extensions[$name] ??= $extension;
                 }
 
                 $added += $extensionFields;
@@ -139,6 +140,15 @@ trait MutableTrait
         if ($this->fields === []) {
             throw NoFieldsException::create($this->name);
         }
+    }
+
+    /** Whether two extension classes have the field from a parent class of both, with the same guard */
+    private static function isReadFromSameMember(FieldDefinition|UnresolvedFieldDefinition $field, FieldDefinition|UnresolvedFieldDefinition $otherField): bool
+    {
+        return ($field instanceof QueryField || $field instanceof HiddenField)
+            && ($otherField instanceof QueryField || $otherField instanceof HiddenField)
+            && $field->origin !== null
+            && $field->origin === $otherField->origin;
     }
 
     /** @param array<string,FieldDefinition|UnresolvedFieldDefinition> $fields Among them those that a middleware leaves out */

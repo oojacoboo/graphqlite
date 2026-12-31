@@ -29,6 +29,9 @@ final class QueryField extends FieldDefinition
     /** The name before a middleware could change it */
     public readonly string $declaredName;
 
+    /** The class and the member or #[SourceField] it was read from; null when the class can tell only at run time */
+    public string|null $origin = null;
+
     public function __construct(QueryFieldDescriptor $descriptor, string|null $declaredName = null)
     {
         $name = $descriptor->getName();

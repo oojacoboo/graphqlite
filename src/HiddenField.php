@@ -19,6 +19,9 @@ use function array_filter;
  */
 final class HiddenField extends FieldDefinition
 {
+    /** As in {@see QueryField::$origin} */
+    public string|null $origin = null;
+
     public function __construct(QueryFieldDescriptor $descriptor, public readonly string $declaredName)
     {
         parent::__construct(['name' => $descriptor->getName(), 'type' => $descriptor->getType(), 'visible' => false]);
