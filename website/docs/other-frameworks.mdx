@@ -146,7 +146,8 @@ long-running worker reuses, such as the current user, is still there in the next
 The prefetched data is kept for one context and one parsed query. A query passed as a string is parsed for each
 execution, so nothing is shared, even between operations that share an object or have none. If you execute one parsed
 `DocumentNode` more than once, pass a new context each time: executions with the same object, or without one, get the
-prefetched data of the first.
+prefetched data of the first. The [PSR-15 middleware](#psr-15-middleware) needs no such care: when your persisted query
+loader returns a `DocumentNode`, each request executes a copy of it.
 
 For instance:
 

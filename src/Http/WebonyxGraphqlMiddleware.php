@@ -17,6 +17,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Server\PersistedQuery\CopyingPersistedQueryLoader;
 
 use function array_map;
 use function explode;
@@ -81,6 +82,11 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
             }
 
             $request = $request->withParsedBody($data);
+        }
+
+        $loader = $this->config->getPersistedQueryLoader();
+        if ($loader !== null && ! $loader instanceof CopyingPersistedQueryLoader) {
+            $this->config->setPersistedQueryLoader(new CopyingPersistedQueryLoader($loader));
         }
 
         $result = $this->standardServer->executePsrRequest($request);
