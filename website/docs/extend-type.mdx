@@ -138,4 +138,4 @@ A field of the extension replaces a field of the same name that the type itself 
 `#[Logged]`, `#[Right]` or `#[Security]` attributes. Two `#[ExtendType]` classes cannot add the same field to one type:
 GraphQLite throws a `DuplicateMappingException`, because only one of the two would be served, with or without the guard of
 the other. Declare the field in one of them, or in a parent class of both: a field that both classes inherit from there, and
-neither declares again, has one definition with one set of attributes.
+neither declares again, has one definition with one set of attributes. A field that both get from a trait is refused as well.

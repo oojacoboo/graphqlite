@@ -106,6 +106,30 @@ Version 9 never calls `process()`, and the class loads without `FieldHandlerInte
 field middleware does the same with `processInputField()` and `InputFieldHandlerInterface`. `withComplexity()` and `withAstNode()`
 exist in version 9 only.
 
+Anything that only `process()` does is lost in version 9, without an error: a check that it puts around the resolver of the built
+field, or `visible = false`. Use `withResolver()` for the check, and return `null` to hide the field, both in `processField()`.
+
+On a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`, GraphQLite 8 passes the source to a resolver wrapper twice, so
+its first argument is `$arguments[1]`. In version 9 it is `$arguments[0]`. To read an argument in both, count from the end:
+
+```php
+$resolver = $field->getResolver();
+$parameters = $field->getParameters();
+
+return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver, $parameters): mixed {
+    $argumentsByName = array_combine(
+        array_keys($parameters),
+        array_slice($arguments, count($arguments) - count($parameters)),
+    );
+
+    if (($argumentsByName['limit'] ?? 0) > 100) {
+        throw new GraphQLException('The limit is 100 at most.');
+    }
+
+    return $resolver($source, ...$arguments);
+});
+```
+
 ### Descriptions and hidden fields
 
 To publish metadata about a field (an access rule, a cost), add it with `withAddedDescriptionItem()` rather than
@@ -122,7 +146,7 @@ A field that is left out does not bring back a field it replaces. If `User` exte
 [type extension](extend-type.mdx) of `User` does, and a middleware returns `null` for that `email`, then `User` and the types of the
 classes below it have no `email`, unless one of those classes declares it again. `Contact` keeps its own `email`, and so does the
 `ContactInterface` that `User` implements, which `$schema->assertValid()` reports as an error. Leave the field of `Contact` out as
-well if the schema has to be valid.
+well if the schema has to be valid. A type whose only field is left out has no fields, and a request that uses it fails.
 
 Within one class, a middleware can give the name of a hidden field to another one: with `null` for `price` and
 `withName('price')` for `priceV2`, the type has `priceV2` under the name `price`. Register a middleware that renames fields before
