@@ -59,3 +59,6 @@ $builder = new Psr15GraphQLMiddlewareBuilder($schema);
 $builder->useAutomaticPersistedQueries($cache, new DateInterval('PT1H'));
 ```
 
+The identifier must be the SHA-256 hash of the query string, in hexadecimal. A cached value is run only when the identifier
+is its hash, so you cannot store a query under a name of your own, and a client cannot read other entries of the cache.
+
