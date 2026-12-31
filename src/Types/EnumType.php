@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Types;
 
 use BackedEnum;
+use GraphQL\Error\SerializationError;
 use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Type\Definition\EnumType as BaseEnumType;
 use InvalidArgumentException;
@@ -13,6 +14,7 @@ use UnitEnum;
 
 use function assert;
 use function is_string;
+use function sprintf;
 
 /**
  * An extension of the EnumType to support native enums.
@@ -37,7 +39,7 @@ class EnumType extends BaseEnumType
     ) {
         $typeValues = [];
         foreach ($cases as $exposed) {
-            $key = $this->serialize($exposed->case);
+            $key = $this->nameOf($exposed->case);
             $typeValues[$key] = [
                 'name' => $key,
                 'value' => $exposed->case,
@@ -62,20 +64,41 @@ class EnumType extends BaseEnumType
 
     // phpcs:disable SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint
 
-    /** @param mixed $value */
+    /**
+     * The name in the schema of an exposed case
+     *
+     * @param mixed $value
+     *
+     * @throws SerializationError if the case is not in the schema.
+     */
     public function serialize($value): string
     {
         if (! $value instanceof UnitEnum) {
             throw new InvalidArgumentException('Expected a UnitEnum instance');
         }
 
-        if (! $this->useValues) {
-            return $value->name;
+        $exposedCases = $this->getValueLookup();
+        if (! isset($exposedCases[$value])) {
+            throw new SerializationError(sprintf(
+                'Cannot serialize %s::%s: the enum type "%s" does not expose this case. Add #[EnumValue] to it to expose it.',
+                $value::class,
+                $value->name,
+                $this->name,
+            ));
         }
 
-        assert($value instanceof BackedEnum);
-        assert(is_string($value->value));
+        return $exposedCases[$value]->name;
+    }
 
-        return $value->value;
+    private function nameOf(UnitEnum $case): string
+    {
+        if (! $this->useValues) {
+            return $case->name;
+        }
+
+        assert($case instanceof BackedEnum);
+        assert(is_string($case->value));
+
+        return $case->value;
     }
 }

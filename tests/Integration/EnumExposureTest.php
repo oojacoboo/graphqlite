@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Integration;
 
+use GraphQL\Error\SerializationError;
+use GraphQL\GraphQL;
 use GraphQL\Type\Definition\EnumType;
 use GraphQL\Type\Definition\ObjectType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -21,12 +24,15 @@ use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposure\PublishStatus;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\Weekday;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy\WeekdayController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumHiddenCase\Moderation;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumHiddenCase\Post;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNames\Department;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Billing;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\Lease;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\EnumNamesDuplicate\StatusController;
 
 use function array_map;
+use function json_encode;
 
 /** Only the cases with #[EnumValue] reach the schema, and an enum without one is refused. */
 class EnumExposureTest extends TestCase
@@ -72,6 +78,66 @@ class EnumExposureTest extends TestCase
             $enum = $this->buildSchema(PublishStatus::class, $docblockDescriptions)->getType('PublishStatus');
             $this->assertInstanceOf(EnumType::class, $enum);
             $this->assertSame($description, $enum->getValue('Scheduled')->description);
+        }
+    }
+
+    public function testExposedCaseIsSerializedByNameOrValue(): void
+    {
+        $result = GraphQL::executeQuery($this->buildSchema(Post::class), '{ post { moderation origin } }')->toArray();
+
+        $this->assertSame(['data' => ['post' => ['moderation' => 'Visible', 'origin' => 'author']]], $result);
+    }
+
+    /** @param array<string, string|null> $post */
+    #[DataProvider('hiddenCaseProvider')]
+    public function testHiddenCaseIsNotSent(string $query, array $post, string $field): void
+    {
+        $executionResult = GraphQL::executeQuery($this->buildSchema(Post::class), '{ post: ' . $query . ' { moderation origin } }');
+
+        $this->assertSame(['post' => $post], $executionResult->data);
+        $this->assertCount(1, $executionResult->errors);
+        $this->assertSame(['post', $field], $executionResult->errors[0]->getPath());
+        $this->assertStringContainsString('does not expose this case', $executionResult->errors[0]->getMessage());
+
+        $response = (string) json_encode($executionResult->toArray());
+        $this->assertStringNotContainsString('Muted', $response);
+        $this->assertStringNotContainsString('internally', $response);
+    }
+
+    /** @return iterable<string, array{string, array<string, string|null>, string}> */
+    public static function hiddenCaseProvider(): iterable
+    {
+        yield 'enum published by case name' => ['mutedPost', ['moderation' => null, 'origin' => 'author'], 'moderation'];
+        yield 'enum published by backing value' => ['importedPost', ['moderation' => 'Visible', 'origin' => null], 'origin'];
+    }
+
+    public function testSerializingAHiddenCaseThrows(): void
+    {
+        $enum = $this->buildSchema(Post::class)->getType('Moderation');
+        $this->assertInstanceOf(EnumType::class, $enum);
+
+        $this->expectException(SerializationError::class);
+        $this->expectExceptionMessage(
+            'Cannot serialize ' . Moderation::class . '::Muted: the enum type "Moderation" does not expose this case. Add #[EnumValue] to it to expose it.',
+        );
+        $enum->serialize(Moderation::Muted);
+    }
+
+    public function testHiddenCaseIsRefusedAsInput(): void
+    {
+        $schema = $this->buildSchema(Post::class);
+
+        foreach (['Moderation' => 'Muted', 'Origin' => 'imported_internally'] as $type => $value) {
+            $argument = $type === 'Moderation' ? 'moderation' : 'origin';
+            $message = 'Value "' . $value . '" does not exist in "' . $type . '" enum.';
+
+            $errors = GraphQL::executeQuery($schema, '{ countPosts(' . $argument . ': ' . $value . ') }')->toArray()['errors'] ?? [];
+            $this->assertSame([$message], array_map(static fn (array $error): string => $error['message'], $errors));
+
+            $query = 'query($value: ' . $type . ') { countPosts(' . $argument . ': $value) }';
+            $errors = GraphQL::executeQuery($schema, $query, variableValues: ['value' => $value])->toArray()['errors'] ?? [];
+            $this->assertCount(1, $errors);
+            $this->assertStringEndsWith($message, $errors[0]['message']);
         }
     }
 

@@ -160,7 +160,9 @@ class: only the cases with the attribute are exposed. In the `Genre` example abo
 `#[EnumValue]`, so it does not appear in the schema. An enum without the attribute on any case is refused.
 
 Add `#[EnumValue]` to every case you want in the public schema; omit it only from cases you want
-hidden, such as internal values that should never reach API consumers.
+hidden, such as internal values that should never reach API consumers. When a field returns a
+hidden case, the client gets an error for that field instead of the case. Don't use a hidden case as the default
+of an argument or input field: the default is part of the schema, so introspecting it or printing the schema fails.
 
 ## Description uniqueness on `#[ExtendType]`
 
