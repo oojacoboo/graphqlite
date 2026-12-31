@@ -6,8 +6,11 @@ namespace TheCodingMachine\GraphQLite\Tests\Mappers\Root;
 
 use GraphQL\Error\DebugFlag;
 use GraphQL\GraphQL;
+use GraphQL\Language\Parser;
 use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\Type;
+use GraphQL\Validator\DocumentValidator;
+use GraphQL\Validator\Rules\QueryComplexity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +91,22 @@ final class PorpaginasTypeMapperTest extends TestCase
             'words' => ['items' => ['two']],
             'named' => ['items' => [['__typename' => 'Tag', 'name' => 'tag']]],
         ], $data);
+    }
+
+    #[TestWith(['{ items { items(limit: 10) { name } } }', 21])]
+    #[TestWith(['{ items { items(limit: 10, offset: 5) { name } count } }', 22])]
+    #[TestWith(['{ words { items(limit: 10) } }', 11])]
+    #[TestWith(['{ items { items { name } } }', 3])]
+    #[TestWith(['{ items { items(limit: null) { name } } }', 3])]
+    #[TestWith(['{ items { items(limit: 0) { name } } }', 3])]
+    #[TestWith(['{ items { items(limit: -1) { name } } }', 3])]
+    public function testLimitMultipliesTheComplexityOfTheItems(string $query, int $complexity): void
+    {
+        $rule = new QueryComplexity($complexity);
+        $schema = $this->createSchema(self::RESULTS);
+
+        $this->assertSame([], DocumentValidator::validate($schema, Parser::parse($query), [$rule]));
+        $this->assertSame($complexity, $rule->getQueryComplexity());
     }
 
     /** @param list<string> $order */

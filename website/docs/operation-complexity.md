@@ -208,6 +208,93 @@ query {
 }
 ```
 
+A multiplier counts as at least `1`, so `take: 0` or a negative number costs as much as `take: 1`.
+
+## Paginated results
+
+The `items` field of a [paginated result](pagination.mdx) uses its `limit` as a multiplier.
+
+Cost calculation: `20 * (1 + 1)`
+
+```graphql
+query {
+    books {
+        items(limit: 20) {
+            title
+        }
+    }
+}
+```
+
+The field that returns the result adds its own cost, here `1`.
+
+Without a `limit`, `items` returns every item but is counted once, and so is a negative `limit`, which some results answer with
+almost every item. A `#[Cost]` on the field that returns the result does not help: it adds the same points to a page of 5 items as
+to the whole list. If a result can be large, return one that caps both cases:
+
+```php
+class CappedResult implements Porpaginas\Result
+{
+    private const MAX_ITEMS = 100;
+
+    public function __construct(private readonly Porpaginas\Result $result)
+    {
+    }
+
+    public function take($offset, $limit): Porpaginas\Page
+    {
+        return $this->result->take($offset, max(0, min($limit, self::MAX_ITEMS)));
+    }
+
+    public function count(): int
+    {
+        return $this->result->count();
+    }
+
+    // Used when the query has no limit
+    public function getIterator(): Traversable
+    {
+        return $this->result->take(0, self::MAX_ITEMS)->getIterator();
+    }
+}
+
+class Controller
+{
+    /**
+     * @return Book[]
+     */
+    #[Query]
+    public function books(): CappedResult
+    {
+        return new CappedResult(new Porpaginas\Doctrine\ORM\ORMQueryResult($doctrineQuery));
+    }
+}
+```
+
+`items` without a `limit` is still counted once, but returns at most 100 items.
+
+## Interfaces and parent types
+
+A field is counted with the `#[Cost]` of the type it is selected on. When a query selects the field on an interface or on a parent
+type, a `#[Cost]` on the class that implements or overrides it is not counted. Put the highest cost on the field of the
+interface or of the parent type too:
+
+```php
+#[Type]
+interface Publication {
+    #[Field]
+    #[Cost(complexity: 50)]
+    public function getSummary(): string;
+}
+
+#[Type]
+class Book implements Publication {
+    #[Field]
+    #[Cost(complexity: 50)]
+    public function getSummary(): string {}
+}
+```
+
 ## Cost in the schema description
 
 GraphQLite lists each field's cost after its description, so clients can see it through introspection:
@@ -232,5 +319,20 @@ $builder = new Psr15GraphQLMiddlewareBuilder($schema);
 $builder->limitQueryComplexity(1000);
 ```
 
-Beware that introspection queries would also be limited in complexity. A full introspection
-query sits at around `107` points, so we recommend a minimum of `150` for query complexity limit.
+### Introspection
+
+The `__schema` field and everything below it are not counted, so this limit does not hold back an introspection query, and a short
+one with nested `fields` can return a very large response. `__type` is counted like any other field.
+
+If your clients don't need introspection in production, turn it off:
+
+```php
+use GraphQL\Validator\Rules\DisableIntrospection;
+
+$builder->addValidationRule(new DisableIntrospection(DisableIntrospection::ENABLED));
+```
+
+If they do, limit the query depth, which counts `__schema` as well. The standard introspection query is `11` levels
+deep, so a lower limit refuses it. A depth limit stops nested fields, but not many aliases of the same field: `200` aliases of
+`__schema` pass it and return a response of megabytes. Only turning introspection off closes this, so leave it on for trusted
+clients only, or limit the size of a request as well.

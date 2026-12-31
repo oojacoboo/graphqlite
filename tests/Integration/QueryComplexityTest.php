@@ -156,6 +156,33 @@ class QueryComplexityTest extends IntegrationTestCase
         ];
 
         yield [
+            6, // take counts as 1 * (5 in controller + 1 for title)
+            <<<'GRAPHQL'
+                query {
+                    articles(take: 0) {
+                        title
+                    }
+                }
+            GRAPHQL,
+        ];
+
+        yield [
+            22, // 2 aliases * take counts as 1 * (5 in controller + 1 for title + 5 for comment)
+            <<<'GRAPHQL'
+                query {
+                    first: articles(take: -1) {
+                        title
+                        comment
+                    }
+                    second: articles(take: -1) {
+                        title
+                        comment
+                    }
+                }
+            GRAPHQL,
+        ];
+
+        yield [
             3000, // 500 articles default multiplier * (5 in controller + 1 for title)
             <<<'GRAPHQL'
                 query {

@@ -74,6 +74,38 @@ class CostFieldMiddlewareTest extends TestCase
 
     }
 
+    /** @param array<string, int|null> $arguments */
+    #[DataProvider('multiplierBoundsProvider')]
+    public function testMultiplierBounds(int $expectedComplexity, Cost $cost, int $childrenComplexity, array $arguments): void
+    {
+        $complexity = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]))->getComplexity();
+
+        self::assertNotNull($complexity);
+        self::assertSame($expectedComplexity, $complexity($childrenComplexity, $arguments));
+    }
+
+    public static function multiplierBoundsProvider(): iterable
+    {
+        $take = new Cost(complexity: 3, multipliers: ['take']);
+        $pageAndSize = new Cost(complexity: 3, multipliers: ['page', 'size']);
+
+        yield 'zero' => [11, $take, 8, ['take' => 0]];
+        yield 'negative' => [11, $take, 8, ['take' => -1]];
+        yield 'lowest integer' => [11, $take, 8, ['take' => PHP_INT_MIN]];
+        yield 'zero without children' => [3, $take, 0, ['take' => 0]];
+        yield 'zero does not use the default multiplier' => [11, new Cost(complexity: 3, multipliers: ['take'], defaultMultiplier: 100), 8, ['take' => 0]];
+        yield 'negative beside a positive one' => [110, $pageAndSize, 8, ['page' => -1, 'size' => 10]];
+        yield 'two negative ones' => [11, $pageAndSize, 8, ['page' => -10, 'size' => -10]];
+        yield 'zero as the default multiplier' => [11, new Cost(complexity: 3, multipliers: ['take'], defaultMultiplier: 0), 8, ['take' => null]];
+
+        yield 'product above the highest integer' => [PHP_INT_MAX, $pageAndSize, 8, ['page' => 2147483647, 'size' => 2147483647]];
+        yield 'highest integer as the multiplier' => [PHP_INT_MAX, $take, 8, ['take' => PHP_INT_MAX]];
+        yield 'highest integer as the default multiplier' => [PHP_INT_MAX, new Cost(multipliers: ['take'], defaultMultiplier: PHP_INT_MAX), 8, []];
+        yield 'product of exactly the highest integer' => [PHP_INT_MAX, new Cost(multipliers: ['take']), 0, ['take' => PHP_INT_MAX]];
+        yield 'sum above the highest integer' => [PHP_INT_MAX, new Cost(complexity: PHP_INT_MAX), 8, []];
+        yield 'negative complexity' => [0, new Cost(complexity: -9, multipliers: ['page', 'size']), 8, ['page' => PHP_INT_MAX, 'size' => PHP_INT_MAX]];
+    }
+
     #[DataProvider('addsCostInDescriptionProvider')]
     public function testAddsCostInDescription(string $expectedDescription, Cost $cost): void
     {

@@ -17,12 +17,14 @@ use phpDocumentor\Reflection\Types\Object_;
 use Porpaginas\Result;
 use ReflectionMethod;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\PorpaginasMissingParameterException;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
+use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 
 use function is_a;
@@ -119,6 +121,7 @@ final class PorpaginasTypeMapper implements RootTypeMapperInterface
                         'limit' => GraphQLType::int(),
                         'offset' => GraphQLType::int(),
                     ],
+                    'complexity' => static fn (int $childrenComplexity, array $args): int => CostFieldMiddleware::calculateComplexity(new Cost(multipliers: ['limit']), $childrenComplexity, $args),
                     'resolve' => static function (Result $root, array $args) {
                         if (! isset($args['limit']) && isset($args['offset'])) {
                             throw PorpaginasMissingParameterException::missingLimit();
