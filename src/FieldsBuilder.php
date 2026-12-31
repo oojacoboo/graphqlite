@@ -969,17 +969,22 @@ class FieldsBuilder
     }
 
     /**
-     * PHP refuses such an attribute only when it is built, which nothing does, and the argument it hides or fills would be published
+     * PHP refuses such an attribute only when it is built, or not at all when its class allows methods too. Nothing reads it there,
+     * so the argument it hides or fills would be published, and the one it validates accepted.
      *
      * @throws InvalidParameterException
      */
     private function refuseParameterAttributesOnMethod(ReflectionMethod $refMethod): void
     {
         foreach ($refMethod->getAttributes() as $attribute) {
-            if (AttributeReader::isOnlyForParameters($attribute->getName())) {
-                /** @var class-string $attributeName */
-                $attributeName = $attribute->getName();
+            /** @var class-string $attributeName */
+            $attributeName = $attribute->getName();
+            if (AttributeReader::isOnlyForParameters($attributeName)) {
                 throw InvalidParameterException::attributeOnMethod($attributeName, $refMethod);
+            }
+
+            if (AttributeReader::namesItsParameter($attributeName)) {
+                throw InvalidParameterException::attributeWithTargetOnMethod($attributeName, $refMethod);
             }
         }
     }

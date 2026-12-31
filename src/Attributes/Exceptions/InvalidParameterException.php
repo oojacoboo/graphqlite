@@ -23,6 +23,15 @@ class InvalidParameterException extends BadMethodCallException
         ));
     }
 
+    /** @param class-string $attribute */
+    public static function attributeWithTargetOnMethod(string $attribute, ReflectionMethod $method): self
+    {
+        return new self(sprintf(
+            '%s GraphQLite 9 does not call its getTarget(). If the attribute is for the method, rename or remove getTarget().',
+            self::attributeOnMethod($attribute, $method)->getMessage(),
+        ));
+    }
+
     public static function parameterNotFoundFromSourceField(string $parameter, string $attributeClass, ReflectionMethod $reflectionMethod): self
     {
         return new self(sprintf('Could not find parameter "%s" declared in attribute "%s". This attribute is itself declared in a SourceField attribute targeting resolver "%s::%s()".', $parameter, $attributeClass, $reflectionMethod->getDeclaringClass()->getName(), $reflectionMethod->getName()));

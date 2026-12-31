@@ -16,6 +16,7 @@ use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 use function array_map;
 use function class_exists;
 use function in_array;
+use function method_exists;
 use function preg_match;
 use function stripos;
 use function strtolower;
@@ -151,22 +152,51 @@ final class AttributeReader
     }
 
     /**
-     * Whether PHP allows the attribute on a parameter but not on a method, going by the nearest class that names its targets
+     * Whether PHP allows the attribute on a parameter but not on a method
      *
      * @internal
      */
     public static function isOnlyForParameters(string $attributeClass): bool
     {
+        return (self::targetsOf($attributeClass) & (Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD)) === Attribute::TARGET_PARAMETER;
+    }
+
+    /**
+     * Whether the attribute tells by getTarget(), as in GraphQLite 8, which parameter it is for when it is on the method
+     *
+     * Nothing asks for that name, so on a method such an attribute does nothing. An attribute with a getTarget() of another
+     * signature never implemented the interface of GraphQLite 8, and one that is not allowed on parameters is for the method.
+     *
+     * @internal
+     */
+    public static function namesItsParameter(string $attributeClass): bool
+    {
+        $both = Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD;
+        if ((self::targetsOf($attributeClass) & $both) !== $both || ! method_exists($attributeClass, 'getTarget')) {
+            return false;
+        }
+
+        $getTarget = new ReflectionMethod($attributeClass, 'getTarget');
+
+        return $getTarget->isPublic()
+            && ! $getTarget->isStatic()
+            && $getTarget->getNumberOfRequiredParameters() === 0
+            && (string) $getTarget->getReturnType() === 'string';
+    }
+
+    /** The targets of the nearest class that names them, or 0 when there is none */
+    private static function targetsOf(string $attributeClass): int
+    {
         $class = class_exists($attributeClass) ? new ReflectionClass($attributeClass) : false;
         while ($class !== false) {
             $declaration = self::first($class, Attribute::class);
             if ($declaration !== null) {
-                return ($declaration->flags & (Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD)) === Attribute::TARGET_PARAMETER;
+                return $declaration->flags;
             }
 
             $class = $class->getParentClass();
         }
 
-        return false;
+        return 0;
     }
 }

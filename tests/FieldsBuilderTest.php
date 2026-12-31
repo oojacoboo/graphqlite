@@ -946,10 +946,43 @@ class FieldsBuilderTest extends AbstractQueryProvider
         $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
     }
 
-    /** It may be meant for the method, so GraphQLite cannot tell */
-    public function testAnAttributeForMethodsAndParametersIsAllowedOnAMethod(): void
+    /**
+     * What an attribute of GraphQLite 8 looks like without its interface; on the method, nothing would read it
+     *
+     * @param class-string $attribute
+     */
+    #[TestWith(['namesItsParameter', NamesItsParameter::class])]
+    #[TestWith(['namesItsParameterByItsParent', NamesItsParameterByItsParent::class])]
+    #[TestWith(['namesItsParameterForEveryTarget', NamesItsParameterForEveryTarget::class])]
+    public function testAnAttributeThatNamesItsParameterIsRefusedOnAMethod(string $method, string $attribute): void
     {
-        $parameters = $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, 'forBothOnMethod'));
+        $this->expectException(InvalidParameterException::class);
+        $this->expectExceptionMessage(sprintf(
+            '#[%s] is on %s::%s(). Put it on the parameter it is for. GraphQLite 9 does not call its getTarget(). '
+            . 'If the attribute is for the method, rename or remove getTarget().',
+            (new ReflectionClass($attribute))->getShortName(),
+            ParameterAttributesOnMethods::class,
+            $method,
+        ));
+        $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
+    }
+
+    public function testAnAttributeThatNamesItsParameterIsReadOnTheParameter(): void
+    {
+        $parameters = $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, 'namesItsParameterOnTheParameter'));
+
+        $this->assertInstanceOf(InputTypeParameter::class, $parameters['email']);
+    }
+
+    /** They may be meant for the method, so GraphQLite cannot tell */
+    #[TestWith(['forBothOnMethod'])]
+    #[TestWith(['withTargetOnlyForMethods'])]
+    #[TestWith(['withTargetOfAnotherType'])]
+    #[TestWith(['withTargetOfAnArgument'])]
+    #[TestWith(['withPrivateTarget'])]
+    public function testAnAttributeForMethodsIsAllowedOnAMethod(string $method): void
+    {
+        $parameters = $this->getFieldsBuilder()->getParameters(new ReflectionMethod(ParameterAttributesOnMethods::class, $method));
 
         $this->assertInstanceOf(InputTypeParameter::class, $parameters['email']);
     }
@@ -1249,6 +1282,68 @@ class ForParameterWithoutTargets extends ForParameter
 {
 }
 
+#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
+class NamesItsParameter
+{
+    public function __construct(private readonly string $for = '')
+    {
+    }
+
+    public function getTarget(): string
+    {
+        return $this->for;
+    }
+}
+
+class NamesItsParameterByItsParent extends NamesItsParameter
+{
+}
+
+#[Attribute]
+class NamesItsParameterForEveryTarget
+{
+    public function getTarget(): string
+    {
+        return 'email';
+    }
+}
+
+#[Attribute(Attribute::TARGET_METHOD)]
+class WithTargetOnlyForMethods
+{
+    public function getTarget(): string
+    {
+        return 'author';
+    }
+}
+
+#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
+class WithTargetOfAnotherType
+{
+    public function getTarget(): object|null
+    {
+        return null;
+    }
+}
+
+#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
+class WithTargetOfAnArgument
+{
+    public function getTarget(string $locale): string
+    {
+        return $locale;
+    }
+}
+
+#[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PARAMETER)]
+class WithPrivateTarget
+{
+    private function getTarget(): string
+    {
+        return 'author';
+    }
+}
+
 class ParameterAttributesOnMethods
 {
     #[Autowire]
@@ -1288,6 +1383,45 @@ class ParameterAttributesOnMethods
 
     #[ForMethodAndParameter]
     public function forBothOnMethod(string $email = ''): void
+    {
+    }
+
+    #[NamesItsParameter(for: 'email')]
+    public function namesItsParameter(string $email = ''): void
+    {
+    }
+
+    #[NamesItsParameterByItsParent(for: 'email')]
+    public function namesItsParameterByItsParent(string $email = ''): void
+    {
+    }
+
+    #[NamesItsParameterForEveryTarget]
+    public function namesItsParameterForEveryTarget(string $email = ''): void
+    {
+    }
+
+    public function namesItsParameterOnTheParameter(#[NamesItsParameter] string $email = ''): void
+    {
+    }
+
+    #[WithTargetOnlyForMethods]
+    public function withTargetOnlyForMethods(string $email = ''): void
+    {
+    }
+
+    #[WithTargetOfAnotherType]
+    public function withTargetOfAnotherType(string $email = ''): void
+    {
+    }
+
+    #[WithTargetOfAnArgument]
+    public function withTargetOfAnArgument(string $email = ''): void
+    {
+    }
+
+    #[WithPrivateTarget]
+    public function withPrivateTarget(string $email = ''): void
     {
     }
 }
