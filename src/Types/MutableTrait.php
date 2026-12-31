@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Types;
 
 use GraphQL\Type\Definition\FieldDefinition;
+use GraphQL\Type\Definition\UnresolvedFieldDefinition;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\HiddenField;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use Throwable;
 
+use function array_diff_key;
+use function array_filter;
 use function assert;
 
 trait MutableTrait
@@ -19,6 +23,9 @@ trait MutableTrait
 
     /** @var array<int|class-string,callable> By the extension class; by position for a callable given without one */
     private array $fieldsCallables = [];
+
+    /** @var array<string,HiddenField> By name, as of the first reading of the fields */
+    private array $hiddenFields = [];
 
     /** @var class-string|null */
     private string|null $className  = null;
@@ -70,6 +77,20 @@ trait MutableTrait
     }
 
     /**
+     * Returns the fields that a middleware leaves out of this type, which take the place of the inherited ones too
+     *
+     * @internal
+     *
+     * @return array<string,HiddenField>
+     */
+    public function getHiddenFields(): array
+    {
+        $this->initializeFields();
+
+        return $this->hiddenFields;
+    }
+
+    /**
      * Joins the added fields to those of the config, whose place they take when they have the same name
      *
      * @throws DuplicateMappingException When a field is added twice, because one of the two may have a guard that the other lacks.
@@ -90,21 +111,24 @@ trait MutableTrait
         try {
             parent::initializeFields();
 
+            $this->setFields($this->fields);
+
             $added = [];
             $extensions = [];
             foreach ($this->fieldsCallables as $extension => $fieldsCallable) {
-                foreach (FieldDefinition::defineFieldMap($this, $fieldsCallable()) as $name => $field) {
-                    if (isset($added[$name])) {
-                        throw DuplicateMappingException::createForExtendedField($this->name, $name, $extensions[$name], $extension);
+                $extensionFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
+                foreach ($extensionFields as $name => $field) {
+                    $otherField = HiddenField::findCounterpart($field, $added);
+                    if ($otherField !== null) {
+                        throw DuplicateMappingException::createForExtendedField($this->name, $name, $extensions[$otherField->getName()], $extension);
                     }
 
-                    $added[$name] = $field;
                     $extensions[$name] = $extension;
                 }
+
+                $added += $extensionFields;
             }
-            foreach ($added as $name => $field) {
-                $this->fields[$name] = $field;
-            }
+            $this->setFields([...HiddenField::withoutReplaced($this->fields + $this->hiddenFields, $added), ...$added]);
         } catch (Throwable $e) {
             // The next caller would take an incomplete list for the whole one, and miss the field that guards another
             unset($this->fields);
@@ -115,5 +139,12 @@ trait MutableTrait
         if ($this->fields === []) {
             throw NoFieldsException::create($this->name);
         }
+    }
+
+    /** @param array<string,FieldDefinition|UnresolvedFieldDefinition> $fields Among them those that a middleware leaves out */
+    private function setFields(array $fields): void
+    {
+        $this->hiddenFields = array_filter($fields, static fn (FieldDefinition|UnresolvedFieldDefinition $field): bool => $field instanceof HiddenField);
+        $this->fields = array_diff_key($fields, $this->hiddenFields);
     }
 }

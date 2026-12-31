@@ -174,16 +174,17 @@ class TypeGenerator
                 $parentClassName = $this->findParentClassWithType($className);
                 $parentType = $parentClassName !== null ? $this->recursiveTypeMapper->mapClassToType($parentClassName) : null;
 
-                $fields = $this->getAnnotatedFields($typeName, $className, $annotatedObject);
+                // A middleware may have changed the name a field is published under
+                $fields = array_column($this->getAnnotatedFields($typeName, $className, $annotatedObject), null, 'name');
                 if ($parentType !== null && $parentClassName !== null) {
-                    $parentFields = $parentType->getFields();
+                    $parentFields = $parentType->getFields() + $parentType->getHiddenFields();
                     $ownFields = array_filter($fields, function (FieldDefinition $field) use ($parentFields, $parentClassName): bool {
-                        $parentField = $parentFields[$field->name] ?? null;
+                        $parentField = HiddenField::findCounterpart($field, $parentFields);
                         $originClassName = $parentField !== null ? $this->fieldsBuilder->findOtherOriginClass($field, $parentField) : null;
 
                         return $parentField === null || $originClassName === null || ! $this->isSettledAbove($parentClassName, $parentField, $originClassName);
                     });
-                    $fields = [...$parentFields, ...$ownFields];
+                    $fields = [...HiddenField::withoutReplaced($parentFields, $ownFields), ...$ownFields];
                 }
 
                 // FIXME: we must get interfaces in THE CORRECT ORDER!!!!
@@ -194,7 +195,8 @@ class TypeGenerator
                         continue;
                     }
 
-                    $fields += $this->recursiveTypeMapper->mapClassToType($interface)->getFields();
+                    $interfaceType = $this->recursiveTypeMapper->mapClassToType($interface);
+                    $fields += HiddenField::withoutReplaced($interfaceType->getFields() + $interfaceType->getHiddenFields(), $fields);
                 }
 
                 return $fields;
@@ -233,7 +235,8 @@ class TypeGenerator
         // A type class can read the definition again below a type that replaced it, so the whole line is walked
         $definingClassName = $parentClassName;
         for ($className = $this->findParentClassWithType($parentClassName); $className !== null; $className = $this->findParentClassWithType($className)) {
-            $fieldAbove = $this->recursiveTypeMapper->mapClassToType($className)->findField($parentField->name);
+            $typeAbove = $this->recursiveTypeMapper->mapClassToType($className);
+            $fieldAbove = HiddenField::findCounterpart($parentField, $typeAbove->getFields() + $typeAbove->getHiddenFields());
             if ($fieldAbove === null || ! $this->fieldsBuilder->isSameDefinition($fieldAbove, $parentField)) {
                 continue;
             }

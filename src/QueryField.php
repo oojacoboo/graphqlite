@@ -26,9 +26,13 @@ use function in_array;
  */
 final class QueryField extends FieldDefinition
 {
-    public function __construct(QueryFieldDescriptor $descriptor)
+    /** The name before a middleware could change it */
+    public readonly string $declaredName;
+
+    public function __construct(QueryFieldDescriptor $descriptor, string|null $declaredName = null)
     {
         $name = $descriptor->getName();
+        $this->declaredName = $declaredName ?? $name;
         $parameters = $descriptor->getParameters();
         $resolver = $descriptor->getResolver();
         $originalResolver = $descriptor->getOriginalResolver();

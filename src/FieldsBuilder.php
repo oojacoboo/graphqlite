@@ -110,6 +110,13 @@ class FieldsBuilder
     private WeakMap $origins;
 
     /**
+     * The input fields that a middleware leaves out, which still take the place of the ones they replace
+     *
+     * @var WeakMap<InputField, true>
+     */
+    private WeakMap $hiddenInputFields;
+
+    /**
      * Built by {@see SchemaFactory}.
      *
      * @param list<FieldMiddlewareInterface> $fieldMiddlewares In this order; the first wraps the resolver innermost
@@ -141,6 +148,9 @@ class FieldsBuilder
         /** @var WeakMap<FieldDefinition|InputField, array{class: class-string, member: string, isForType: bool}> $origins */
         $origins = new WeakMap();
         $this->origins = $origins;
+        /** @var WeakMap<InputField, true> $hiddenInputFields */
+        $hiddenInputFields = new WeakMap();
+        $this->hiddenInputFields = $hiddenInputFields;
     }
 
     /**
@@ -154,7 +164,10 @@ class FieldsBuilder
      */
     public function getOperations(object $controller, Operation $operation): array
     {
-        return $this->getFieldsByAttribute($controller, $operation->attributeClass(), false);
+        return array_filter(
+            $this->getFieldsByAttribute($controller, $operation->attributeClass(), false),
+            static fn (FieldDefinition $field): bool => ! $field instanceof HiddenField,
+        );
     }
 
     /**
@@ -177,7 +190,9 @@ class FieldsBuilder
             return $this->getOperations($controller, $operation)[$name] ?? null;
         }
 
-        return $this->getFieldsByAttribute($controller, $operation->attributeClass(), false, declaredName: $name)[$name] ?? null;
+        $field = $this->getFieldsByAttribute($controller, $operation->attributeClass(), false, declaredName: $name)[$name] ?? null;
+
+        return $field instanceof HiddenField ? null : $field;
     }
 
     /**
@@ -215,7 +230,7 @@ class FieldsBuilder
     }
 
     /**
-     * @return array<string, FieldDefinition> QueryField indexed by name.
+     * @return array<string, FieldDefinition> By name, with a HiddenField for each one that a middleware leaves out
      *
      * @throws ReflectionException
      * @throws CannotMapTypeExceptionInterface
@@ -241,6 +256,27 @@ class FieldsBuilder
      */
     public function getInputFields(string $className, string $inputName): array
     {
+        return array_filter(
+            $this->getInputFieldsWithHidden($className, $inputName),
+            fn (InputField $field): bool => ! isset($this->hiddenInputFields[$field]),
+        );
+    }
+
+    /**
+     * The input fields of a class and its parents, with those that a middleware leaves out
+     *
+     * @param class-string $className
+     *
+     * @return array<string,InputField>
+     *
+     * @throws ReflectionException
+     * @throws CannotMapTypeExceptionInterface
+     * @throws InvalidArgumentException
+     *
+     * @phpstan-ignore-next-line - simple-cache < 2.0 issue
+     */
+    private function getInputFieldsWithHidden(string $className, string $inputName): array
+    {
         $refClass = new ReflectionClass($className);
         $defaultProperties = $this->getClassDefaultProperties($refClass);
 
@@ -255,10 +291,15 @@ class FieldsBuilder
             return $inputFields;
         }
 
-        $parentFields = $this->getInputFields($parent->getName(), $inputName);
+        $parentFields = $this->getInputFieldsWithHidden($parent->getName(), $inputName);
         foreach (array_intersect_key($parentFields, $inputFields) as $name => $parentField) {
             $originClassName = $this->findOtherOriginClass($inputFields[$name], $parentField);
-            if ($originClassName === null || ! is_a($parent->getName(), $originClassName, true) || ! $this->canHydrateWithParentField($name, $inputFields[$name], $parentField, $refClass)) {
+            if ($originClassName === null || ! is_a($parent->getName(), $originClassName, true)) {
+                continue;
+            }
+
+            $isHidden = isset($this->hiddenInputFields[$inputFields[$name]]) || isset($this->hiddenInputFields[$parentField]);
+            if (! $isHidden && ! $this->canHydrateWithParentField($name, $inputFields[$name], $parentField, $refClass)) {
                 continue;
             }
 
@@ -333,7 +374,7 @@ class FieldsBuilder
      *
      * @param class-string $className
      *
-     * @return array<string, FieldDefinition> QueryField indexed by name.
+     * @return array<string, FieldDefinition> By name, with a HiddenField for each one that a middleware leaves out
      *
      * @throws ReflectionException
      * @throws CannotMapTypeExceptionInterface
@@ -445,7 +486,7 @@ class FieldsBuilder
      *
      * @return array<string, T> By the declared name, which a middleware may have changed in the field
      *
-     * @template T of QueryField|InputField
+     * @template T of QueryField|HiddenField|InputField
      */
     private function collectFields(ReflectionClass $refClass, string|null $mappedParent, Closure $getFieldsOfMember): array
     {
@@ -453,12 +494,18 @@ class FieldsBuilder
 
         $fields = [];
         $members = [];
+        $hiddenFields = [];
         foreach ([...$refClass->getProperties(), ...$refClass->getMethods(ReflectionMethod::IS_PUBLIC)] as $member) {
             if ($member->getDeclaringClass()->getName() === $mappedParent) {
                 continue;
             }
 
             foreach ($getFieldsOfMember($member) as $name => $field) {
+                if ($this->isHidden($field)) {
+                    $hiddenFields[] = [$name, $field, $member->getDeclaringClass()->getName()];
+                    continue;
+                }
+
                 if (isset($members[$name])) {
                     throw DuplicateMappingException::createForQuery($refClass->getName(), $name, $members[$name], $member);
                 }
@@ -466,6 +513,15 @@ class FieldsBuilder
                 $fields[$name] = $field;
                 $members[$name] = $member;
             }
+        }
+
+        foreach ($hiddenFields as [$name, $field, $className]) {
+            // A middleware may choose between two members of one class, but the one of a parent class is replaced
+            if (isset($members[$name]) && ! is_subclass_of($className, $members[$name]->getDeclaringClass()->getName())) {
+                continue;
+            }
+
+            $fields[$name] = $field;
         }
 
         return $fields;
@@ -546,7 +602,7 @@ class FieldsBuilder
      * @param object|class-string $controller The controller instance, or the name of the source class name
      * @param class-string<AbstractGraphQLElement> $attributeClass
      *
-     * @return array<string, QueryField> By the declared name
+     * @return array<string, QueryField|HiddenField> By the declared name
      *
      * @throws InvalidArgumentException
      * @throws CannotMapTypeExceptionInterface
@@ -583,11 +639,11 @@ class FieldsBuilder
 
             $descriptor = $this->describeField($member, $attribute, $name, $type, is_string($controller) ? null : $controller, $passesSource);
             $field = $this->buildField($descriptor, new AttributeBag([], $member));
-            if ($field === null) {
+            if ($field instanceof HiddenField && isset($fields[$name])) {
                 continue;
             }
 
-            if (isset($fields[$name])) {
+            if (isset($fields[$name]) && ! $fields[$name] instanceof HiddenField) {
                 throw $member instanceof ReflectionMethod
                     ? DuplicateMappingException::createForQueryInOneMethod($name, $member)
                     : DuplicateMappingException::createForQueryInOneProperty($name, $member);
@@ -693,7 +749,8 @@ class FieldsBuilder
             );
             $classFields = $this->getFieldsFromSourceFields($sourceFields, $refClass);
             foreach ($classFields as $name => $field) {
-                $memberOrigin = isset($publishedMemberFields[$name]) ? $this->origins[$publishedMemberFields[$name]] ?? null : null;
+                $memberField = HiddenField::findCounterpart($field, $publishedMemberFields);
+                $memberOrigin = $memberField !== null ? $this->origins[$memberField] ?? null : null;
                 if ($memberOrigin !== null && is_subclass_of($memberOrigin['class'], $declaringClass->getName())) {
                     unset($classFields[$name]);
                     continue;
@@ -702,25 +759,25 @@ class FieldsBuilder
                 $this->origins[$field] = ['class' => $declaringClass->getName(), 'member' => '@' . $name, 'isForType' => false];
             }
 
-            $fields += $classFields;
+            $fields += HiddenField::withoutReplaced($classFields, $fields);
         }
 
         if ($controller instanceof FromSourceFieldsInterface) {
             $declaringClassName = $refClass->getMethod('getSourceFields')->getDeclaringClass()->getName();
             foreach ($this->getFieldsFromSourceFields($controller->getSourceFields(), $refClass) as $name => $field) {
                 $this->origins[$field] = ['class' => $declaringClassName, 'member' => 'getSourceFields()', 'isForType' => false];
-                $fields[$name] = $field;
+                $fields = [...HiddenField::withoutReplaced($fields, [$name => $field]), $name => $field];
             }
         }
 
-        return [...$memberFields, ...$fields];
+        return [...HiddenField::withoutReplaced($memberFields, $fields), ...$fields];
     }
 
     /**
      * @param AbstractSourceField[] $sourceFields
      * @param ReflectionClass<object> $refClass The type class that has the source fields, or a class below it
      *
-     * @return array<string, QueryField> By the published name; the last one of a name wins
+     * @return array<string, QueryField|HiddenField> By the published name; the last one of a name wins
      *
      * @throws CannotMapTypeExceptionInterface
      * @throws ReflectionException
@@ -773,11 +830,7 @@ class FieldsBuilder
             }
 
             $field = $this->buildField($descriptor, $sourceField->getAttributes());
-            if ($field === null) {
-                continue;
-            }
-
-            $fields[$field->name] = $field;
+            $fields = [...HiddenField::withoutReplaced($fields, [$field->name => $field]), $field->name => $field];
         }
 
         return $fields;
@@ -1056,10 +1109,6 @@ class FieldsBuilder
             }
 
             $field = $this->buildInputField($descriptor, new AttributeBag([], $member));
-            if ($field === null) {
-                continue;
-            }
-
             $this->setMemberOrigin($field, $member, $attribute, $inputName);
             $fields[$descriptor->getName()] = $field;
         }
@@ -1176,32 +1225,45 @@ class FieldsBuilder
         );
     }
 
-    /** The published field, or null when a middleware leaves it out */
-    private function buildField(QueryFieldDescriptor $field, AttributeBag $attributes): QueryField|null
+    /** The published field, or a hidden one when a middleware leaves it out */
+    private function buildField(QueryFieldDescriptor $field, AttributeBag $attributes): QueryField|HiddenField
     {
+        $declaredName = $field->getName();
         $field = $field->withAttributes($attributes);
         foreach ($this->fieldMiddlewares as $middleware) {
-            $field = $middleware->processField($field);
-            if ($field === null) {
-                return null;
+            $processedField = $middleware->processField($field);
+            if ($processedField === null) {
+                return new HiddenField($field, $declaredName);
             }
+
+            $field = $processedField;
         }
 
-        return new QueryField($field);
+        return new QueryField($field, $declaredName);
     }
 
-    /** The published input field, or null when a middleware leaves it out */
-    private function buildInputField(InputFieldDescriptor $field, AttributeBag $attributes): InputField|null
+    /** The input field, marked as hidden when a middleware leaves it out */
+    private function buildInputField(InputFieldDescriptor $field, AttributeBag $attributes): InputField
     {
         $field = $field->withAttributes($attributes);
         foreach ($this->inputFieldMiddlewares as $middleware) {
-            $field = $middleware->processInputField($field);
-            if ($field === null) {
-                return null;
+            $processedField = $middleware->processInputField($field);
+            if ($processedField === null) {
+                $hiddenField = new InputField($field);
+                $this->hiddenInputFields[$hiddenField] = true;
+
+                return $hiddenField;
             }
+
+            $field = $processedField;
         }
 
         return new InputField($field);
+    }
+
+    private function isHidden(QueryField|HiddenField|InputField $field): bool
+    {
+        return $field instanceof HiddenField || ($field instanceof InputField && isset($this->hiddenInputFields[$field]));
     }
 
     /**

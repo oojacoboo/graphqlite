@@ -118,6 +118,12 @@ and share the same Schema instance across requests, you will not be able to hide
 has built a query, mutation or subscription, every later request can use it. Call `$schema->getTypeMap()` when the worker
 starts to build all the fields before the first request.
 
+A field that is left out does not bring back a field it replaces. If `User` extends `Contact` and declares `email` again, or a
+[type extension](extend-type.mdx) of `User` does, and a middleware returns `null` for that `email`, then `User` and the types of the
+classes below it have no `email`, unless one of those classes declares it again. `Contact` keeps its own `email`, and so does the
+`ContactInterface` that `User` implements, which `$schema->assertValid()` reports as an error. Leave the field of `Contact` out as
+well if the schema has to be valid.
+
 Middlewares run when a field is built. A query, mutation or subscription is built when a request uses it, so don't rely on
 your middleware having seen the other ones. They are all built, and may go through the middlewares a second time, when
 the complete list is needed: when introspection lists them, and when a request names a field or a type that GraphQLite does
