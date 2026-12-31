@@ -28,6 +28,8 @@ use Laminas\Diactoros\StreamFactory;
 use Laminas\Diactoros\Uri;
 use TheCodingMachine\GraphQLite\Http\HttpCodeDecider;
 use TheCodingMachine\GraphQLite\Http\WebonyxGraphqlMiddleware;
+use Throwable;
+use function array_map;
 use function fopen;
 use function fwrite;
 use function http_build_query;
@@ -219,6 +221,29 @@ class WebonyxGraphqlMiddlewareTest extends TestCase
         yield 'multipart' => [['content-type' => 'multipart/form-data; boundary=application/graphql']];
         yield 'empty content type' => [['content-type' => '']];
         yield 'no content type' => [[]];
+    }
+
+    public function testARefusedPostGoesThroughTheErrorsHandlerAndFormatter() : void
+    {
+        $handled = [];
+        $config = ServerConfig::create([
+            'errorFormatter' => static fn (Throwable $error) : array => ['message' => 'Formatted: ' . $error->getMessage()],
+            'errorsHandler' => static function (array $errors, callable $formatter) use (&$handled) : array {
+                $handled = $errors;
+
+                return array_map($formatter, $errors);
+            },
+        ]);
+        $middleware = new WebonyxGraphqlMiddleware($config, new ResponseFactory(), new StreamFactory(), new HttpCodeDecider());
+
+        $response = $middleware->process($this->createPost([]), $this->createStub(RequestHandlerInterface::class));
+
+        $this->assertSame(415, $response->getStatusCode());
+        $this->assertSame(
+            '{"errors":[{"message":"Formatted: A POST request must have the content type \\"application\\/json\\"."}]}',
+            (string) $response->getBody()
+        );
+        $this->assertCount(1, $handled);
     }
 
     public function testAnUploadIsExecutedAfterTheUploadMiddleware() : void

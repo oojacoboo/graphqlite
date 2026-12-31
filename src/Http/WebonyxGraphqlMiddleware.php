@@ -68,6 +68,8 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
 
         if ($request->getMethod() === 'POST' && ! $this->isMediaTypeAllowed($request)) {
             $result = new ExecutionResult(null, [new Error('A POST request must have the content type "application/json".')]);
+            $result->setErrorFormatter($this->config->getErrorFormatter());
+            $result->setErrorsHandler($this->config->getErrorsHandler());
 
             return $this->getJsonResponse($result->toArray($this->config->getDebugFlag()), 415);
         }
