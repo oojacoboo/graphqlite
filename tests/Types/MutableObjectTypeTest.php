@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\NoFieldsException;
@@ -190,10 +191,27 @@ class MutableObjectTypeTest extends TestCase
         $this->assertSame(Type::int(), $type->findField('first')?->getType());
     }
 
-    public function testTheFirstOfTwoAddedFieldsWins(): void
+    public function testTwoAddedFieldsOfOneNameAreRefused(): void
     {
         $this->type->addFields(static fn () => ['added' => Type::int()]);
-        $this->type->addFields(static fn () => ['added' => Type::boolean()]);
+        $this->type->addFields(static fn () => ['added' => Type::boolean()], stdClass::class);
+        $this->type->freeze();
+
+        // The second time as well, or a worker would serve one of the two
+        foreach (['first', 'second'] as $time) {
+            try {
+                $this->type->getField('test');
+                $this->fail('The type was used the ' . $time . ' time');
+            } catch (DuplicateMappingException $e) {
+                $this->assertSame("The field 'added' is added to the type 'TestObject' twice: by a call to addFields() and by class 'stdClass'. Declare it in one place, with the attributes that guard it.", $e->getMessage());
+            }
+        }
+    }
+
+    public function testOneExtensionClassAddsItsFieldsOnce(): void
+    {
+        $this->type->addFields(static fn () => ['added' => Type::int()], stdClass::class);
+        $this->type->addFields(static fn () => ['added' => Type::boolean()], stdClass::class);
         $this->type->freeze();
 
         $this->assertSame(Type::int(), $this->type->getField('added')->getType());

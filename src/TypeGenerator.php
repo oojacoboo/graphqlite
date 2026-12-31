@@ -320,7 +320,7 @@ class TypeGenerator
 
         $type->addFields(function () use ($annotatedObject, $typeName) {
             return $this->fieldsBuilder->getFields($annotatedObject, $typeName);
-        });
+        }, $refTypeClass->getName());
     }
 
     /**

@@ -306,11 +306,11 @@ class StaticTypeMapperTest extends AbstractQueryProvider
     {
         $type = $this->mapHandBuilt(new ObjectType(['name' => 'Product', 'fields' => ['name' => Type::string(), 'price' => Type::string()]]));
         $type->addFields(static fn () => ['stock' => ['type' => Type::int()], 'price' => ['type' => Type::int()]]);
-        $type->addFields(static fn () => ['stock' => ['type' => Type::string()], 'color' => ['type' => Type::string()]]);
+        $type->addFields(static fn () => ['color' => ['type' => Type::string()]]);
         $type->freeze();
 
         $this->assertSame(['name', 'price', 'stock', 'color'], array_keys($type->getFields()));
-        // The first of two added fields wins, and an added field replaces the type's own
+        // An added field replaces the type's own
         $this->assertSame(Type::int(), $type->getField('stock')->getType());
         $this->assertSame(Type::int(), $type->getField('price')->getType());
 
