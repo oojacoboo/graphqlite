@@ -62,6 +62,7 @@ use TheCodingMachine\GraphQLite\Types\TypeResolver;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
 use TheCodingMachine\GraphQLite\Utils\PropertyAccessor;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 use WeakMap;
 
 use function array_column;
@@ -128,6 +129,8 @@ class FieldsBuilder
         private readonly FieldAccessorPrefixes $fieldAccessorPrefixes,
     )
     {
+        UncalledMethods::refuseInFieldsBuilder($this);
+
         $this->typeMapper = new TypeHandler(
             $this->argumentResolver,
             $this->rootTypeMapper,

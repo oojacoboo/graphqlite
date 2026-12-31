@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use GraphQL\Type\Definition\FieldDefinition;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 
 use function array_keys;
 use function array_map;
@@ -28,6 +29,7 @@ final class AggregateQueryProvider implements LazyQueryProviderInterface
     {
         $flattened = [];
         foreach ($queryProviders as $queryProvider) {
+            UncalledMethods::refuseInQueryProvider($queryProvider);
             // A nested aggregate may serve several schemas, so the lists it remembers are not used
             array_push($flattened, ...($queryProvider instanceof self ? $queryProvider->queryProviders : [$queryProvider]));
         }

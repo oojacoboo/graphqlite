@@ -165,6 +165,9 @@ Queries, mutations and subscriptions come from classes implementing the [`QueryP
 Its `getFields(Operation $operation)` method returns the complete list of fields of one operation type, as `FieldDefinition`
 objects. A field is known by its own name; the keys of the list are ignored.
 
+A class that inherits `getFields()` and has a public `getQueries()`, `getMutations()` or `getSubscriptions()`, which GraphQLite 8
+called, is refused with an `UncalledMethodException`. The same goes for a subclass of `FieldsBuilder` that inherits `getOperations()`.
+
 A provider that can build one field without the others also implements the [`LazyQueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/LazyQueryProviderInterface.php).
 Its `findField(Operation $operation, string $name)` method returns the field, or null when `getFields()` has no field of that
 name. The provider that scans your namespaces for controllers implements it: it caches which controller declares each field, so

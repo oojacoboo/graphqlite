@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite;
 use GraphQL\Type\Definition\FieldDefinition;
 use Psr\Container\ContainerInterface;
 use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 
 use function array_map;
 use function array_merge;
@@ -30,6 +31,8 @@ class AggregateControllerQueryProvider implements QueryProviderInterface
         private readonly FieldsBuilder $fieldsBuilder,
         private readonly ContainerInterface $controllersContainer,
     ) {
+        // Here too, because a provider of the application may wrap this one
+        UncalledMethods::refuseInQueryProvider($this);
     }
 
     /** @return array<string, FieldDefinition> */

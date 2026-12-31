@@ -15,6 +15,7 @@ use TheCodingMachine\GraphQLite\Mappers\Root\RootTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Types\RootObjectType;
 use TheCodingMachine\GraphQLite\Types\TypeResolver;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 use Throwable;
 
 /**
@@ -37,6 +38,8 @@ class Schema extends \GraphQL\Type\Schema
         array $directives = [],
     )
     {
+        UncalledMethods::refuseInQueryProvider($queryProvider);
+
         if ($config === null) {
             $config = SchemaConfig::create();
         }

@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Utils;
+
+use ReflectionMethod;
+use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
+use TheCodingMachine\GraphQLite\FieldsBuilder;
+use TheCodingMachine\GraphQLite\QueryProviderInterface;
+
+use function method_exists;
+
+/**
+ * Refuses a public method that GraphQLite 8 called and GraphQLite 9 does not
+ *
+ * @internal
+ */
+final class UncalledMethods
+{
+    /** @throws UncalledMethodException */
+    public static function refuseInQueryProvider(QueryProviderInterface $queryProvider): void
+    {
+        self::refuseRootFieldMethods($queryProvider, new ReflectionMethod($queryProvider, 'getFields'), 'getFields(Operation $operation)');
+    }
+
+    /** @throws UncalledMethodException */
+    public static function refuseInFieldsBuilder(FieldsBuilder $fieldsBuilder): void
+    {
+        self::refuseRootFieldMethods($fieldsBuilder, new ReflectionMethod($fieldsBuilder, 'getOperations'), 'getOperations(object $controller, Operation $operation)');
+    }
+
+    /**
+     * The class that declares $called may have the three methods too: it supports both versions, or calls them itself
+     *
+     * @param ReflectionMethod $called The method that GraphQLite 9 calls for the root fields
+     */
+    private static function refuseRootFieldMethods(object $object, ReflectionMethod $called, string $replacement): void
+    {
+        foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $name) {
+            if (! method_exists($object, $name) || $called->getDeclaringClass()->hasMethod($name)) {
+                continue;
+            }
+
+            $method = new ReflectionMethod($object, $name);
+            if ($method->isPublic()) {
+                throw UncalledMethodException::forRootFields($method, $replacement);
+            }
+        }
+    }
+}
