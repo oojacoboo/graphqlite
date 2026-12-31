@@ -178,7 +178,9 @@ interfaces change. The main changes:
 - **Directives** that change a field, an input field or a type lose `$next`, as in
   <code>applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. One class cannot have both forms, so a
   package with such a directive needs a release for 9. Directives without these methods, and those for enums, work in both once
-  you remove `locations:` from their `DirectiveDefinition`.
+  you remove `locations:` from their `DirectiveDefinition`. A directive that wraps the resolver does not run for a user that
+  `#[Logged]` or `#[Right]` refuses, so move code that must see refused calls. See
+  [the order at request time](directives.md#wrapping-a-field-resolver).
 - **Type mappers** return null from `mapClassToType()` for a class that is not theirs, and the `can*()` methods go. A mapper that
   extends types implements `TypeExtenderInterface`. One that has `extendTypeForClass()`, `extendTypeForName()` or
   `decorateInputTypeForName()` without it is refused with an `UncalledMethodException`; delete these methods if they are empty. This

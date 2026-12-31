@@ -15,7 +15,6 @@ use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
-use Throwable;
 
 use function in_array;
 
@@ -38,8 +37,9 @@ final class QueryField extends FieldDefinition
         $this->declaredName = $declaredName ?? $name;
         $parameters = $descriptor->getParameters();
         $resolver = $descriptor->getResolver();
+        $accessResolver = $resolver instanceof AccessResolver ? $resolver : null;
+        $resolver = $accessResolver?->getResolver() ?? $resolver;
         $originalResolver = $descriptor->getOriginalResolver();
-        $wrappedAccessResolver = $resolver instanceof AccessResolver ? null : $descriptor->getAccessResolver();
 
         $config = [
             'name' => $name,
@@ -60,28 +60,18 @@ final class QueryField extends FieldDefinition
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $answerArgumentError = $wrappedAccessResolver === null
-            ? null
-            : fn (Throwable $e): mixed => $this->resolveWithPromise($wrappedAccessResolver->answerArgumentError($e), $originalResolver);
-
-        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $answerArgumentError): mixed {
-            if ($resolver instanceof AccessResolver) {
-                $refusal = $resolver->findCallerRefusal();
+        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $accessResolver): mixed {
+            if ($accessResolver !== null) {
+                $refusal = $accessResolver->findRefusal();
                 if ($refusal !== null) {
-                    return $this->resolveWithPromise($resolver->refuse($refusal), $originalResolver);
+                    return $this->resolveWithPromise($accessResolver->refuse($refusal), $originalResolver);
                 }
             }
 
-            try {
-                $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
-            } catch (Throwable $e) {
-                return $answerArgumentError === null ? throw $e : $answerArgumentError($e);
-            }
+            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {
-                $result = $resolver instanceof AccessResolver
-                    ? $resolver->resolveForAdmittedCaller($source, ...$args)
-                    : $resolver($source, ...$args);
+                $result = $resolver($source, ...$args);
 
                 return $this->resolveWithPromise($result, $originalResolver);
             };
@@ -91,7 +81,7 @@ final class QueryField extends FieldDefinition
             // in batch, like prefetch) and then resolve the promises as needed. To support that for prefetch,
             // we're checking if any of the resolved parameters returned a promise. If they did, we know
             // that the value should also be resolved using a promise, so we're wrapping it in one.
-            return $this->deferred($toPassArgs, $callResolver, $answerArgumentError);
+            return $this->deferred($toPassArgs, $callResolver);
         };
 
         parent::__construct($config);
@@ -140,17 +130,16 @@ final class QueryField extends FieldDefinition
      * Create Deferred if any of arguments contain promise
      *
      * @param array<int, mixed> $toPassArgs
-     * @param (Closure(Throwable): mixed)|null $answerArgumentError Given the error of an argument whose promise is rejected
      */
-    public static function deferred(array $toPassArgs, Closure $callResolver, Closure|null $answerArgumentError = null): mixed
+    public static function deferred(array $toPassArgs, Closure $callResolver): mixed
     {
         $deferredArgument = null;
         foreach ($toPassArgs as $position => $toPassArg) {
             if ($toPassArg instanceof SyncPromise) {
-                $deferredArgument = $toPassArg->then(static function ($resolvedValue) use ($toPassArgs, $position, $callResolver, $answerArgumentError) {
+                $deferredArgument = $toPassArg->then(static function ($resolvedValue) use ($toPassArgs, $position, $callResolver) {
                     $toPassArgs[$position] = $resolvedValue;
-                    return self::deferred($toPassArgs, $callResolver, $answerArgumentError);
-                }, $answerArgumentError);
+                    return self::deferred($toPassArgs, $callResolver);
+                });
                 break;
             }
         }

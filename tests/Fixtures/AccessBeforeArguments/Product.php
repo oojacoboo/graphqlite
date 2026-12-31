@@ -46,20 +46,6 @@ final class Product
         return $margin;
     }
 
-    #[Field]
-    #[Logged]
-    #[Uppercase]
-    public function wrappedMargins(#[Prefetch('loadNames')] string $names, #[Prefetch('loadMargins')] string $margin): string
-    {
-        return $names . $margin;
-    }
-
-    /** @param list<self> $products */
-    public static function loadNames(array $products): string
-    {
-        return 'names ';
-    }
-
     /** @param list<self> $products */
     public static function loadMargins(array $products, ProductReference $comparedTo): string
     {

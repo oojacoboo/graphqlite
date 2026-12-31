@@ -385,17 +385,26 @@ and after `#[Logged]`, `#[Right]`, `#[Security]` and `#[Cost]`. If one of your m
 field out, the directive doesn't run. A directive that sets the complexity with `withComplexity()` replaces
 the one of `#[Cost]`.
 
-At request time the order is reversed. The access checks wrap the resolver, and a directive that wraps the
-resolver with `withResolver()` wraps theirs, so its wrapper runs first. Code placed before the call to
-the wrapped resolver (`$resolver(...$args)` above) runs before the `#[Logged]`, `#[Right]` and
-`#[Security]` checks, even for a user who will be refused. Its arguments are built before that, so the
-factories, input classes and prefetch methods of such a field run for a refused user too. When one of them
-throws, the wrapper is not called: a user refused by `#[Logged]` or `#[Right]` gets the refusal instead of the
-error, or the `#[FailWith]` value as it is written on the field, without what the directive does to it.
-Code placed after the call only runs once the checks pass. On a field, it also runs when a check is
-set to fail with a fallback value (`#[FailWith]`, `#[Security(failWith: ...)]`), and receives that
-value; input fields have no fallback, so a refused check throws before it. Keep side effects after the
-call, or repeat the check yourself.
+At request time, for a field with all of them:
+
+1. `#[Logged]` and `#[Right]` are checked. For a user they refuse, nothing after this runs.
+2. The arguments of the field are built, by its factories, input classes and prefetch methods.
+3. The wrappers that directives add with `withResolver()` run. The directive declared last has the outermost one.
+4. `#[Security]` is checked, when the innermost directive calls the wrapped resolver (`$resolver(...$args)` above).
+5. The wrappers of your middlewares run, and then the resolver.
+
+So a directive never sees a call that `#[Logged]` or `#[Right]` refuses: it cannot count or log it, and it cannot change the
+`#[FailWith]` value, which the user gets as it is written on the field. If the directive changes the type of the field, that value
+has to fit the new type. To see every call, put that code in your
+[authentication or authorization service](implementing-security.md).
+
+A user that `#[Security]` refuses does reach the directive:
+
+- Code placed before the call to the wrapped resolver runs before the check. A directive that answers without that call, from a
+  cache for instance, skips `#[Security]`. Add `#[Logged]` or `#[Right]` to the field, or repeat the check yourself.
+- Code placed after the call runs once the check passes. On a field, it also runs when the check fails with a fallback value
+  (`#[Security(failWith: ...)]`, or `#[FailWith]`), and receives that value. Input fields have no fallback, so a refused check
+  throws before it.
 
 #### Changing a type
 

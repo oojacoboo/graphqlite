@@ -13,6 +13,7 @@ use GraphQL\Language\Printer;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ObjectType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -36,14 +37,16 @@ final class MiddlewareOrderTest extends TestCase
 {
     /** From the outermost resolver wrapper to the resolver */
     private const CALLS = [
+        'logged',
         'directive second',
         'directive first',
-        'logged',
         'security',
         'middleware two',
         'middleware one',
         'resolver',
     ];
+
+    private bool $isLogged = true;
 
     protected function setUp(): void
     {
@@ -80,6 +83,23 @@ final class MiddlewareOrderTest extends TestCase
         $result = GraphQL::executeQuery($schema, '{ describe(input: {title: "Emma"}) }')->toArray();
         $this->assertSame(['data' => ['describe' => 'Emma']], $result);
         $this->assertSame([...self::CALLS, 'middleware two', 'middleware one'], Trace::$calls);
+    }
+
+    #[DataProvider('provideGuardedQueries')]
+    public function testNothingRunsAfterLoggedRefuses(string $query): void
+    {
+        $this->isLogged = false;
+        $result = GraphQL::executeQuery($this->createSchema(), $query)->toArray();
+
+        $this->assertSame('You need to be logged to access this field', $result['errors'][0]['message'] ?? null);
+        $this->assertSame(['logged'], Trace::$calls);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function provideGuardedQueries(): iterable
+    {
+        yield 'output field' => ['{ book { title } }'];
+        yield 'input field' => ['{ describe(input: {title: "Emma"}) }'];
     }
 
     public function testTypes(): void
@@ -219,12 +239,16 @@ final class MiddlewareOrderTest extends TestCase
         return (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
             ->prodMode()
             ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\MiddlewareOrder')
-            ->setAuthenticationService(new class implements AuthenticationServiceInterface {
+            ->setAuthenticationService(new class ($this->isLogged) implements AuthenticationServiceInterface {
+                public function __construct(private readonly bool $isLogged)
+                {
+                }
+
                 public function isLogged(): bool
                 {
                     Trace::$calls[] = 'logged';
 
-                    return true;
+                    return $this->isLogged;
                 }
 
                 public function getUser(): object|null

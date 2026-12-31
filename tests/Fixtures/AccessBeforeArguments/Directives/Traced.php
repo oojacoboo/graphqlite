@@ -10,7 +10,7 @@ use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Calls;
 
-/** Wraps the resolver of the input field, outside its access checks */
+/** Notes that it ran before it calls the resolver of the input field */
 #[Attribute(Attribute::TARGET_PROPERTY)]
 final class Traced implements BehavioralInputFieldDirective
 {

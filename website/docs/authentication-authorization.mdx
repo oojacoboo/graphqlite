@@ -57,10 +57,10 @@ has the `CAN_VIEW_USER_LIST` right.
 
 `#[Right]` can be repeated: the user then needs every one of the rights.
 
-Both are checked before the arguments of the field are built, so no [factory](input-types.mdx), input class or
-[prefetch method](prefetch-method.mdx) runs for a user who is refused. [`#[Security]`](fine-grained-security.mdx) can read the
-arguments, so it is checked after they are built. A [directive that wraps the
-resolver](directives.md#wrapping-a-field-resolver) is an exception: it is called with the arguments, and runs before the checks.
+Both are checked before the arguments of the field are built, so no [factory](input-types.mdx), input class,
+[prefetch method](prefetch-method.mdx) or [directive that wraps the resolver](directives.md#wrapping-a-field-resolver) runs for a
+user who is refused. [`#[Security]`](fine-grained-security.mdx) can read the arguments, so it is checked after they are built, and
+inside the wrappers of the directives.
 
 <div class="alert alert--warning">
   Put <code>#[Logged]</code>, <code>#[Right]</code> and <code>#[Security]</code> on each method or property they are meant for.

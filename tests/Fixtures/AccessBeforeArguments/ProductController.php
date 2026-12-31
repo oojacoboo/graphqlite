@@ -10,6 +10,7 @@ use TheCodingMachine\GraphQLite\Attributes\Mutation;
 use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Directives\Kept;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Directives\Uppercase;
 
 final class ProductController
@@ -53,15 +54,6 @@ final class ProductController
 
     #[Query]
     #[Logged]
-    #[FailWith('hidden')]
-    #[Uppercase]
-    public function wrapped(): string
-    {
-        return 'product';
-    }
-
-    #[Query]
-    #[Logged]
     #[Uppercase]
     public function wrappedLogged(ProductReference $product): string
     {
@@ -78,9 +70,18 @@ final class ProductController
     }
 
     #[Query]
-    #[Security('is_logged()')]
+    #[Logged]
+    #[Security('product.id == 2', failWith: 'hidden')]
     #[Uppercase]
     public function wrappedSecurity(ProductReference $product): string
+    {
+        return 'product ' . $product->id;
+    }
+
+    #[Query]
+    #[Logged]
+    #[Kept]
+    public function kept(ProductReference $product): string
     {
         return 'product ' . $product->id;
     }
@@ -108,6 +109,12 @@ final class ProductController
     public function addGift(GiftInput $gift): string
     {
         return 'product ' . $gift->product->id;
+    }
+
+    #[Mutation]
+    public function addParcel(ParcelInput $parcel): string
+    {
+        return 'product ' . $parcel->product->id;
     }
 
     #[Mutation]

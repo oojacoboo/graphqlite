@@ -7,19 +7,18 @@ namespace TheCodingMachine\GraphQLite\Tests\Integration;
 use GraphQL\GraphQL;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use stdClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
-use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
-use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
 use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Caller;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Calls;
 
 use function array_column;
 use function sprintf;
 
-/** #[Logged] and #[Right] are checked before anything that builds the arguments of the field runs. */
+/** #[Logged] and #[Right] are checked before the arguments of the field are built and before its directives run. */
 final class AccessBeforeArgumentsTest extends TestCase
 {
     private const NOT_LOGGED = 'You need to be logged to access this field';
@@ -50,6 +49,9 @@ final class AccessBeforeArgumentsTest extends TestCase
             yield 'right, ' . $name => ['{ right(product: ' . $product . ') }', true, self::NO_RIGHT];
             yield 'logged before security, ' . $name => ['{ loggedAndSecurity(product: ' . $product . ') }', false, self::NOT_LOGGED];
             yield 'prefetch, ' . $name => ['{ product { margin(comparedTo: ' . $product . ') } }', false, self::NOT_LOGGED];
+            yield 'directive, ' . $name => ['{ wrappedLogged(product: ' . $product . ') }', false, self::NOT_LOGGED];
+            yield 'directive on prefetch, ' . $name => ['{ product { wrappedMargin(comparedTo: ' . $product . ') } }', false, self::NOT_LOGGED];
+            yield 'directive on input field, ' . $name => ['mutation { addGift(gift: {product: ' . $product . '}) }', false, self::NOT_LOGGED];
             yield 'constructor input field, ' . $name => ['mutation { addReview(review: {product: ' . $product . '}) }', false, self::NOT_LOGGED];
             yield 'property input field, ' . $name => ['mutation { addOrder(order: {product: ' . $product . '}) }', true, self::NO_RIGHT];
             yield 'setter input field, ' . $name => ['mutation { addWish(wish: {product: ' . $product . '}) }', false, self::NOT_LOGGED];
@@ -73,7 +75,8 @@ final class AccessBeforeArgumentsTest extends TestCase
     {
         yield 'factory' => ['{ withFallback(product: {id: 2}) }', ['withFallback' => 'hidden']];
         yield 'prefetch' => ['{ product { marginOrHidden(comparedTo: {id: 2}) } }', ['product' => ['marginOrHidden' => 'hidden']]];
-        yield 'directive that wraps the resolver' => ['{ wrapped }', ['wrapped' => 'HIDDEN']];
+        yield 'directive, existing product' => ['{ wrappedWithFallback(product: {id: 1}) }', ['wrappedWithFallback' => 'hidden']];
+        yield 'directive, missing product' => ['{ wrappedWithFallback(product: {id: 2}) }', ['wrappedWithFallback' => 'hidden']];
     }
 
     /**
@@ -117,7 +120,21 @@ final class AccessBeforeArgumentsTest extends TestCase
             ['addWish' => 'product 1'],
             ['logged', 'factory', 'decorator'],
         ];
-        yield 'directive that wraps the resolver' => ['{ wrapped }', ['wrapped' => 'PRODUCT'], ['logged']];
+        yield 'directive' => [
+            '{ wrappedLogged(product: {id: 1}) }',
+            ['wrappedLogged' => 'PRODUCT 1'],
+            ['logged', 'factory', 'decorator', 'directive'],
+        ];
+        yield 'directive on input field' => [
+            'mutation { addGift(gift: {product: {id: 1}}) }',
+            ['addGift' => 'product 1'],
+            ['logged', 'factory', 'decorator', 'directive'],
+        ];
+        yield 'directive that gets the fallback of security' => [
+            '{ wrappedSecurity(product: {id: 1}) }',
+            ['wrappedSecurity' => 'HIDDEN'],
+            ['logged', 'factory', 'decorator', 'directive'],
+        ];
     }
 
     public function testSecurityIsCheckedWithTheArguments(): void
@@ -128,92 +145,60 @@ final class AccessBeforeArgumentsTest extends TestCase
         $this->assertSame(['logged', 'factory', 'decorator'], Calls::$names);
     }
 
-    /** The wrapper is called with the arguments, so they are built for a refused caller too, who must not learn how that went */
-    #[DataProvider('provideWrappedQueries')]
-    public function testARefusedCallerOfAWrappedFieldGetsTheRefusalWhateverTheArguments(string $query): void
+    /** @param array<string, mixed> $data */
+    #[DataProvider('provideKeptAnswers')]
+    public function testAnAnswerKeptByADirectiveIsNotGivenToARefusedCaller(string $query, array $data): void
     {
+        $caller = new Caller(true, true);
+        $schema = $this->createSchema($caller);
+
+        $this->assertSame(['data' => $data], GraphQL::executeQuery($schema, sprintf($query, 1))->toArray());
+
+        $caller->isLogged = false;
         foreach ([1, 2] as $id) {
-            $result = $this->execute(sprintf($query, $id), false, false);
+            $result = GraphQL::executeQuery($schema, sprintf($query, $id))->toArray();
 
             $this->assertSame([self::NOT_LOGGED], array_column($result['errors'] ?? [], 'message'), 'product ' . $id);
+            $this->assertArrayNotHasKey('data', $result);
         }
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function provideKeptAnswers(): iterable
+    {
+        yield 'field' => ['{ kept(product: {id: %d}) }', ['kept' => 'product 1']];
+        yield 'input field' => ['mutation { addParcel(parcel: {product: {id: %d}}) }', ['addParcel' => 'product 1']];
     }
 
     #[DataProvider('provideWrappedQueries')]
     public function testAnAdmittedCallerOfAWrappedFieldGetsTheErrorOfAnArgument(string $query): void
     {
-        $this->assertArrayNotHasKey('errors', $this->execute(sprintf($query, 1), true, true));
+        $result = $this->execute($query, true, true);
 
-        $result = $this->execute(sprintf($query, 2), true, true);
         $this->assertSame(['No product 2'], array_column($result['errors'] ?? [], 'message'));
     }
 
     /** @return iterable<string, array{string}> */
     public static function provideWrappedQueries(): iterable
     {
-        yield 'field' => ['{ wrappedLogged(product: {id: %d}) }'];
-        yield 'prefetch' => ['{ product { wrappedMargin(comparedTo: {id: %d}) } }'];
-        yield 'second prefetch' => ['{ product { wrappedMargins(comparedTo: {id: %d}) } }'];
-        yield 'input field' => ['mutation { addGift(gift: {product: {id: %d}}) }'];
-    }
-
-    public function testAnArgumentErrorOfAWrappedFieldBecomesTheFallbackForARefusedCaller(): void
-    {
-        $this->assertSame(
-            ['data' => ['wrappedWithFallback' => 'hidden']],
-            $this->execute('{ wrappedWithFallback(product: {id: 2}) }', true, false),
-        );
-    }
-
-    /** The rule may read the arguments, which are missing when one of them fails */
-    public function testAnArgumentErrorOfAWrappedFieldIsKeptWhenOnlySecurityWouldRefuse(): void
-    {
-        $result = $this->execute('{ wrappedSecurity(product: {id: 2}) }', false, false);
-
-        $this->assertSame(['No product 2'], array_column($result['errors'] ?? [], 'message'));
+        yield 'field' => ['{ wrappedLogged(product: {id: 2}) }'];
+        yield 'prefetch' => ['{ product { wrappedMargin(comparedTo: {id: 2}) } }'];
+        yield 'input field' => ['mutation { addGift(gift: {product: {id: 2}}) }'];
     }
 
     /** @return array<string, mixed> */
     private function execute(string $query, bool $isLogged, bool $hasRight): array
     {
-        $schema = (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+        return GraphQL::executeQuery($this->createSchema(new Caller($isLogged, $hasRight)), $query)->toArray();
+    }
+
+    private function createSchema(Caller $caller): Schema
+    {
+        return (new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
             ->prodMode()
             ->addNamespace('TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments')
-            ->setAuthenticationService(new class ($isLogged) implements AuthenticationServiceInterface {
-                public function __construct(private readonly bool $isLogged)
-                {
-                }
-
-                public function isLogged(): bool
-                {
-                    if ($this->isLogged) {
-                        Calls::$names[] = 'logged';
-                    }
-
-                    return $this->isLogged;
-                }
-
-                public function getUser(): object|null
-                {
-                    return $this->isLogged ? new stdClass() : null;
-                }
-            })
-            ->setAuthorizationService(new class ($hasRight) implements AuthorizationServiceInterface {
-                public function __construct(private readonly bool $hasRight)
-                {
-                }
-
-                public function isAllowed(string $right, mixed $subject = null): bool
-                {
-                    if ($this->hasRight) {
-                        Calls::$names[] = 'right';
-                    }
-
-                    return $this->hasRight;
-                }
-            })
+            ->setAuthenticationService($caller)
+            ->setAuthorizationService($caller)
             ->createSchema();
-
-        return GraphQL::executeQuery($schema, $query)->toArray();
     }
 }

@@ -71,7 +71,8 @@ that node.
 
 Your middlewares run in the order you register them, and before those of GraphQLite. When several of them wrap the resolver with
 `withResolver()`, the first wrapper is the innermost: at request time the checks of `#[Logged]`, `#[Right]` and `#[Security]` run
-first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver.
+first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver. The wrapper of a
+[directive](directives.md#wrapping-a-field-resolver) runs after `#[Logged]` and `#[Right]` and before `#[Security]`.
 
 A resolver is called with the source object (for a query, mutation or subscription the root value, usually `null`), followed by one
 argument for each entry of `getParameters()`, in the same order. This also holds for a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`: the

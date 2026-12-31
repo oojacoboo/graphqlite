@@ -8,10 +8,11 @@ use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AccessBeforeArguments\Calls;
 
 use function strtoupper;
 
-/** Wraps the resolver of the field, outside its access checks */
+/** Notes that it ran and changes what the resolver of the field answers */
 #[Attribute(Attribute::TARGET_METHOD)]
 final class Uppercase implements BehavioralFieldDirective
 {
@@ -24,6 +25,10 @@ final class Uppercase implements BehavioralFieldDirective
     {
         $resolver = $field->getResolver();
 
-        return $field->withResolver(static fn (mixed ...$arguments): string => strtoupper($resolver(...$arguments)));
+        return $field->withResolver(static function (mixed ...$arguments) use ($resolver): string {
+            Calls::$names[] = 'directive';
+
+            return strtoupper($resolver(...$arguments));
+        });
     }
 }

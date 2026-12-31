@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Middlewares;
 
+use Closure;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\OutputType;
 use TheCodingMachine\GraphQLite\Attributes\FailWith;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
+use TheCodingMachine\GraphQLite\Directives\DirectiveApplier;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 use TheCodingMachine\GraphQLite\Security\AccessCheck;
@@ -19,19 +21,24 @@ use function assert;
 /**
  * Answers a refused caller with an exception, or with the fallback of the field when it has one
  *
+ * #[Logged] and #[Right] go outside what the directives of the field wrap its resolver with, and #[Security], which
+ * reads the arguments, inside. That is why this middleware runs the directives itself.
+ *
  * @internal
  */
 final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMiddlewareInterface
 {
-    public function __construct(private readonly AccessCheck $accessCheck)
-    {
+    public function __construct(
+        private readonly AccessCheck $accessCheck,
+        private readonly DirectiveApplier $directiveApplier,
+    ) {
     }
 
-    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor
+    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
     {
         $findRefusal = $this->accessCheck->forField($field);
         if ($findRefusal === null) {
-            return $field;
+            return $this->directiveApplier->processField($field);
         }
 
         $failWith = $field->getAttributes()->get(FailWith::class);
@@ -42,32 +49,59 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
             $field = $field->withType($type);
         }
 
-        return $field->withResolver(new AccessResolver(
-            $this->accessCheck->forCaller($field),
-            $findRefusal,
-            fn (Logged|Right|Security $refusal): mixed => match (true) {
-                $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
-                $failWith !== null => $failWith->getValue(),
-                default => throw $this->accessCheck->toException($refusal),
-            },
-            $field->getResolver(),
-        ));
+        $findCallerRefusal = $this->accessCheck->forCaller($field);
+        $refuse = fn (Logged|Right|Security $refusal): mixed => match (true) {
+            $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
+            $failWith !== null => $failWith->getValue(),
+            default => throw $this->accessCheck->toException($refusal),
+        };
+
+        $field = $this->directiveApplier->processField(
+            $field->withResolver(self::guardAdmittedCaller($findRefusal, $refuse, $field->getResolver())),
+        );
+
+        if ($field === null) {
+            return null;
+        }
+
+        return $field->withResolver(new AccessResolver($findCallerRefusal, $refuse, $field->getResolver()));
     }
 
     /** An input field has no fallback */
-    public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor
+    public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null
     {
         $findRefusal = $this->accessCheck->forField($field);
         if ($findRefusal === null) {
-            return $field;
+            return $this->directiveApplier->processInputField($field);
         }
 
-        return $field->withResolver(new AccessResolver(
-            $this->accessCheck->forCaller($field),
-            $findRefusal,
-            fn (Logged|Right|Security $refusal): never => throw $this->accessCheck->toException($refusal),
-            $field->getResolver(),
-        ));
+        $findCallerRefusal = $this->accessCheck->forCaller($field);
+        $refuse = fn (Logged|Right|Security $refusal): never => throw $this->accessCheck->toException($refusal);
+
+        $field = $this->directiveApplier->processInputField(
+            $field->withResolver(self::guardAdmittedCaller($findRefusal, $refuse, $field->getResolver())),
+        );
+
+        if ($field === null) {
+            return null;
+        }
+
+        return $field->withResolver(new AccessResolver($findCallerRefusal, $refuse, $field->getResolver()));
+    }
+
+    /**
+     * The resolver behind #[Security], the one check left for a caller that #[Logged] and #[Right] let through
+     *
+     * @param Closure(object|null, array<int|string, mixed>, bool): (Logged|Right|Security|null) $findRefusal
+     * @param Closure(Logged|Right|Security): mixed $refuse
+     */
+    private static function guardAdmittedCaller(Closure $findRefusal, Closure $refuse, callable $resolver): Closure
+    {
+        return static function (object|null $source, mixed ...$arguments) use ($findRefusal, $refuse, $resolver): mixed {
+            $refusal = $findRefusal($source, $arguments, true);
+
+            return $refusal === null ? $resolver($source, ...$arguments) : $refuse($refusal);
+        };
     }
 
     private static function mayAnswerWithNull(QueryFieldDescriptor $field, FailWith|null $failWith): bool
