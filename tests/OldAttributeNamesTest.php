@@ -26,6 +26,8 @@ use TheCodingMachine\GraphQLite\Mappers\Root\EnumTypeMapper;
 use TheCodingMachine\GraphQLite\Operation;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNames\SecretController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNamesInTraits\ProductController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNamesInTraits\Shop\ShopProductController;
 
 use function class_exists;
 use function dirname;
@@ -95,6 +97,30 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
         AttributeReader::first(new ReflectionMethod(LeftBehind::class, $method), Attributes\Field::class);
     }
 
+    /**
+     * @param Closure(): (ReflectionMethod|ReflectionProperty|ReflectionParameter) $element
+     * @param class-string $newName
+     */
+    #[DataProvider('elementOfATraitProvider')]
+    public function testAnOldNameInATraitThatATraitUsesIsRefused(Closure $element, string $name, string $newName): void
+    {
+        $this->expectException(OldAttributeNameException::class);
+        $this->expectExceptionMessage('] on ' . ProductController::class . '::' . $name . ': this class does not exist in GraphQLite 9, '
+            . 'so PHP would skip the attribute. Use ' . $newName . '.');
+
+        AttributeReader::first($element(), Attributes\Field::class);
+    }
+
+    /** @return iterable<string, array{Closure, string, class-string}> */
+    public static function elementOfATraitProvider(): iterable
+    {
+        foreach (['the class that uses the trait' => ProductController::class, 'its child' => ShopProductController::class] as $of => $class) {
+            yield 'method of ' . $of => [static fn () => new ReflectionMethod($class, 'purchasePrice'), 'purchasePrice()', Attributes\Logged::class];
+            yield 'property of ' . $of => [static fn () => new ReflectionProperty($class, 'margin'), '$margin', Attributes\Logged::class];
+            yield 'parameter of ' . $of => [static fn () => new ReflectionParameter([$class, 'priceFor'], 'contact'), 'priceFor($contact)', Attributes\HideParameter::class];
+        }
+    }
+
     /** By its GraphQL name an enum is found without a lookup by class, which would leave one with old names out as a plain PHP enum */
     #[TestWith([OldCase::class, '#[TheCodingMachine\GraphQLite\Annotations\EnumValue] on ' . OldCase::class . '::Value: '])]
     #[TestWith([OldEnum::class, '#[TheCodingMachine\GraphQLite\Annotations\Type] on ' . OldEnum::class . ': '])]
@@ -133,6 +159,7 @@ final class OldAttributeNamesTest extends AbstractQueryProvider
     /** What no lookup by class reads: the class of a listed controller, and a parameter that is mapped before its attributes are asked for */
     #[TestWith([GuardedClass::class, '#[TheCodingMachine\GraphQLite\Annotations\Logged] on ' . GuardedClass::class . ': '])]
     #[TestWith([HiddenInfo::class, '#[TheCodingMachine\GraphQLite\Annotations\HideParameter] on ' . HiddenInfo::class . '::open($info): '])]
+    #[TestWith([ProductController::class, '#[TheCodingMachine\GraphQLite\Tests\Fixtures\OldAttributeNamesInTraits\Pricing\Annotations\Logged] on ' . ProductController::class . '::$margin: '])]
     #[TestWith([GuardedField::class, '#[TheCodingMachine\GraphQLite\Annotations\Security] on ' . GuardedField::class . '::open(): '])]
     public function testFieldsOfAClassWithAnOldNameAreNotBuilt(string $controller, string $message): void
     {
