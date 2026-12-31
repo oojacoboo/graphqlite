@@ -41,42 +41,14 @@ final class AccessCheck
     ) {
     }
 
-    /**
-     * The first attribute that refuses, in the order Logged, every Right, every Security
-     *
-     * @return (Closure(object|null $source, array<int|string, mixed> $arguments, bool=): (Logged|Right|Security|null))|null
-     *     Null when the field carries none of the three. The last argument says that {@see forCaller()} let the caller
-     *     through, which leaves only Security to check.
-     *
-     * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
-     */
-    public function forField(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure|null
+    /** Whether the field carries one of the three attributes */
+    public function guards(QueryFieldDescriptor|InputFieldDescriptor $descriptor): bool
     {
         $attributes = $descriptor->getAttributes();
-        $securities = $attributes->all(Security::class);
-        if ($attributes->get(Logged::class) === null && $attributes->all(Right::class) === [] && $securities === []) {
-            return null;
-        }
 
-        $findCallerRefusal = $this->forCaller($descriptor);
-        $securityChecks = array_map(fn (Security $security): Closure => $this->forSecurity($security, $descriptor), $securities);
-
-        return static function (object|null $source, array $arguments, bool $isCallerAdmitted = false) use ($findCallerRefusal, $securities, $securityChecks, $descriptor): Logged|Right|Security|null {
-            $refusal = $isCallerAdmitted ? null : $findCallerRefusal();
-            if ($refusal !== null || $securities === []) {
-                return $refusal;
-            }
-
-            $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
-            $namedArguments = self::nameArguments($descriptor, $arguments);
-            foreach ($securities as $position => $security) {
-                if (! $securityChecks[$position]($executionSource, $namedArguments)) {
-                    return $security;
-                }
-            }
-
-            return null;
-        };
+        return $attributes->get(Logged::class) !== null
+            || $attributes->all(Right::class) !== []
+            || $attributes->all(Security::class) !== [];
     }
 
     /**
@@ -97,6 +69,35 @@ final class AccessCheck
             foreach ($rights as $right) {
                 if (! $this->authorizationService->isAllowed($right->getName())) {
                     return $right;
+                }
+            }
+
+            return null;
+        };
+    }
+
+    /**
+     * The first Security that refuses, which can read the field's arguments
+     *
+     * @return Closure(object|null $source, array<int|string, mixed> $arguments): (Security|null)
+     *
+     * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
+     */
+    public function forArguments(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    {
+        $securities = $descriptor->getAttributes()->all(Security::class);
+        $securityChecks = array_map(fn (Security $security): Closure => $this->forSecurity($security, $descriptor), $securities);
+
+        return static function (object|null $source, array $arguments) use ($securities, $securityChecks, $descriptor): Security|null {
+            if ($securities === []) {
+                return null;
+            }
+
+            $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
+            $namedArguments = self::nameArguments($descriptor, $arguments);
+            foreach ($securities as $position => $security) {
+                if (! $securityChecks[$position]($executionSource, $namedArguments)) {
+                    return $security;
                 }
             }
 

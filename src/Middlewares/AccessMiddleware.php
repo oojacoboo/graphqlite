@@ -36,8 +36,7 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
 
     public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
     {
-        $findRefusal = $this->accessCheck->forField($field);
-        if ($findRefusal === null) {
+        if (! $this->accessCheck->guards($field)) {
             return $this->directiveApplier->processField($field);
         }
 
@@ -50,6 +49,7 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
         }
 
         $findCallerRefusal = $this->accessCheck->forCaller($field);
+        $findSecurityRefusal = $this->accessCheck->forArguments($field);
         $refuse = fn (Logged|Right|Security $refusal): mixed => match (true) {
             $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
             $failWith !== null => $failWith->getValue(),
@@ -57,7 +57,7 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
         };
 
         $field = $this->directiveApplier->processField(
-            $field->withResolver(self::guardAdmittedCaller($findRefusal, $refuse, $field->getResolver())),
+            $field->withResolver(self::guardAdmittedCaller($findSecurityRefusal, $refuse, $field->getResolver())),
         );
 
         if ($field === null) {
@@ -70,16 +70,16 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
     /** An input field has no fallback */
     public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null
     {
-        $findRefusal = $this->accessCheck->forField($field);
-        if ($findRefusal === null) {
+        if (! $this->accessCheck->guards($field)) {
             return $this->directiveApplier->processInputField($field);
         }
 
         $findCallerRefusal = $this->accessCheck->forCaller($field);
+        $findSecurityRefusal = $this->accessCheck->forArguments($field);
         $refuse = fn (Logged|Right|Security $refusal): never => throw $this->accessCheck->toException($refusal);
 
         $field = $this->directiveApplier->processInputField(
-            $field->withResolver(self::guardAdmittedCaller($findRefusal, $refuse, $field->getResolver())),
+            $field->withResolver(self::guardAdmittedCaller($findSecurityRefusal, $refuse, $field->getResolver())),
         );
 
         if ($field === null) {
@@ -92,13 +92,13 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
     /**
      * The resolver behind #[Security], the one check left for a caller that #[Logged] and #[Right] let through
      *
-     * @param Closure(object|null, array<int|string, mixed>, bool): (Logged|Right|Security|null) $findRefusal
-     * @param Closure(Logged|Right|Security): mixed $refuse
+     * @param Closure(object|null, array<int|string, mixed>): (Security|null) $findRefusal
+     * @param Closure(Security): mixed $refuse
      */
     private static function guardAdmittedCaller(Closure $findRefusal, Closure $refuse, callable $resolver): Closure
     {
         return static function (object|null $source, mixed ...$arguments) use ($findRefusal, $refuse, $resolver): mixed {
-            $refusal = $findRefusal($source, $arguments, true);
+            $refusal = $findRefusal($source, $arguments);
 
             return $refusal === null ? $resolver($source, ...$arguments) : $refuse($refusal);
         };
