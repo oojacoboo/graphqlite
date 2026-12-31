@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Types;
 
 use GraphQL\Type\Definition\InputObjectType;
+use GraphQL\Validator\Rules\OneOfInputObjectsRule;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Exceptions\GraphQLException;
 use Throwable;
+
+use function count;
 
 /**
  * An input object type built from the #[Factory] attribute.
@@ -85,6 +89,31 @@ class MutableInputObjectType extends InputObjectType implements MutableInputInte
         foreach ($this->fields as $field) {
             unset($field->config['defaultValue']);
             $field->defaultValue = null;
+        }
+    }
+
+    /**
+     * Refuses a value of a OneOf type that does not have exactly one field, set to something else than null
+     *
+     * webonyx checks a literal before the variables inside it have a value, so `{sku: $sku}` passes with `$sku` unset
+     * or null.
+     *
+     * @param array<string, mixed> $args
+     */
+    protected function assertOneOf(array $args): void
+    {
+        if (! $this->isOneOf) {
+            return;
+        }
+
+        if (count($args) !== 1) {
+            throw new GraphQLException(OneOfInputObjectsRule::oneOfInputObjectExpectedExactlyOneFieldMessage($this->name));
+        }
+
+        foreach ($args as $name => $value) {
+            if ($value === null) {
+                throw new GraphQLException(OneOfInputObjectsRule::oneOfInputObjectFieldValueMustNotBeNullMessage($this->name, $name));
+            }
         }
     }
 }

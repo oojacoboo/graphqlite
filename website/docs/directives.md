@@ -115,11 +115,13 @@ input ProductLookupInput @oneOf {
 { product(lookup: { sku: "ABC-123", id: 42 }) { name } }
 ```
 
-GraphQL validates the input before your resolver runs, so your code can rely on exactly one of the
-properties being set. The fields of a OneOf input must be nullable, and their default values are
-dropped from the schema (the spec does not allow them).
+The input is checked before your resolver runs, so your code can rely on exactly one of the
+properties being set. In `product(lookup: { sku: $sku })`, a `$sku` that is `null` or not sent is refused
+as well. The fields of a OneOf input must be nullable, and their default values are dropped from the
+schema (the spec does not allow them).
 
-`#[OneOf]` is only valid on `#[Input]` classes. Putting it on a `#[Type]` throws an
+`#[OneOf]` is only valid on `#[Input]` classes and on classes with a `#[Factory]`, where it applies to the
+input type of every factory in the class. Putting it on a `#[Type]` throws an
 `InvalidDirectiveException` when the type is built (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 ### Other specification directives

@@ -113,6 +113,8 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     /** @param array<string, mixed> $args */
     public function resolve(object|null $source, array $args, mixed $context, ResolveInfo $resolveInfo): object
     {
+        $this->assertOneOf($args);
+
         $toPassArgs = ResolveUtils::resolveParameters(
             $this->getParameters(),
             $source,
@@ -181,6 +183,7 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
 
     public function isInstantiableWithoutParameters(): bool
     {
-        return $this->canBeInstantiatedWithoutParameters;
+        // A OneOf input needs one of its fields
+        return $this->canBeInstantiatedWithoutParameters && ! $this->isOneOf;
     }
 }
