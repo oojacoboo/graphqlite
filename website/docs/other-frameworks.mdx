@@ -140,13 +140,13 @@ GraphQLite keeps the data of the [prefetch feature](prefetch-method.mdx) with it
 one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you have nothing to
 put in it.
 
-Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context. Operations of
-one batch that share an object also share their calls of the prefetch methods. In a long-running worker, a request that reuses
-the object of an earlier one may get the data of that request.
+Create a new object for each operation. GraphQLite never resets it, so what your code stores in an object that a
+long-running worker reuses, such as the current user, is still there in the next request.
 
-Without a context object, GraphQLite keeps the prefetched data with the parsed query. A query passed as a string is
-parsed for each execution, so nothing is shared. Pass a context when you execute one parsed `DocumentNode` more than
-once.
+The prefetched data is kept for one context and one parsed query. A query passed as a string is parsed for each
+execution, so nothing is shared, even between operations that share an object or have none. If you execute one parsed
+`DocumentNode` more than once, pass a new context each time: executions with the same object, or without one, get the
+prefetched data of the first.
 
 For instance:
 

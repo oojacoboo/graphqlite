@@ -12,6 +12,7 @@ use GraphQL\Server\OperationParams;
 use GraphQL\Server\ServerConfig;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -119,10 +120,16 @@ final class PrefetchTest extends TestCase
         $this->assertSame([['first', 'second'], ['first', 'second']], Track::$calls);
     }
 
-    public function testRequestsThroughOnePsr15MiddlewareShareNothing(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRequestsThroughOnePsr15MiddlewareShareNothing(bool $oneContext): void
     {
         $builder = new Psr15GraphQLMiddlewareBuilder($this->createSchema([new Track('first')]));
         $builder->getConfig()->setQueryBatching(true);
+        if ($oneContext) {
+            $builder->getConfig()->setContext(new Context());
+        }
+
         $middleware = $builder->createMiddleware();
         $handler = new class implements RequestHandlerInterface {
             public function handle(ServerRequestInterface $request): ResponseInterface

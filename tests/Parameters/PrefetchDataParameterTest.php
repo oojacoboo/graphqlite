@@ -9,6 +9,7 @@ use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use TheCodingMachine\GraphQLite\Parameters\PrefetchDataParameter;
 use stdClass;
 use TheCodingMachine\GraphQLite\Context\Context;
@@ -31,7 +32,7 @@ class PrefetchDataParameterTest extends TestCase
         $source = new stdClass();
         $context = new Context();
         $args = ['first' => 'qwe', 'second' => 'rty'];
-        $info = $this->createStub(ResolveInfo::class);
+        $info = $this->infoOf(new OperationDefinitionNode([]));
 
         $result = $this->deferredValue($parameter->resolve($source, $args, $context, $info));
 
@@ -47,7 +48,7 @@ class PrefetchDataParameterTest extends TestCase
 
             return $sources;
         }, []);
-        $info = $this->createStub(ResolveInfo::class);
+        $info = $this->infoOf(new OperationDefinitionNode([]));
         [$first, $second] = [new stdClass(), new stdClass()];
         $context = new stdClass();
 
@@ -65,11 +66,39 @@ class PrefetchDataParameterTest extends TestCase
         self::assertSame([[$first, $second], [$first]], $calls);
     }
 
+    public function testOperationsThatShareAContextShareNothing(): void
+    {
+        $calls = [];
+        $parameter = new PrefetchDataParameter('', static function (array $sources) use (&$calls): int {
+            $calls[] = $sources;
+
+            return count($calls);
+        }, []);
+        [$first, $second] = [new stdClass(), new stdClass()];
+        $context = new Context();
+        $info = $this->infoOf(new OperationDefinitionNode([]));
+        $otherInfo = $this->infoOf(new OperationDefinitionNode([]));
+
+        $promises = [
+            $parameter->resolve($first, [], $context, $info),
+            $parameter->resolve($first, [], $context, $otherInfo),
+            $parameter->resolve($second, [], $context, $info),
+        ];
+
+        self::assertSame(1, $this->deferredValue($promises[0]));
+        self::assertSame(2, $this->deferredValue($promises[1]));
+        self::assertSame(1, $this->deferredValue($promises[2]));
+        self::assertSame([[$first, $second], [$first]], $calls);
+
+        $laterInfo = $this->infoOf(new OperationDefinitionNode([]));
+        self::assertSame(3, $this->deferredValue($parameter->resolve($first, [], $context, $laterInfo)));
+    }
+
     public function testAContextIsNotKept(): void
     {
         $parameter = new PrefetchDataParameter('', static fn (array $sources): array => $sources, []);
         $context = new stdClass();
-        $this->deferredValue($parameter->resolve(new stdClass(), [], $context, $this->createStub(ResolveInfo::class)));
+        $this->deferredValue($parameter->resolve(new stdClass(), [], $context, $this->infoOf(new OperationDefinitionNode([]))));
 
         $reference = WeakReference::create($context);
         unset($context);
@@ -84,7 +113,7 @@ class PrefetchDataParameterTest extends TestCase
         $context = new stdClass();
         $source = new stdClass();
         $source->context = $context;
-        self::assertSame(1, $this->deferredValue($parameter->resolve($source, [], $context, $this->createStub(ResolveInfo::class))));
+        self::assertSame(1, $this->deferredValue($parameter->resolve($source, [], $context, $this->infoOf(new OperationDefinitionNode([])))));
 
         $reference = WeakReference::create($context);
         // Without a garbage collection: the batch drops its sources, so nothing leads back to the context
@@ -119,15 +148,38 @@ class PrefetchDataParameterTest extends TestCase
         self::assertSame([[$first, $second], [$first]], $calls);
     }
 
-    public function testAParsedOperationIsNotKept(): void
+    #[TestWith([null])]
+    #[TestWith([new Context()])]
+    public function testAParsedOperationIsNotKept(object|null $context): void
     {
         $parameter = new PrefetchDataParameter('', static fn (array $sources): array => $sources, []);
         $operation = new OperationDefinitionNode([]);
         $info = $this->infoOf($operation);
-        $this->deferredValue($parameter->resolve(new stdClass(), [], null, $info));
+        $this->deferredValue($parameter->resolve(new stdClass(), [], $context, $info));
 
         $reference = WeakReference::create($operation);
         unset($operation, $info);
+        gc_collect_cycles();
+
+        self::assertNull($reference->get());
+    }
+
+    public function testTheOperationOfAFailedPrefetchIsNotKept(): void
+    {
+        $parameter = new PrefetchDataParameter('', static fn (array $sources): never => throw new RuntimeException('No books'), []);
+        $context = new Context();
+        $operation = new OperationDefinitionNode([]);
+        $info = $this->infoOf($operation);
+
+        try {
+            $this->deferredValue($parameter->resolve(new stdClass(), [], $context, $info));
+            self::fail('The prefetch method throws');
+        } catch (RuntimeException $e) {
+            self::assertSame('No books', $e->getMessage());
+        }
+
+        $reference = WeakReference::create($operation);
+        unset($operation, $info, $e);
         gc_collect_cycles();
 
         self::assertNull($reference->get());

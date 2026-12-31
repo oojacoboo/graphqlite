@@ -6,6 +6,7 @@ namespace TheCodingMachine\GraphQLite\Parameters;
 
 use Closure;
 use GraphQL\Deferred;
+use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Type\Definition\ResolveInfo;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\PrefetchBuffer;
@@ -21,8 +22,8 @@ use function is_object;
 class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParameters
 {
     /**
-     * @var WeakMap<object, PrefetchBuffer> By GraphQL context, or by parsed operation when the context is not an
-     * object, so an operation's data goes away with it
+     * @var WeakMap<object, WeakMap<OperationDefinitionNode, PrefetchBuffer>> By GraphQL context, or by parsed operation
+     * when the context is not an object, then by parsed operation, so an operation's data goes away with either
      */
     private WeakMap $buffers;
 
@@ -68,20 +69,20 @@ class PrefetchDataParameter implements ParameterInterface, ExpandsInputTypeParam
     /**
      * The buffer of the operation being executed
      *
-     * A context object belongs to one operation. Without one, the parsed operation is all an execution has of its
-     * own, and it is shared only by executions of one parsed document.
+     * Two executions share a buffer only when they execute one parsed document with one context object, or without any.
      */
     private function bufferFor(mixed $context, ResolveInfo $info): PrefetchBuffer
     {
         $owner = is_object($context) ? $context : $info->operation;
 
-        $buffer = $this->buffers[$owner] ?? null;
-        if ($buffer === null) {
-            $buffer = new PrefetchBuffer();
-            $this->buffers[$owner] = $buffer;
+        $buffers = $this->buffers[$owner] ?? null;
+        if ($buffers === null) {
+            /** @var WeakMap<OperationDefinitionNode, PrefetchBuffer> $buffers */
+            $buffers = new WeakMap();
+            $this->buffers[$owner] = $buffers;
         }
 
-        return $buffer;
+        return $buffers[$info->operation] ??= new PrefetchBuffer();
     }
 
     /** @inheritDoc */
