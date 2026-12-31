@@ -81,7 +81,7 @@ final class HidingFieldsBuilder extends FieldsBuilder
 }
 
 /** Supports both versions */
-final class ProviderForBothVersions extends AggregateControllerQueryProvider
+class ProviderForBothVersions extends AggregateControllerQueryProvider
 {
     /** @return array<string, FieldDefinition> */
     public function getFields(Operation $operation): array
@@ -96,8 +96,18 @@ final class ProviderForBothVersions extends AggregateControllerQueryProvider
     }
 }
 
+/** Written for GraphQLite 8, where this hid one more field */
+final class ChildOfProviderForBothVersions extends ProviderForBothVersions
+{
+    /** @return array<string, FieldDefinition> */
+    public function getMutations(): array
+    {
+        return array_diff_key(parent::getMutations(), ['placeOrder' => true]);
+    }
+}
+
 /** Supports both versions */
-final class FieldsBuilderForBothVersions extends FieldsBuilder
+class FieldsBuilderForBothVersions extends FieldsBuilder
 {
     /** @return array<string, FieldDefinition> */
     public function getOperations(object $controller, Operation $operation): array
@@ -109,6 +119,16 @@ final class FieldsBuilderForBothVersions extends FieldsBuilder
     public function getMutations(object $controller): array
     {
         return $this->getOperations($controller, Operation::Mutation);
+    }
+}
+
+/** Written for GraphQLite 8, where this hid one more field */
+final class ChildOfFieldsBuilderForBothVersions extends FieldsBuilderForBothVersions
+{
+    /** @return array<string, FieldDefinition> */
+    public function getMutations(object $controller): array
+    {
+        return array_diff_key(parent::getMutations($controller), ['placeOrder' => true]);
     }
 }
 
@@ -146,6 +166,30 @@ final class ProviderCalledByItsParent extends ProviderWithMethods
 {
     /** @return array<FieldDefinition> */
     public function getMutations(): array
+    {
+        return [new FieldDefinition(['name' => 'placeOrder', 'type' => Type::string(), 'resolve' => static fn (): string => 'placed'])];
+    }
+}
+
+abstract class ProviderWithProtectedMethod implements QueryProviderInterface
+{
+    /** @return array<FieldDefinition> */
+    public function getFields(Operation $operation): array
+    {
+        return $operation === Operation::Mutation ? $this->getMutations() : [];
+    }
+
+    /** @return array<FieldDefinition> */
+    protected function getMutations(): array
+    {
+        return [];
+    }
+}
+
+final class ProviderWithProtectedOverride extends ProviderWithProtectedMethod
+{
+    /** @return array<FieldDefinition> */
+    protected function getMutations(): array
     {
         return [new FieldDefinition(['name' => 'placeOrder', 'type' => Type::string(), 'resolve' => static fn (): string => 'placed'])];
     }
@@ -274,6 +318,18 @@ final class UncalledMethodsTest extends TestCase
             ),
             HidingFieldsBuilder::class . '::getMutations() is not called in GraphQLite 9. What it adds, changes or removes would be ignored. Implement getOperations(object $controller, Operation $operation) instead.',
         ];
+        yield 'subclass of a provider for both versions' => [
+            static fn (FactoryContext $context): QueryProviderInterface => self::controllerProvider(ChildOfProviderForBothVersions::class, $context),
+            ChildOfProviderForBothVersions::class . '::getMutations() is not called in GraphQLite 9.',
+        ];
+        yield 'subclass of a FieldsBuilder for both versions' => [
+            static fn (FactoryContext $context): QueryProviderInterface => self::controllerProvider(
+                AggregateControllerQueryProvider::class,
+                $context,
+                self::fieldsBuilder(ChildOfFieldsBuilderForBothVersions::class, $context),
+            ),
+            ChildOfFieldsBuilderForBothVersions::class . '::getMutations() is not called in GraphQLite 9.',
+        ];
     }
 
     /** @param Closure(FactoryContext): QueryProviderInterface $create */
@@ -323,6 +379,7 @@ final class UncalledMethodsTest extends TestCase
             ),
         ];
         yield 'method that getFields() of a parent class calls' => [static fn (): QueryProviderInterface => new ProviderCalledByItsParent()];
+        yield 'protected method' => [static fn (): QueryProviderInterface => new ProviderWithProtectedOverride()];
     }
 
     /** @param Closure(FactoryContext): QueryProviderInterface $create */

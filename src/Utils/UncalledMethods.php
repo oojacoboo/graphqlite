@@ -53,19 +53,24 @@ final class UncalledMethods
     }
 
     /**
-     * The class that declares $called may have the three methods too: it supports both versions, or calls them itself
+     * Refuses the three methods in a class that inherits $called
+     *
+     * One that is abstract in the class that declares $called is accepted, because $called may get its fields from it.
      *
      * @param ReflectionMethod $called The method that GraphQLite 9 calls for the root fields
      */
     private static function refuseRootFieldMethods(object $object, ReflectionMethod $called, string $replacement): void
     {
+        $callingClass = $called->getDeclaringClass();
         foreach (['getQueries', 'getMutations', 'getSubscriptions'] as $name) {
-            if (! method_exists($object, $name) || $called->getDeclaringClass()->hasMethod($name)) {
+            if (! method_exists($object, $name)) {
                 continue;
             }
 
             $method = new ReflectionMethod($object, $name);
-            if ($method->isPublic()) {
+            $isBelow = $method->getDeclaringClass()->isSubclassOf($callingClass);
+            $isImplementation = $callingClass->hasMethod($name) && $callingClass->getMethod($name)->isAbstract();
+            if ($method->isPublic() && $isBelow && ! $isImplementation) {
                 throw UncalledMethodException::forRootFields($method, $replacement);
             }
         }
