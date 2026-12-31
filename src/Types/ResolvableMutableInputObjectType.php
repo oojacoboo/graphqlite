@@ -183,7 +183,6 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
 
     public function isInstantiableWithoutParameters(): bool
     {
-        // A OneOf input needs one of its fields
-        return $this->canBeInstantiatedWithoutParameters && ! $this->isOneOf;
+        return $this->canBeInstantiatedWithoutParameters;
     }
 }

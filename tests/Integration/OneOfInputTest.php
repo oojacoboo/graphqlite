@@ -87,17 +87,20 @@ final class OneOfInputTest extends TestCase
         $this->assertSame(['data' => ['order' => 'order of ABC-123']], $result);
     }
 
-    public function testFactoryOfOptionalParametersDoesNotMakeItsArgumentOptional(): void
+    public function testInputOfAFactoryWithOptionalParametersMustBeSent(): void
     {
         $schema = $this->buildSchema();
         $schema->assertValid();
 
-        $this->assertSame('BookReferenceInput!', $schema->getQueryType()?->getField('book')->getArg('book')?->getType()->toString());
+        $query = 'query($book: BookReferenceInput) { book(book: $book) }';
+        foreach (['{ book }', $query] as $omitting) {
+            $result = GraphQL::executeQuery($schema, $omitting)->toArray();
+            $this->assertCount(1, $result['errors'] ?? []);
+            $this->assertSame("OneOf input object 'BookReferenceInput' must specify exactly one field.", $result['errors'][0]['message']);
+        }
 
-        $result = GraphQL::executeQuery($schema, '{ book }')->toArray();
-        $this->assertSame(
-            'Field "book" argument "book" of type "BookReferenceInput!" is required but not provided.',
-            $result['errors'][0]['message'] ?? null,
-        );
+        // The argument is nullable, so a client can declare a nullable variable for it.
+        $result = GraphQL::executeQuery($schema, $query, variableValues: ['book' => ['isbn' => 'ABC-123']])->toArray();
+        $this->assertSame(['data' => ['book' => 'ABC-123']], $result);
     }
 }

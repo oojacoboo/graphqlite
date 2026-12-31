@@ -193,7 +193,7 @@ locations, each paired with an interface and with the PHP attribute targets that
 | `FIELD_DEFINITION`       | `FieldDirective`           | `#[Field]`, `#[Query]`, `#[Mutation]`, `#[Subscription]`      | `TARGET_METHOD`, `TARGET_PROPERTY`                      |
 | `INPUT_FIELD_DEFINITION` | `InputFieldDirective`      | `#[Field]` of an `#[Input]` class                             | `TARGET_METHOD`, `TARGET_PROPERTY`, `TARGET_PARAMETER`  |
 | `OBJECT`                 | `ObjectTypeDirective`      | `#[Type]` classes                                             | `TARGET_CLASS`                                          |
-| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes                                            | `TARGET_CLASS`                                          |
+| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes, classes with a `#[Factory]`               | `TARGET_CLASS`                                          |
 | `ENUM`                   | `EnumTypeDirective`        | Enums mapped to GraphQL                                       | `TARGET_CLASS`                                          |
 | `ENUM_VALUE`             | `EnumValueDirective`       | Cases of those enums                                          | `TARGET_CLASS_CONSTANT`                                 |
 
