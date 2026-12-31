@@ -44,36 +44,27 @@ final class AccessCheck
     /**
      * The first attribute that refuses, in the order Logged, every Right, every Security
      *
-     * @return (Closure(object|null $source, array<int|string, mixed> $arguments): (Logged|Right|Security|null))|null
-     *     Null when the field carries none of the three
+     * @return (Closure(object|null $source, array<int|string, mixed> $arguments, bool $isCallerAdmitted=): (Logged|Right|Security|null))|null
+     *     Null when the field carries none of the three. A caller that {@see forCaller()} let through is admitted, and
+     *     is only checked against Security.
      *
      * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
      */
     public function forField(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure|null
     {
         $attributes = $descriptor->getAttributes();
-        $logged = $attributes->get(Logged::class);
-        $rights = $attributes->all(Right::class);
         $securities = $attributes->all(Security::class);
-        if ($logged === null && $rights === [] && $securities === []) {
+        if ($attributes->get(Logged::class) === null && $attributes->all(Right::class) === [] && $securities === []) {
             return null;
         }
 
+        $findCallerRefusal = $this->forCaller($descriptor);
         $securityChecks = array_map(fn (Security $security): Closure => $this->forSecurity($security, $descriptor), $securities);
 
-        return function (object|null $source, array $arguments) use ($logged, $rights, $securities, $securityChecks, $descriptor): Logged|Right|Security|null {
-            if ($logged !== null && ! $this->authenticationService->isLogged()) {
-                return $logged;
-            }
-
-            foreach ($rights as $right) {
-                if (! $this->authorizationService->isAllowed($right->getName())) {
-                    return $right;
-                }
-            }
-
-            if ($securities === []) {
-                return null;
+        return static function (object|null $source, array $arguments, bool $isCallerAdmitted = false) use ($findCallerRefusal, $securities, $securityChecks, $descriptor): Logged|Right|Security|null {
+            $refusal = $isCallerAdmitted ? null : $findCallerRefusal();
+            if ($refusal !== null || $securities === []) {
+                return $refusal;
             }
 
             $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
@@ -81,6 +72,31 @@ final class AccessCheck
             foreach ($securities as $position => $security) {
                 if (! $securityChecks[$position]($executionSource, $namedArguments)) {
                     return $security;
+                }
+            }
+
+            return null;
+        };
+    }
+
+    /**
+     * The first Logged or Right that refuses, which takes none of the field's arguments to know
+     *
+     * @return Closure(): (Logged|Right|null)
+     */
+    public function forCaller(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    {
+        $logged = $descriptor->getAttributes()->get(Logged::class);
+        $rights = $descriptor->getAttributes()->all(Right::class);
+
+        return function () use ($logged, $rights): Logged|Right|null {
+            if ($logged !== null && ! $this->authenticationService->isLogged()) {
+                return $logged;
+            }
+
+            foreach ($rights as $right) {
+                if (! $this->authorizationService->isAllowed($right->getName())) {
+                    return $right;
                 }
             }
 

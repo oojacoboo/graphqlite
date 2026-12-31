@@ -7,6 +7,8 @@ namespace TheCodingMachine\GraphQLite\Middlewares;
 use GraphQL\Type\Definition\NonNull;
 use GraphQL\Type\Definition\OutputType;
 use TheCodingMachine\GraphQLite\Attributes\FailWith;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
@@ -40,20 +42,16 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
             $field = $field->withType($type);
         }
 
-        $resolver = $field->getResolver();
-
-        return $field->withResolver(
-            function (object|null $source, mixed ...$arguments) use ($findRefusal, $failWith, $resolver): mixed {
-                $refusal = $findRefusal($source, $arguments);
-
-                return match (true) {
-                    $refusal === null => $resolver($source, ...$arguments),
-                    $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
-                    $failWith !== null => $failWith->getValue(),
-                    default => throw $this->accessCheck->toException($refusal),
-                };
+        return $field->withResolver(new AccessResolver(
+            $this->accessCheck->forCaller($field),
+            $findRefusal,
+            fn (Logged|Right|Security $refusal): mixed => match (true) {
+                $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
+                $failWith !== null => $failWith->getValue(),
+                default => throw $this->accessCheck->toException($refusal),
             },
-        );
+            $field->getResolver(),
+        ));
     }
 
     /** An input field has no fallback */
@@ -64,17 +62,12 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
             return $field;
         }
 
-        $resolver = $field->getResolver();
-
-        return $field->withResolver(
-            function (object|null $source, mixed ...$arguments) use ($findRefusal, $resolver): mixed {
-                $refusal = $findRefusal($source, $arguments);
-
-                return $refusal === null
-                    ? $resolver($source, ...$arguments)
-                    : throw $this->accessCheck->toException($refusal);
-            },
-        );
+        return $field->withResolver(new AccessResolver(
+            $this->accessCheck->forCaller($field),
+            $findRefusal,
+            fn (Logged|Right|Security $refusal): mixed => throw $this->accessCheck->toException($refusal),
+            $field->getResolver(),
+        ));
     }
 
     private static function mayAnswerWithNull(QueryFieldDescriptor $field, FailWith|null $failWith): bool

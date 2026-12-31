@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite;
 
 use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 /**
@@ -16,6 +17,8 @@ abstract class FieldDescriptor
 {
     /** @var callable */
     private $resolver;
+
+    private AccessResolver|null $accessResolver = null;
 
     /**
      * @param array<string, ParameterInterface> $parameters
@@ -73,8 +76,21 @@ abstract class FieldDescriptor
     {
         $clone = clone $this;
         $clone->resolver = $resolver;
+        if ($resolver instanceof AccessResolver) {
+            $clone->accessResolver = $resolver;
+        }
 
         return $clone;
+    }
+
+    /**
+     * The access checks of the field, which a directive may have wrapped since; null when it has none
+     *
+     * @internal
+     */
+    public function getAccessResolver(): AccessResolver|null
+    {
+        return $this->accessResolver;
     }
 
     public function getDescription(): string|null

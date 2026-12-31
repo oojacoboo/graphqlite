@@ -388,7 +388,10 @@ the one of `#[Cost]`.
 At request time the order is reversed. The access checks wrap the resolver, and a directive that wraps the
 resolver with `withResolver()` wraps theirs, so its wrapper runs first. Code placed before the call to
 the wrapped resolver (`$resolver(...$args)` above) runs before the `#[Logged]`, `#[Right]` and
-`#[Security]` checks, even for a user who will be refused.
+`#[Security]` checks, even for a user who will be refused. Its arguments are built before that, so the
+factories, input classes and prefetch methods of such a field run for a refused user too. When one of them
+throws, the wrapper is not called: a user refused by `#[Logged]` or `#[Right]` gets the refusal instead of the
+error, or the `#[FailWith]` value as it is written on the field, without what the directive does to it.
 Code placed after the call only runs once the checks pass. On a field, it also runs when a check is
 set to fail with a fallback value (`#[FailWith]`, `#[Security(failWith: ...)]`), and receives that
 value; input fields have no fallback, so a refused check throws before it. Keep side effects after the

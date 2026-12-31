@@ -9,11 +9,13 @@ use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
+use Throwable;
 
 /**
  * A GraphQL input field that maps to a PHP method automatically.
@@ -33,6 +35,7 @@ final class InputField extends InputObjectField
         $parameters = $descriptor->getParameters();
         $resolver = $descriptor->getResolver();
         $originalResolver = $descriptor->getOriginalResolver();
+        $wrappedAccessResolver = $resolver instanceof AccessResolver ? null : $descriptor->getAccessResolver();
         $this->originalResolver = $originalResolver;
         $this->undefinedWhenOmitted = $descriptor->isUndefinedWhenOmitted();
 
@@ -48,10 +51,23 @@ final class InputField extends InputObjectField
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $this->resolve = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument): mixed {
-            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
+        $this->resolve = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $wrappedAccessResolver): mixed {
+            if ($resolver instanceof AccessResolver) {
+                $refusal = $resolver->findCallerRefusal();
+                if ($refusal !== null) {
+                    return $resolver->refuse($refusal);
+                }
+            }
 
-            $result = $resolver($source, ...$toPassArgs);
+            try {
+                $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
+            } catch (Throwable $e) {
+                return $wrappedAccessResolver === null ? throw $e : $wrappedAccessResolver->answerArgumentError($e);
+            }
+
+            $result = $resolver instanceof AccessResolver
+                ? $resolver->resolveForAdmittedCaller($source, ...$toPassArgs)
+                : $resolver($source, ...$toPassArgs);
 
             try {
                 $this->assertInputType($result);
