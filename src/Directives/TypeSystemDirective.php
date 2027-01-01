@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Directives;
 
 /**
- * Marker for directives that annotate the schema, rather than executable directives used in client
- * queries. The six family interfaces ({@see FieldDirective}, {@see InputFieldDirective},
- * {@see ObjectTypeDirective}, {@see InputObjectTypeDirective}, {@see EnumTypeDirective},
- * {@see EnumValueDirective}) extend it so discovery can find them with one interface check.
+ * A directive that annotates the schema, as opposed to an executable one used in client queries
+ *
+ * A directive class implements one or more of the six family interfaces ({@see FieldDirective},
+ * {@see InputFieldDirective}, {@see ObjectTypeDirective}, {@see InputObjectTypeDirective},
+ * {@see EnumTypeDirective}, {@see EnumValueDirective}), which extend this one. They decide where it can be used.
  */
-interface TypeSystemDirective extends DirectiveInterface
+interface TypeSystemDirective
 {
+    public static function definition(): DirectiveDefinition;
 }

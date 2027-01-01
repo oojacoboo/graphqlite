@@ -16,11 +16,11 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
 
 use function array_keys;
 use function assert;
@@ -48,7 +48,7 @@ use const PREG_GREP_INVERT;
 #[CoversClass(SchemaFactory::class)]
 class SchemaFactoryNamespacesTest extends TestCase
 {
-    private const QUERY = '#[\TheCodingMachine\GraphQLite\Annotations\Query] public function %s(): string { return ""; }';
+    private const QUERY = '#[\TheCodingMachine\GraphQLite\Attributes\Query] public function %s(): string { return ""; }';
 
     private string $directory;
 

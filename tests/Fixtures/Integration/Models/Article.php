@@ -2,9 +2,9 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Models;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Undefined;
 
 

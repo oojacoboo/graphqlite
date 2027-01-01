@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Attributes\Exceptions;
+
+use LogicException;
+
+use function sprintf;
+use function str_replace;
+use function strrpos;
+use function substr;
+
+/** An access attribute where it would do nothing, so the field would be left unprotected. */
+class MisplacedAccessAttributeException extends LogicException
+{
+    /** @param class-string $attributeName */
+    public static function onClass(string $attributeName, string $className): self
+    {
+        return new self(sprintf(
+            '#[%s] on class %s does not protect its fields. Put it on each method or property it is meant for.',
+            substr($attributeName, (int) strrpos('\\' . $attributeName, '\\')),
+            // The name of an anonymous class holds a NUL byte before the path of its file
+            str_replace("\0", ' in ', $className),
+        ));
+    }
+}

@@ -2,57 +2,43 @@
 
 namespace TheCodingMachine\GraphQLite\Tests\Middlewares;
 
-use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Runner\Version;
 use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\ServiceResolver;
-use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\Cost;
-use TheCodingMachine\GraphQLite\Annotations\Exceptions\IncompatibleAnnotationsException;
-use TheCodingMachine\GraphQLite\Annotations\FailWith;
-use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotations;
-use TheCodingMachine\GraphQLite\Annotations\Right;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
-use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
-use TheCodingMachine\GraphQLite\Security\AuthorizationServiceInterface;
-use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
-use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
 
 class CostFieldMiddlewareTest extends TestCase
 {
     public function testIgnoresFieldsWithoutCustomCost(): void
     {
-        $field = $this->stubField();
+        $descriptor = $this->stubDescriptor([]);
 
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([]), $this->stubFieldHandler($field));
-
-        self::assertSame($field, $result);
+        self::assertSame($descriptor, (new CostFieldMiddleware())->processField($descriptor));
     }
 
-    public function testIgnoresNullField(): void
+    public function testLeavesAComplexityThatIsSetAlready(): void
     {
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([]), $this->stubFieldHandler(null));
+        $complexity = static fn (): int => 50;
+        $descriptor = $this->stubDescriptor([new Cost()])->withComplexity($complexity);
 
-        self::assertNull($result);
+        $result = (new CostFieldMiddleware())->processField($descriptor);
+
+        self::assertSame($complexity, $result->getComplexity());
+        self::assertCount(1, $result->getDescriptionItems());
     }
 
     #[DataProvider('setsComplexityFunctionProvider')]
     public function testSetsComplexityFunction(int $expectedComplexity, Cost $cost): void
     {
-        $field = $this->stubField();
+        $complexity = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]))->getComplexity();
 
-        $result = (new CostFieldMiddleware())->process($this->stubDescriptor([$cost]), $this->stubFieldHandler($field));
+        self::assertNotNull($complexity);
 
-        self::assertNotNull($result->complexityFn);
-
-        $resultComplexity = ($result->complexityFn)(8, [
+        $resultComplexity = $complexity(8, [
             'take' => 10,
             'null' => null,
         ]);
@@ -88,22 +74,44 @@ class CostFieldMiddlewareTest extends TestCase
 
     }
 
+    /** @param array<string, int|null> $arguments */
+    #[DataProvider('multiplierBoundsProvider')]
+    public function testMultiplierBounds(int $expectedComplexity, Cost $cost, int $childrenComplexity, array $arguments): void
+    {
+        $complexity = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]))->getComplexity();
+
+        self::assertNotNull($complexity);
+        self::assertSame($expectedComplexity, $complexity($childrenComplexity, $arguments));
+    }
+
+    public static function multiplierBoundsProvider(): iterable
+    {
+        $take = new Cost(complexity: 3, multipliers: ['take']);
+        $pageAndSize = new Cost(complexity: 3, multipliers: ['page', 'size']);
+
+        yield 'zero' => [11, $take, 8, ['take' => 0]];
+        yield 'negative' => [11, $take, 8, ['take' => -1]];
+        yield 'lowest integer' => [11, $take, 8, ['take' => PHP_INT_MIN]];
+        yield 'zero without children' => [3, $take, 0, ['take' => 0]];
+        yield 'zero does not use the default multiplier' => [11, new Cost(complexity: 3, multipliers: ['take'], defaultMultiplier: 100), 8, ['take' => 0]];
+        yield 'negative beside a positive one' => [110, $pageAndSize, 8, ['page' => -1, 'size' => 10]];
+        yield 'two negative ones' => [11, $pageAndSize, 8, ['page' => -10, 'size' => -10]];
+        yield 'zero as the default multiplier' => [11, new Cost(complexity: 3, multipliers: ['take'], defaultMultiplier: 0), 8, ['take' => null]];
+
+        yield 'product above the highest integer' => [PHP_INT_MAX, $pageAndSize, 8, ['page' => 2147483647, 'size' => 2147483647]];
+        yield 'highest integer as the multiplier' => [PHP_INT_MAX, $take, 8, ['take' => PHP_INT_MAX]];
+        yield 'highest integer as the default multiplier' => [PHP_INT_MAX, new Cost(multipliers: ['take'], defaultMultiplier: PHP_INT_MAX), 8, []];
+        yield 'product of exactly the highest integer' => [PHP_INT_MAX, new Cost(multipliers: ['take']), 0, ['take' => PHP_INT_MAX]];
+        yield 'sum above the highest integer' => [PHP_INT_MAX, new Cost(complexity: PHP_INT_MAX), 8, []];
+        yield 'negative complexity' => [0, new Cost(complexity: -9, multipliers: ['page', 'size']), 8, ['page' => PHP_INT_MAX, 'size' => PHP_INT_MAX]];
+    }
+
     #[DataProvider('addsCostInDescriptionProvider')]
     public function testAddsCostInDescription(string $expectedDescription, Cost $cost): void
     {
-        if (Version::series() === '8.5') {
-            $this->markTestSkipped('Broken on PHPUnit 8.');
-        }
+        $result = (new CostFieldMiddleware())->processField($this->stubDescriptor([$cost]));
 
-        $queryFieldDescriptor = $this->createMock(QueryFieldDescriptor::class);
-        $queryFieldDescriptor->method('getMiddlewareAnnotations')
-            ->willReturn(new MiddlewareAnnotations([$cost]));
-        $queryFieldDescriptor->expects($this->once())
-            ->method('withAddedDescriptionItem')
-            ->with($expectedDescription)
-            ->willReturnSelf();
-
-        (new CostFieldMiddleware())->process($queryFieldDescriptor, $this->stubFieldHandler(null));
+        self::assertSame([$expectedDescription], $result->getDescriptionItems());
     }
 
     public static function addsCostInDescriptionProvider(): iterable
@@ -125,7 +133,7 @@ class CostFieldMiddlewareTest extends TestCase
     }
 
     /**
-     * @param MiddlewareAnnotationInterface[] $annotations
+     * @param list<object> $annotations
      */
     private function stubDescriptor(array $annotations): QueryFieldDescriptor
     {
@@ -136,29 +144,7 @@ class CostFieldMiddlewareTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: new ServiceResolver($resolver),
-            middlewareAnnotations: new MiddlewareAnnotations($annotations),
+            attributes: new AttributeBag($annotations),
         );
-    }
-
-    private function stubFieldHandler(FieldDefinition|null $field): FieldHandlerInterface
-    {
-        return new class ($field) implements FieldHandlerInterface {
-            public function __construct(private readonly FieldDefinition|null $field)
-            {
-            }
-
-            public function handle(QueryFieldDescriptor $fieldDescriptor): FieldDefinition|null
-            {
-                return $this->field;
-            }
-        };
-    }
-
-    private function stubField(): FieldDefinition
-    {
-        return new FieldDefinition([
-            'name' => 'test',
-            'resolve' => function () {},
-        ]);
     }
 }

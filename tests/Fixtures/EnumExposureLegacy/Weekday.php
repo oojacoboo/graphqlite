@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\EnumExposureLegacy;
 
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
-/**
- * Fully-unannotated enum: it declares zero #[EnumValue] attributes, so it stays in legacy mode
- * where every case is exposed and case descriptions still fall back to the docblock summary.
- */
+/** Has no #[EnumValue], so mapping it is refused. */
 #[Type]
 enum Weekday: string
 {

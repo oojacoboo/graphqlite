@@ -7,7 +7,7 @@ find below useful information about how to contribute to the GraphQLite project.
 
 ### Install from sources
 
-1. Verify your PHP version (>= 7.1)
+1. Verify your PHP version (>= 8.3)
 2. Fork this repository
 3. Run `composer install`
 

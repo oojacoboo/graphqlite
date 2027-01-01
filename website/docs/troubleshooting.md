@@ -21,6 +21,12 @@ A request only builds the queries, mutations, subscriptions and types it uses. C
 or in your deployment to find such an error early (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 
+**Error: Class "X" was returned for GraphQL interface "Y" but has no GraphQL type.**
+
+Another class that implements the interface has a `#[Type]` attribute, so each class returned for it needs one (see
+[Interfaces without an explicit implementing type](inheritance-interfaces.mdx#interfaces-without-an-explicit-implementing-type)).
+
+
 **Error: Cached type in registry is not the type returned by type mapper.**
 
 **Schema must contain unique named types but contains multiple types named "X".**
@@ -31,8 +37,8 @@ every subsequent request on that worker is fine.
 
 In a long-lived runtime the in-memory `TypeRegistry` and type caches persist across requests, which is exactly what makes
 them fast. But the *first* schema build is expensive and does real filesystem I/O (class discovery, PSR-16 file-cache
-reads, docblock/annotation reading). Under coroutine concurrency — for example a client firing two introspection queries
-at once, or simply two concurrent first requests — the runtime can yield between a type cache **miss** check and the
+reads, docblock/attribute reading). Under coroutine concurrency, for example a client firing two introspection queries
+at once, or simply two concurrent first requests, the runtime can yield between a type cache **miss** check and the
 subsequent cache **write**. Two builders then construct duplicate type instances for the same GraphQL type name: the
 first error is GraphQLite's `RecursiveTypeMapper` tripping its identity invariant, and the second is webonyx/graphql-php
 rejecting the duplicate named types when assembling the schema.

@@ -6,30 +6,23 @@ namespace TheCodingMachine\GraphQLite\Tests\Directives;
 
 use PHPUnit\Framework\TestCase;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 
 final class DirectiveDefinitionTest extends TestCase
 {
     public function testStoresProvidedFields(): void
     {
-        $definition = new DirectiveDefinition(
-            name: 'audit',
-            locations: [DirectiveLocation::FIELD_DEFINITION, DirectiveLocation::INPUT_FIELD_DEFINITION],
-            description: 'Audit log marker',
-        );
+        $definition = new DirectiveDefinition('audit', 'Audit log marker', true);
 
         $this->assertSame('audit', $definition->name);
-        $this->assertSame([DirectiveLocation::FIELD_DEFINITION, DirectiveLocation::INPUT_FIELD_DEFINITION], $definition->locations);
         $this->assertSame('Audit log marker', $definition->description);
+        $this->assertTrue($definition->builtIn);
     }
 
-    public function testDefaultsDescriptionToNull(): void
+    public function testDefaults(): void
     {
-        $definition = new DirectiveDefinition(
-            name: 'noop',
-            locations: [DirectiveLocation::OBJECT],
-        );
+        $definition = new DirectiveDefinition(name: 'noop');
 
         $this->assertNull($definition->description);
+        $this->assertFalse($definition->builtIn);
     }
 }

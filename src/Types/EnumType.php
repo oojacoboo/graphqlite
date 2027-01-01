@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Types;
 
 use BackedEnum;
+use GraphQL\Error\SerializationError;
 use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Type\Definition\EnumType as BaseEnumType;
+use GraphQL\Type\Definition\EnumValueDefinition;
 use InvalidArgumentException;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use UnitEnum;
 
 use function assert;
 use function is_string;
+use function spl_object_id;
+use function sprintf;
 
 /**
  * An extension of the EnumType to support native enums.
@@ -22,6 +26,9 @@ use function is_string;
  */
 class EnumType extends BaseEnumType
 {
+    /** @var array<int, EnumValueDefinition>|null By the object id of the case; null until one is asked for */
+    private array|null $exposedValues = null;
+
     /**
      * @param list<ExposedEnumCase> $cases The enum cases that participate in the schema, each
      *     paired with its resolved metadata.
@@ -37,7 +44,7 @@ class EnumType extends BaseEnumType
     ) {
         $typeValues = [];
         foreach ($cases as $exposed) {
-            $key = $this->serialize($exposed->case);
+            $key = $this->nameOf($exposed->case);
             $typeValues[$key] = [
                 'name' => $key,
                 'value' => $exposed->case,
@@ -62,20 +69,63 @@ class EnumType extends BaseEnumType
 
     // phpcs:disable SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint
 
-    /** @param mixed $value */
+    /**
+     * The name in the schema of an exposed case
+     *
+     * @param mixed $value
+     *
+     * @throws SerializationError if the case is not in the schema.
+     */
     public function serialize($value): string
     {
         if (! $value instanceof UnitEnum) {
             throw new InvalidArgumentException('Expected a UnitEnum instance');
         }
 
-        if (! $this->useValues) {
-            return $value->name;
+        return $this->getExposedValues()[spl_object_id($value)]->name ?? throw new SerializationError(sprintf(
+            'Cannot serialize %s::%s: the enum type "%s" does not expose this case. Add #[EnumValue] to it to expose it.',
+            $value::class,
+            $value->name,
+            $this->name,
+        ));
+    }
+
+    /** Whether the case is in the schema */
+    public function exposes(UnitEnum $case): bool
+    {
+        return isset($this->getExposedValues()[spl_object_id($case)]);
+    }
+
+    /**
+     * Read from the values of the type rather than in the constructor, because a directive may change them
+     *
+     * @return array<int, EnumValueDefinition>
+     */
+    private function getExposedValues(): array
+    {
+        if ($this->exposedValues === null) {
+            $this->exposedValues = [];
+            foreach ($this->getValues() as $definition) {
+                if (! $definition->value instanceof UnitEnum) {
+                    continue;
+                }
+
+                $this->exposedValues[spl_object_id($definition->value)] = $definition;
+            }
         }
 
-        assert($value instanceof BackedEnum);
-        assert(is_string($value->value));
+        return $this->exposedValues;
+    }
 
-        return $value->value;
+    private function nameOf(UnitEnum $case): string
+    {
+        if (! $this->useValues) {
+            return $case->name;
+        }
+
+        assert($case instanceof BackedEnum);
+        assert(is_string($case->value));
+
+        return $case->value;
     }
 }

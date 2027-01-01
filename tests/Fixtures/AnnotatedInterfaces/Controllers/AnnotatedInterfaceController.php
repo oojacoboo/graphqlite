@@ -4,9 +4,11 @@
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Controllers;
 
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\BazInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassA;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassB;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassC;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\ClassD;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\FooInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types\NotAnnotatedQux;
@@ -21,6 +23,13 @@ class AnnotatedInterfaceController
         return new ClassA();
     }
 
+    /** @return ClassA[] A class without a type of its own between two that have one */
+    #[Query]
+    public function getHierarchy(): array
+    {
+        return [new ClassA(), new ClassB(), new ClassC(), new ClassD()];
+    }
+
     #[Query]
     public function getFoo(): FooInterface
     {
@@ -28,7 +37,7 @@ class AnnotatedInterfaceController
     }
 
     /**
-     * @Query() Unsupported: annotating an interface that has no @Type annotation.
+     * @Query() Unsupported: annotating an interface that has no #[Type] attribute.
      */
     /*public function getBaz(): BazInterface
     {

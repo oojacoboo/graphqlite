@@ -8,12 +8,11 @@ use ArrayObject;
 use DateTimeImmutable;
 use DateTimeInterface;
 use RuntimeException;
-use TheCodingMachine\GraphQLite\Annotations\HideIfUnauthorized;
-use TheCodingMachine\GraphQLite\Annotations\Logged;
-use TheCodingMachine\GraphQLite\Annotations\Mutation;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Right;
-use TheCodingMachine\GraphQLite\Annotations\Subscription;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Mutation;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Subscription;
 use TheCodingMachine\GraphQLite\Types\ID;
 
 class TestController
@@ -44,7 +43,6 @@ class TestController
     }
 
     #[Query]
-    #[HideIfUnauthorized]
     #[Logged]
     public function testLogged(): TestObject
     {
@@ -53,7 +51,6 @@ class TestController
 
     #[Query]
     #[Right(name: 'CAN_FOO')]
-    #[HideIfUnauthorized]
     public function testRight(): TestObject
     {
         return new TestObject('foo');

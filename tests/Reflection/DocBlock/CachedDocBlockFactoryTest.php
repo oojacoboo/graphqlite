@@ -7,8 +7,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Cache\FilesSnapshot;
-use TheCodingMachine\GraphQLite\Cache\SnapshotClassBoundCache;
+use TheCodingMachine\GraphQLite\Cache\ClassBoundCache;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\CachedDocBlockFactory;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\PhpDocumentorDocBlockFactory;
@@ -22,7 +21,7 @@ class CachedDocBlockFactoryTest extends TestCase
         // Second arg false so the adapter stores by reference and returns the same instance for
         $arrayCache = new Psr16Cache(new ArrayAdapter(0, false));
         $cachedDocBlockFactory = new CachedDocBlockFactory(
-            new SnapshotClassBoundCache($arrayCache, FilesSnapshot::alwaysUnchanged(...)),
+            new ClassBoundCache($arrayCache, null),
             PhpDocumentorDocBlockFactory::default(),
         );
 
@@ -34,7 +33,7 @@ class CachedDocBlockFactoryTest extends TestCase
         $this->assertSame($docBlock2, $docBlock);
 
         $newCachedDocBlockFactory = new CachedDocBlockFactory(
-            new SnapshotClassBoundCache($arrayCache, FilesSnapshot::alwaysUnchanged(...)),
+            new ClassBoundCache($arrayCache, null),
             PhpDocumentorDocBlockFactory::default(),
         );
         $docBlock3 = $newCachedDocBlockFactory->create($refMethod);
@@ -47,7 +46,7 @@ class CachedDocBlockFactoryTest extends TestCase
         // assertSame. Passed positionally, not named: symfony/cache renamed it storeSerialized -> deepClone.
         $arrayCache = new Psr16Cache(new ArrayAdapter(0, false));
         $cachedDocBlockFactory = new CachedDocBlockFactory(
-            new SnapshotClassBoundCache($arrayCache, FilesSnapshot::alwaysUnchanged(...)),
+            new ClassBoundCache($arrayCache, null),
             PhpDocumentorDocBlockFactory::default(),
         );
 
@@ -59,7 +58,7 @@ class CachedDocBlockFactoryTest extends TestCase
         $this->assertSame($docBlock2, $docBlock);
 
         $newCachedDocBlockFactory = new CachedDocBlockFactory(
-            new SnapshotClassBoundCache($arrayCache, FilesSnapshot::alwaysUnchanged(...)),
+            new ClassBoundCache($arrayCache, null),
             PhpDocumentorDocBlockFactory::default(),
         );
         $docBlock3 = $newCachedDocBlockFactory->createContext($refMethod);

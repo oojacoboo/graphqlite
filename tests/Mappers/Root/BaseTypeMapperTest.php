@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 
@@ -83,6 +84,13 @@ class BaseTypeMapperTest extends AbstractQueryProvider
             $this->assertInstanceOf(WrappingType::class, $itemType);
             $this->assertInstanceOf($expectedWrappedItemType, $itemType->getWrappedType());
         }
+    }
+
+    public function testGenericIterableWithUnmappableItems(): void
+    {
+        $this->expectException(CannotMapTypeException::class);
+        $this->expectExceptionMessage(\sprintf("don't know how to handle type \%s&\%s", TestObject::class, TestObject2::class));
+        $this->getRootTypeMapper()->toGraphQLOutputType(self::resolveType(\sprintf('\ArrayObject<int, %s&%s>', TestObject::class, TestObject2::class)), null, new ReflectionMethod(__CLASS__, 'testGenericIterableWithUnmappableItems'), new DocBlock());
     }
 
     /**

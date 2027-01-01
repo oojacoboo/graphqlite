@@ -23,7 +23,6 @@ final class ResolvedDirectiveArgument
         public readonly InputType&Type $type,
         public readonly bool $hasDefaultValue,
         public readonly mixed $defaultValue,
-        public readonly string|null $description = null,
     ) {
     }
 }

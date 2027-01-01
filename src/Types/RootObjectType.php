@@ -26,7 +26,7 @@ use function in_array;
 final class RootObjectType extends ObjectType
 {
     /** Resolved by webonyx itself, but still looked up here by its validation rules. */
-    private const META_FIELDS = [
+    private const array META_FIELDS = [
         Introspection::SCHEMA_FIELD_NAME,
         Introspection::TYPE_FIELD_NAME,
         Introspection::TYPE_NAME_FIELD_NAME,
@@ -40,7 +40,7 @@ final class RootObjectType extends ObjectType
 
     /**
      * @param ObjectConfig $config
-     * @param Closure(string): (FieldDefinition|null) $findField Returns null when only the complete list can tell.
+     * @param Closure(string): (FieldDefinition|null) $findField Its null is checked against the complete list.
      */
     public function __construct(array $config, private readonly Closure $findField)
     {

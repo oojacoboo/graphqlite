@@ -25,7 +25,7 @@ use function is_string;
  * the message rather than inside a resolver.
  *
  * A non-static method named by the array form is resolved through the container, which is the
- * behavior {@see Annotations\Prefetch} has always had. First-class callable syntax cannot express
+ * behavior {@see Attributes\Prefetch} has always had. First-class callable syntax cannot express
  * that form, so the array form is not a compatibility shim for older PHP: it is the only syntax
  * that can name a container-resolved method, and it stays.
  */

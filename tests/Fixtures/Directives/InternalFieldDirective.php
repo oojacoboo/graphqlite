@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 /** No-arg, non-repeatable marker; specimen for the no-args resolver path. */
@@ -17,7 +16,6 @@ final class InternalFieldDirective implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'internal',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
         );
     }
 }

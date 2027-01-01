@@ -57,7 +57,7 @@ class Psr15GraphQLMiddlewareBuilder
         $this->config->setErrorFormatter([WebonyxErrorHandler::class, 'errorFormatter']);
         /** @phpstan-ignore argument.type */
         $this->config->setErrorsHandler([WebonyxErrorHandler::class, 'errorHandler']);
-        $this->config->setContext(new Context());
+        $this->config->setContext(static fn (): Context => new Context());
         $this->config->setPersistedQueryLoader(new NotSupportedPersistedQueryLoader());
         $this->httpCodeDecider = new HttpCodeDecider();
     }

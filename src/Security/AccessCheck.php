@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Security;
+
+use Closure;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\ExpressionLanguage\SyntaxError;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
+use TheCodingMachine\GraphQLite\Attributes\Logged;
+use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Attributes\Security;
+use TheCodingMachine\GraphQLite\CallableResolver;
+use TheCodingMachine\GraphQLite\InputFieldDescriptor;
+use TheCodingMachine\GraphQLite\Middlewares\BadExpressionInSecurityException;
+use TheCodingMachine\GraphQLite\Middlewares\MissingAuthorizationException;
+use TheCodingMachine\GraphQLite\Middlewares\NonBooleanSecurityResultException;
+use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
+use Throwable;
+
+use function array_combine;
+use function array_keys;
+use function array_map;
+use function is_bool;
+
+/**
+ * Decides whether the caller may use a field, from its #[Logged], #[Right] and #[Security] attributes
+ *
+ * @internal
+ */
+final class AccessCheck
+{
+    /** What {@see getVariables()} adds to the arguments; building it to find the names would ask for the user too early */
+    private const array VARIABLE_NAMES = ['user', 'this', 'authorizationService', 'authenticationService'];
+
+    public function __construct(
+        private readonly ExpressionLanguage $language,
+        private readonly AuthenticationServiceInterface $authenticationService,
+        private readonly AuthorizationServiceInterface $authorizationService,
+        private readonly CallableResolver $callableResolver,
+    ) {
+    }
+
+    /**
+     * The first Logged or Right that refuses, which takes none of the field's arguments to know
+     *
+     * @param list<Right> $rights
+     */
+    public function findCallerRefusal(Logged|null $logged, array $rights): Logged|Right|null
+    {
+        if ($logged !== null && ! $this->authenticationService->isLogged()) {
+            return $logged;
+        }
+
+        foreach ($rights as $right) {
+            if (! $this->authorizationService->isAllowed($right->getName())) {
+                return $right;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The first Security that refuses, which can read the field's arguments
+     *
+     * @param non-empty-list<Security> $securities
+     *
+     * @return Closure(object|null $source, array<int|string, mixed> $arguments): (Security|null)
+     *
+     * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
+     */
+    public function forArguments(array $securities, QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    {
+        $rules = array_map(fn (Security $security): Closure|null => $this->prepare($security, $descriptor), $securities);
+        // Kept for as long as the field, and its attributes are not read again
+        $descriptor = $descriptor->withAttributes(new AttributeBag());
+
+        return function (object|null $source, array $arguments) use ($securities, $rules, $descriptor): Security|null {
+            $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
+            $namedArguments = self::nameArguments($descriptor, $arguments);
+            foreach ($securities as $position => $security) {
+                $rule = $rules[$position];
+                $isAllowed = $rule !== null
+                    ? $this->askRule($security, $rule, $descriptor, $executionSource, $namedArguments)
+                    : $this->evaluate($security, $descriptor, $executionSource, $namedArguments);
+                if (! $isAllowed) {
+                    return $security;
+                }
+            }
+
+            return null;
+        };
+    }
+
+    /** 401 for Logged, 403 for Right, the attribute's or the rule's own message and status for Security */
+    public function toException(Logged|Right|Security $refusal): MissingAuthorizationException
+    {
+        if ($refusal instanceof Logged) {
+            return MissingAuthorizationException::unauthorized();
+        }
+
+        if ($refusal instanceof Right) {
+            return MissingAuthorizationException::forbidden();
+        }
+
+        $rule = $refusal->getRule();
+        $message = ! $refusal->hasMessage() && $rule instanceof SecurityRuleMessageInterface
+            ? $rule->getRefusalMessage()
+            : $refusal->getMessage();
+
+        return new MissingAuthorizationException($message, $refusal->getStatusCode());
+    }
+
+    /** The rule as a closure, or null for an expression, which must parse */
+    private function prepare(Security $security, QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure|null
+    {
+        $rule = $security->getRule();
+        if ($rule !== null) {
+            return $this->callableResolver->resolve($rule)[0];
+        }
+
+        $this->lint($security->getExpression(), $descriptor);
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $arguments */
+    private function askRule(
+        Security $security,
+        Closure $rule,
+        QueryFieldDescriptor|InputFieldDescriptor $descriptor,
+        object|null $source,
+        array $arguments,
+    ): bool
+    {
+        $isAllowed = $rule(new SecurityRuleContext(
+            $this->authenticationService->getUser(),
+            $source,
+            $arguments,
+            $this->authenticationService,
+            $this->authorizationService,
+        ));
+
+        return is_bool($isAllowed)
+            ? $isAllowed
+            : throw NonBooleanSecurityResultException::fromRule($security->getRule(), $descriptor, $isAllowed);
+    }
+
+    /** @param array<string, mixed> $arguments */
+    private function evaluate(
+        Security $security,
+        QueryFieldDescriptor|InputFieldDescriptor $descriptor,
+        object|null $source,
+        array $arguments,
+    ): bool
+    {
+        $expression = $security->getExpression();
+
+        try {
+            $isAllowed = $this->language->evaluate($expression, $this->getVariables($source, $arguments));
+        } catch (Throwable $e) {
+            throw BadExpressionInSecurityException::wrapException($e, $descriptor);
+        }
+
+        return is_bool($isAllowed)
+            ? $isAllowed
+            : throw NonBooleanSecurityResultException::fromExpression($expression, $descriptor, $isAllowed);
+    }
+
+    /** Parses the expression while the schema is built, so that a mistake in it does not wait for a request */
+    private function lint(string $expression, QueryFieldDescriptor|InputFieldDescriptor $descriptor): void
+    {
+        // A clone, because an ExpressionLanguage that has parsed something refuses further functions.
+        $linter = clone $this->language;
+
+        try {
+            // lint() only exists from Symfony 6.1 on
+            $linter->parse($expression, [...self::VARIABLE_NAMES, ...array_keys($descriptor->getParameters())]);
+        } catch (SyntaxError $e) {
+            throw BadExpressionInSecurityException::fromSyntaxError($e, $descriptor, $expression);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     *
+     * @return array<string, mixed>
+     */
+    private function getVariables(object|null $source, array $arguments): array
+    {
+        // The real user and "this" win over arguments of the same name
+        return [
+            'user' => $this->authenticationService->getUser(),
+            'this' => $source,
+            'authorizationService' => $this->authorizationService, // Read by is_granted()
+            'authenticationService' => $this->authenticationService, // Read by is_logged()
+        ] + $arguments;
+    }
+
+    /**
+     * @param array<int|string, mixed> $arguments
+     *
+     * @return array<string, mixed>
+     */
+    private static function nameArguments(QueryFieldDescriptor|InputFieldDescriptor $descriptor, array $arguments): array
+    {
+        $names = array_keys($descriptor->getParameters());
+
+        return $names === [] ? [] : array_combine($names, $arguments);
+    }
+}

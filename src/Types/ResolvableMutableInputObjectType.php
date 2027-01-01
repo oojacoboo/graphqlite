@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Types;
 
-use GraphQL\Error\ClientAware;
-use GraphQL\Language\AST\InputObjectTypeDefinitionNode;
-use GraphQL\Language\AST\InputObjectTypeExtensionNode;
+use Closure;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use ReflectionException;
 use ReflectionMethod;
-use TheCodingMachine\GraphQLite\Exceptions\GraphQLAggregateException;
 use TheCodingMachine\GraphQLite\FieldsBuilder;
 use TheCodingMachine\GraphQLite\InputTypeGenerator;
 use TheCodingMachine\GraphQLite\InputTypeUtils;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
+use TheCodingMachine\GraphQLite\ResolveUtils;
 
 use function assert;
 use function count;
@@ -30,25 +28,28 @@ use function is_callable;
  */
 class ResolvableMutableInputObjectType extends MutableInputObjectType implements ResolvableMutableInputInterface
 {
-    /** @var callable&array{object|string, string} */
-    private $resolve;
-    /** @var ParameterInterface[]|null */
+    /**
+     * @var callable-array&array{object|class-string, string}
+     * @psalm-var callable-array{0: object|class-string, 1: string}
+     */
+    private array $resolve;
+    /** @var array<string, ParameterInterface>|null */
     private array|null $parameters = null;
     /**
      * The list of decorator callables to be applied.
      *
-     * @var array<int, callable&array<int, object|string>>
+     * @var array<int, callable>
      */
     private array $decorators = [];
     /**
      * The list of decorator parameters to be applied.
      * The key matches the key of $this->decorators
      *
-     * @var array<int, ParameterInterface[]>
+     * @var array<int, array<string, ParameterInterface>>
      */
     private array $decoratorsParameters = [];
 
-    /** @param array{name?: string|null, description?: string|null, parseValue?: callable(array<string, mixed>): mixed, astNode?: InputObjectTypeDefinitionNode|null, extensionASTNodes?: array<int, InputObjectTypeExtensionNode>|null} $additionalConfig */
+    /** @param object|class-string $factory */
     public function __construct(
         string $name,
         private FieldsBuilder $fieldsBuilder,
@@ -56,7 +57,6 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         string $methodName,
         string|null $description,
         private bool $canBeInstantiatedWithoutParameters,
-        array $additionalConfig = [],
     ) {
         $resolve = [$factory, $methodName];
         assert(is_callable($resolve));
@@ -79,13 +79,11 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
             $config['description'] = $description;
         }
 
-        $config += $additionalConfig;
-
         parent::__construct($config);
     }
 
     /**
-     * @return ParameterInterface[]
+     * @return array<string, ParameterInterface>
      *
      * @throws ReflectionException
      */
@@ -99,11 +97,13 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         return $this->parameters;
     }
 
-    /** @return ParameterInterface[] */
+    /** @return array<string, ParameterInterface> */
     private function getParametersForDecorator(int $key): array
     {
         if (! isset($this->decoratorsParameters[$key])) {
-            $method = new ReflectionMethod($this->decorators[$key][0], $this->decorators[$key][1]);
+            /** @var array{object|class-string, string} $decorator */
+            $decorator = $this->decorators[$key];
+            $method = new ReflectionMethod($decorator[0], $decorator[1]);
             $this->decoratorsParameters[$key] = $this->fieldsBuilder->getParametersForDecorator($method);
         }
 
@@ -113,42 +113,28 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     /** @param array<string, mixed> $args */
     public function resolve(object|null $source, array $args, mixed $context, ResolveInfo $resolveInfo): object
     {
-        $parameters = $this->getParameters();
+        $this->assertOneOf($args);
 
-        $toPassArgs = [];
-
-        $exceptions = [];
-        foreach ($parameters as $parameter) {
-            try {
-                $toPassArgs[] = $parameter->resolve($source, $args, $context, $resolveInfo);
-            } catch (MissingArgumentException $e) {
-                throw MissingArgumentException::wrapWithFactoryContext($e, $this->name, $this->resolve);
-            } catch (ClientAware $e) {
-                $exceptions[] = $e;
-            }
-        }
-        GraphQLAggregateException::throwExceptions($exceptions);
-
-        $resolve = $this->resolve;
-
-        $object = $resolve(...$toPassArgs);
+        $toPassArgs = ResolveUtils::resolveParameters(
+            $this->getParameters(),
+            $source,
+            $args,
+            $context,
+            $resolveInfo,
+            fn (MissingArgumentException $e) => MissingArgumentException::wrapWithFactoryContext($e, $this->name, $this->resolve),
+        );
+        $object = ($this->resolve)(...$toPassArgs);
 
         foreach ($this->decorators as $key => $decorator) {
-            $decoratorParameters = $this->getParametersForDecorator($key);
-
-            $toPassArgs = [$object];
-            foreach ($decoratorParameters as $parameter) {
-                try {
-                    $toPassArgs[] = $parameter->resolve($source, $args, $context, $resolveInfo);
-                } catch (MissingArgumentException $e) {
-                    throw MissingArgumentException::wrapWithDecoratorContext($e, $this->name, $decorator);
-                } catch (ClientAware $e) {
-                    $exceptions[] = $e;
-                }
-            }
-            GraphQLAggregateException::throwExceptions($exceptions);
-
-            $object = $decorator(...$toPassArgs);
+            $toPassArgs = ResolveUtils::resolveParameters(
+                $this->getParametersForDecorator($key),
+                $source,
+                $args,
+                $context,
+                $resolveInfo,
+                fn (MissingArgumentException $e) => MissingArgumentException::wrapWithDecoratorContext($e, $this->name, $decorator),
+            );
+            $object = $decorator($object, ...$toPassArgs);
         }
 
         return $object;
@@ -175,6 +161,24 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
         }
 
         $this->canBeInstantiatedWithoutParameters = false;
+    }
+
+    /**
+     * Returns what drops the decorators added after this call as well
+     *
+     * @internal
+     */
+    public function savepoint(): Closure
+    {
+        $dropFields = parent::savepoint();
+        $decorators = $this->decorators;
+        $canBeInstantiated = $this->canBeInstantiatedWithoutParameters;
+
+        return function () use ($dropFields, $decorators, $canBeInstantiated): void {
+            $dropFields();
+            $this->decorators = $decorators;
+            $this->canBeInstantiatedWithoutParameters = $canBeInstantiated;
+        };
     }
 
     public function isInstantiableWithoutParameters(): bool

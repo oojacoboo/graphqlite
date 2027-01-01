@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Inputs;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\SanitizedDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\VersionedDirective;
 

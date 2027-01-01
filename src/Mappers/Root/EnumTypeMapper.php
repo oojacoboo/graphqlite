@@ -12,20 +12,27 @@ use GraphQL\Type\Definition\Type as GraphQLType;
 use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use phpDocumentor\Reflection\Types\Object_;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionEnum;
+use ReflectionEnumUnitCase;
 use ReflectionMethod;
 use ReflectionProperty;
-use TheCodingMachine\GraphQLite\AnnotationReader;
-use TheCodingMachine\GraphQLite\Annotations\Type as TypeAnnotation;
+use TheCodingMachine\GraphQLite\AttributeReader;
+use TheCodingMachine\GraphQLite\Attributes\EnumValue;
+use TheCodingMachine\GraphQLite\Attributes\Type as TypeAttribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveAstBuilder;
 use TheCodingMachine\GraphQLite\Directives\DirectiveRegistry;
+use TheCodingMachine\GraphQLite\Directives\EnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\EnumValueDirective;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 use TheCodingMachine\GraphQLite\Discovery\Cache\ClassFinderComputedCache;
 use TheCodingMachine\GraphQLite\Discovery\ClassFinder;
+use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 use TheCodingMachine\GraphQLite\Reflection\DocBlock\DocBlockFactory;
 use TheCodingMachine\GraphQLite\Types\EnumType;
 use TheCodingMachine\GraphQLite\Types\ExposedEnumCase;
@@ -33,37 +40,31 @@ use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 use UnitEnum;
 
 use function array_filter;
-use function array_merge;
-use function array_values;
 use function assert;
+use function count;
 use function enum_exists;
+use function in_array;
 use function ltrim;
-use function sprintf;
-use function trigger_error;
 
-use const E_USER_DEPRECATED;
-
-/**
- * Maps an enum class to a GraphQL type (only available in PHP>=8.1)
- */
+/** Maps an enum class to a GraphQL type */
 class EnumTypeMapper implements RootTypeMapperInterface
 {
     /** @var array<class-string<UnitEnum>, EnumType> */
     private array $cacheByClass = [];
     /** @var array<string, EnumType> */
     private array $cacheByName = [];
-    /** @var array<string, class-string<UnitEnum>> */
-    private array $nameToClassMapping;
+    /** @var array<string, non-empty-list<enum-string>>|null */
+    private array|null $nameToClassMapping = null;
 
+    /** Built by {@see \TheCodingMachine\GraphQLite\SchemaFactory}. */
     public function __construct(
         private readonly RootTypeMapperInterface $next,
-        private readonly AnnotationReader $annotationReader,
         private readonly DocBlockFactory $docBlockFactory,
         private readonly ClassFinder $classFinder,
         private readonly ClassFinderComputedCache $classFinderComputedCache,
-        private readonly DescriptionResolver $descriptionResolver = new DescriptionResolver(true),
-        private readonly DirectiveRegistry|null $directiveRegistry = null,
-        private readonly DirectiveAstBuilder|null $directiveAstBuilder = null,
+        private readonly DescriptionResolver $descriptionResolver,
+        private readonly DirectiveRegistry $directiveRegistry,
+        private readonly DirectiveAstBuilder $directiveAstBuilder,
     ) {
     }
 
@@ -127,80 +128,38 @@ class EnumTypeMapper implements RootTypeMapperInterface
 
         $reflectionEnum = new ReflectionEnum($enumClass);
 
-        $typeAnnotation = $this->annotationReader->getTypeAnnotation($reflectionEnum);
-        $typeName = $typeAnnotation?->getName() ?? $reflectionEnum->getShortName();
+        $typeAttribute = AttributeReader::first($reflectionEnum, TypeAttribute::class);
+        $typeName = $typeAttribute?->getName() ?? $reflectionEnum->getShortName();
 
         // Expose values instead of names if specifically configured to and if enum is string-backed
-        $useValues = $typeAnnotation !== null
-            && $typeAnnotation instanceof TypeAnnotation
-            && $typeAnnotation->useEnumValues()
+        $useValues = $typeAttribute !== null
+            && $typeAttribute->useEnumValues()
             && $reflectionEnum->isBacked()
             && (string) $reflectionEnum->getBackingType() === 'string';
 
-        $explicitEnumDescription = $typeAnnotation instanceof TypeAnnotation
-            ? $typeAnnotation->getDescription()
-            : null;
-
         $enumDescription = $this->descriptionResolver->resolve(
-            $explicitEnumDescription,
+            $typeAttribute?->getDescription(),
             $this->descriptionResolver->isDocblockFallbackEnabled()
                 ? ($this->docBlockFactory->create($reflectionEnum)->getSummary() ?: null)
                 : null,
         );
-
-        // Single pass: build an ExposedEnumCase for every case, resolving its metadata, and bucket
-        // it by whether it carries #[EnumValue]. The moment any case is annotated the enum is in
-        // opt-in mode and only the annotated bucket is exposed; otherwise every case is exposed.
-        // Each case is bucketed with its directives, applied once the exposed bucket is known.
-        /** @var list<array{ExposedEnumCase, list<EnumValueDirective>}> $annotatedCases */
-        $annotatedCases = [];
-        /** @var list<array{ExposedEnumCase, list<EnumValueDirective>}> $unannotatedCases */
-        $unannotatedCases = [];
-
-        foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
-            $attribute = $this->annotationReader->getEnumValueAnnotation($reflectionEnumCase);
-            $docBlock = $this->docBlockFactory->create($reflectionEnumCase);
-
-            $description = $this->descriptionResolver->resolve(
-                $attribute?->description,
-                $docBlock->getSummary() ?: null,
-            );
-
-            $deprecationReason = null;
-            $explicitDeprecation = $attribute?->deprecationReason;
-            if ($explicitDeprecation !== null) {
-                // Explicit `deprecationReason` always wins; an empty string deliberately clears
-                // any @deprecated tag on the case docblock the same way an empty description
-                // blocks the docblock fallback.
-                if ($explicitDeprecation !== '') {
-                    $deprecationReason = $explicitDeprecation;
-                }
-            } else {
-                $deprecation = $docBlock->getTagsByName('deprecated')[0] ?? null;
-                if ($deprecation) {
-                    $deprecationReason = (string) $deprecation;
-                }
-            }
-
-            $exposedCase = new ExposedEnumCase($reflectionEnumCase->getValue(), $description, $deprecationReason);
-
-            // Read for a hidden case too, so a directive misplaced on one is still refused.
-            $valueDirectives = $this->directiveRegistry?->enumValueDirectives($reflectionEnumCase) ?? [];
-
-            if ($attribute !== null) {
-                $annotatedCases[] = [$exposedCase, $valueDirectives];
-            } else {
-                $unannotatedCases[] = [$exposedCase, $valueDirectives];
-            }
-        }
 
         /** @var list<ExposedEnumCase> $exposedCases */
         $exposedCases = [];
         /** @var array<string, list<DirectiveNode>> $valueDirectiveNodes */
         $valueDirectiveNodes = [];
 
-        // A hidden case's directives are never applied: its hooks don't run and it gets no AST node.
-        foreach ($annotatedCases !== [] ? $annotatedCases : $unannotatedCases as [$exposedCase, $valueDirectives]) {
+        foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
+            // Read for a hidden case too, so a directive misplaced on one is still refused.
+            $valueDirectives = $this->directiveRegistry->directivesOn($reflectionEnumCase, EnumValueDirective::class);
+
+            // Without #[EnumValue] the case is hidden: its directives' hooks don't run and it gets no AST node.
+            $attribute = AttributeReader::first($reflectionEnumCase, EnumValue::class);
+            if ($attribute === null) {
+                continue;
+            }
+
+            $exposedCase = $this->createExposedCase($reflectionEnumCase, $attribute);
             $caseName = $exposedCase->case->name;
 
             foreach ($valueDirectives as $directive) {
@@ -218,20 +177,20 @@ class EnumTypeMapper implements RootTypeMapperInterface
                 }
                 $exposedCase = $result;
             }
-            if ($valueDirectives !== [] && $this->directiveAstBuilder !== null) {
+            if ($valueDirectives !== []) {
                 $valueDirectiveNodes[$caseName] = $this->directiveAstBuilder->buildDirectiveNodes($valueDirectives);
             }
 
             $exposedCases[] = $exposedCase;
         }
 
-        if ($annotatedCases === []) {
-            $this->warnEnumHasNoEnumValueAttribute($enumClass);
+        if ($exposedCases === []) {
+            throw CannotMapTypeException::createForEnumWithoutValues($enumClass);
         }
 
         $type = new EnumType($exposedCases, $typeName, $enumDescription, $useValues, $valueDirectiveNodes);
 
-        $typeDirectives = $this->directiveRegistry?->enumTypeDirectives($reflectionEnum) ?? [];
+        $typeDirectives = $this->directiveRegistry->directivesOn($reflectionEnum, EnumTypeDirective::class);
         foreach ($typeDirectives as $directive) {
             if (! $directive instanceof BehavioralEnumTypeDirective) {
                 continue;
@@ -242,7 +201,7 @@ class EnumTypeMapper implements RootTypeMapperInterface
                 throw InvalidDirectiveException::renamedEnumType($directive::class, $typeName, $type->name);
             }
         }
-        if ($typeDirectives !== [] && $this->directiveAstBuilder !== null) {
+        if ($typeDirectives !== []) {
             $type->astNode = DirectiveAstBuilder::buildEnumTypeDefinitionNode(
                 $type->name,
                 $this->directiveAstBuilder->buildDirectiveNodes($typeDirectives),
@@ -252,41 +211,28 @@ class EnumTypeMapper implements RootTypeMapperInterface
         return $this->cacheByName[$type->name] = $this->cacheByClass[$enumClass] = $type;
     }
 
-    /**
-     * Emits a deprecation notice when a GraphQL-mapped enum declares zero {@see EnumValue}
-     * attributes across its cases — the signal that the developer has not yet engaged with the
-     * per-case opt-in model.
-     *
-     * `#[EnumValue]` is now the per-case exposure toggle. As soon as an enum carries the attribute
-     * on at least one case it enters opt-in mode: only the annotated cases are exposed and every
-     * unannotated case is hidden from the schema (mirroring `#[Field]`'s opt-in model on classes).
-     * A fully-unannotated enum stays in legacy mode — every case is still exposed — and this notice
-     * fires to flag that the enum has not opted in, so a future major release that makes the
-     * attribute mandatory would otherwise hide all of its cases.
-     *
-     * Partial annotation is deliberately silent: leaving a case unannotated is now the supported
-     * mechanism for keeping it out of the public schema, so it must not itself produce an advisory.
-     *
-     * @param class-string<UnitEnum> $enumClass
-     */
-    private function warnEnumHasNoEnumValueAttribute(string $enumClass): void
+    private function createExposedCase(ReflectionEnumUnitCase $reflectionEnumCase, EnumValue $attribute): ExposedEnumCase
     {
-        trigger_error(
-            sprintf(
-                'Enum "%s" is mapped to a GraphQL enum type but declares no #[EnumValue] attributes on any case. '
-                . 'Every case is exposed in legacy mode; adding #[EnumValue] to any case switches the enum to opt-in mode, where only annotated cases are exposed and unannotated ones are hidden (mirroring #[Field]\'s opt-in model on classes). '
-                . 'Add #[EnumValue] to every case you want exposed. Omit it only from cases you want hidden from the public schema.',
-                $enumClass,
-            ),
-            E_USER_DEPRECATED,
-        );
+        $docBlock = $this->docBlockFactory->create($reflectionEnumCase);
+
+        $description = $this->descriptionResolver->resolve($attribute->description, $docBlock->getSummary() ?: null);
+
+        // An explicit reason wins over the @deprecated tag; an empty string deliberately clears the tag.
+        if ($attribute->deprecationReason !== null) {
+            $deprecationReason = $attribute->deprecationReason === '' ? null : $attribute->deprecationReason;
+        } else {
+            $deprecation = $docBlock->getTagsByName('deprecated')[0] ?? null;
+            $deprecationReason = $deprecation === null ? null : (string) $deprecation;
+        }
+
+        return new ExposedEnumCase($reflectionEnumCase->getValue(), $description, $deprecationReason);
     }
 
     private function getTypeName(ReflectionClass $reflectionClass): string
     {
-        $typeAnnotation = $this->annotationReader->getTypeAnnotation($reflectionClass);
+        $typeAttribute = AttributeReader::first($reflectionClass, TypeAttribute::class);
 
-        return $typeAnnotation?->getName() ?? $reflectionClass->getShortName();
+        return $typeAttribute?->getName() ?? $reflectionClass->getShortName();
     }
 
     /**
@@ -298,45 +244,95 @@ class EnumTypeMapper implements RootTypeMapperInterface
      */
     public function mapNameToType(string $typeName): NamedType&GraphQLType
     {
-        // This is a hack to make sure "$schema->assertValid()" returns true.
-        // The mapNameToType will fail if the mapByClassName method was not called before.
-        // This is actually not an issue in real life scenarios where enum types are never queried by type name.
+        // An enum that a field has already mapped answers first.
         if (isset($this->cacheByName[$typeName])) {
             return $this->cacheByName[$typeName];
         }
 
-        $nameToClassMapping = $this->getNameToClassMapping();
-        if (isset($this->nameToClassMapping[$typeName])) {
-            $className = $nameToClassMapping[$typeName];
-            $type = $this->mapByClassName($className);
-            assert($type !== null);
-            return $type;
+        $classNames = $this->getNameToClassMapping()[$typeName] ?? null;
+        if ($classNames === null) {
+            return $this->next->mapNameToType($typeName);
         }
 
-        return $this->next->mapNameToType($typeName);
+        if (count($classNames) > 1) {
+            throw TypeNotFoundException::createForMistake($typeName, DuplicateMappingException::createForTypeName($typeName, $classNames[0], $classNames[1]));
+        }
+
+        try {
+            $type = $this->mapByClassName($classNames[0]);
+        } catch (CannotMapTypeException | InvalidDirectiveException $e) {
+            throw TypeNotFoundException::createForMistake($typeName, $e);
+        }
+        assert($type !== null);
+
+        return $type;
     }
 
     /**
-     * Go through all classes in the defined namespaces and loads the cache.
+     * The enums of the defined namespaces that are declared for the schema, by GraphQL name.
      *
-     * @return array<string, class-string<UnitEnum>>
+     * A plain PHP enum, with no #[Type] and no case with #[EnumValue], is left out: it would answer for the type that
+     * has its name. Two enums under one name are both kept, and refused when that name is looked up.
+     *
+     * @return array<string, non-empty-list<enum-string>>
      */
     private function getNameToClassMapping(): array
     {
         $this->nameToClassMapping ??= $this->classFinderComputedCache->compute(
             $this->classFinder,
-            'enum_name_to_class',
+            'enum_name_to_classes',
             function (ReflectionClass $classReflection): array|null {
                 $className = $classReflection->getName();
-                if (! enum_exists($className)) {
+                if (! enum_exists($className) || ! self::isDeclaredForSchema(new ReflectionEnum($className))) {
                     return null;
                 }
 
                 return [$this->getTypeName($classReflection) => $className];
             },
-            static fn (array $entries) => array_merge(...array_values(array_filter($entries))),
+            static fn (array $entries): array => self::classesByName($entries),
         );
 
         return $this->nameToClassMapping;
+    }
+
+    /**
+     * @param array<string, array<string, enum-string>|null> $entries By file: the name and class of its enum
+     *
+     * @return array<string, non-empty-list<enum-string>>
+     */
+    private static function classesByName(array $entries): array
+    {
+        $classes = [];
+
+        foreach (array_filter($entries) as $entry) {
+            foreach ($entry as $typeName => $className) {
+                // In dev mode a class reached by two paths is found twice.
+                if (in_array($className, $classes[$typeName] ?? [], true)) {
+                    continue;
+                }
+
+                $classes[$typeName][] = $className;
+            }
+        }
+
+        return $classes;
+    }
+
+    private static function isDeclaredForSchema(ReflectionEnum $reflectionEnum): bool
+    {
+        AttributeReader::refuseOldNames($reflectionEnum);
+        // Only whether the attribute is there: building it here would let one broken enum stop every lookup by name.
+        if ($reflectionEnum->getAttributes(TypeAttribute::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
+            return true;
+        }
+
+        foreach ($reflectionEnum->getCases() as $reflectionEnumCase) {
+            AttributeReader::refuseOldNames($reflectionEnumCase);
+            if ($reflectionEnumCase->getAttributes(EnumValue::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

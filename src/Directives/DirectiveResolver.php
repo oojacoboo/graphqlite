@@ -11,9 +11,10 @@ use GraphQL\Type\Definition\Type;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 
-use function array_map;
+use function array_column;
 
 /**
  * Turns a validated directive class into the pieces the registry caches: its constructor arguments,
@@ -38,7 +39,7 @@ final class DirectiveResolver
         // Built-in directives are declared by webonyx, so there's no directive to register for them.
         $webonyxDirective = $definition->builtIn
             ? null
-            : self::buildWebonyxDirective($definition, $arguments, self::isRepeatable($reflection));
+            : self::buildWebonyxDirective($definition, DirectiveLocation::of($directiveClass), $arguments, self::isRepeatable($reflection));
 
         return new ResolvedDirective($definition, $arguments, $webonyxDirective);
     }
@@ -112,11 +113,14 @@ final class DirectiveResolver
     /** @param ReflectionClass<TypeSystemDirective> $reflection */
     private static function isRepeatable(ReflectionClass $reflection): bool
     {
-        return (DirectiveReflection::attributeFlags($reflection) & Attribute::IS_REPEATABLE) === Attribute::IS_REPEATABLE;
+        return ((AttributeReader::first($reflection, Attribute::class)->flags ?? 0) & Attribute::IS_REPEATABLE) !== 0;
     }
 
-    /** @param list<ResolvedDirectiveArgument> $arguments */
-    private static function buildWebonyxDirective(DirectiveDefinition $definition, array $arguments, bool $repeatable): WebonyxDirective
+    /**
+     * @param list<DirectiveLocation> $locations
+     * @param list<ResolvedDirectiveArgument> $arguments
+     */
+    private static function buildWebonyxDirective(DirectiveDefinition $definition, array $locations, array $arguments, bool $repeatable): WebonyxDirective
     {
         $argsConfig = [];
         foreach ($arguments as $argument) {
@@ -124,15 +128,12 @@ final class DirectiveResolver
             if ($argument->hasDefaultValue) {
                 $config['defaultValue'] = $argument->defaultValue;
             }
-            if ($argument->description !== null) {
-                $config['description'] = $argument->description;
-            }
             $argsConfig[$argument->name] = $config;
         }
 
         $config = [
             'name' => $definition->name,
-            'locations' => array_map(static fn (DirectiveLocation $loc) => $loc->value, $definition->locations),
+            'locations' => array_column($locations, 'value'),
             'isRepeatable' => $repeatable,
             'args' => $argsConfig,
         ];

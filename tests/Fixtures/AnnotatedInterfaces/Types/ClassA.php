@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\AnnotatedInterfaces\Types;
 
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class ClassA implements FooInterface, BarInterface, BazInterface

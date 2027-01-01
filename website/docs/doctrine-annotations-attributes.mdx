@@ -4,22 +4,20 @@ title: Doctrine annotations VS PHP8 attributes
 sidebar_label: Annotations VS Attributes
 ---
 
-GraphQLite is heavily relying on the concept of annotations (also called attributes in PHP 8+).
+GraphQLite reads the native attributes of PHP, such as `#[Query]`.
 
 ## Doctrine annotations
 
 <div class="alert alert--danger">
-    <strong>Unsupported!</strong> Doctrine annotations are replaced in favor of native PHP 8 attributes.
+    <strong>Unsupported!</strong> Doctrine annotations, such as <code>@Query</code> in a docblock, are no longer read.
 </div>
 
 ## PHP 8 attributes
 
-Starting with PHP 8, PHP got native annotations support. They are actually called "attributes" in the PHP world.
-
-The same code can be written this way:
+An attribute is written above the class, method, property or parameter it is for:
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type]
 class MyType
@@ -27,17 +25,8 @@ class MyType
 }
 ```
 
-GraphQLite v4.1+ has support for PHP 8 attributes.
-
-The Doctrine annotation class and the PHP 8 attribute class is **the same** (so you will be using the same `use` statement at the top of your file).
-
-They support the same attributes too.
-
-A few notable differences:
-
-- PHP 8 attributes can be written at the parameter level. Any attribute targeting a "parameter" must be written at the parameter level.
-
-Let's take an example with the [`#Autowire` attribute](autowiring.mdx):
+An attribute for a parameter is written on the parameter, where the Doctrine annotation was on the method. For example, the
+[`#[Autowire]` attribute](autowiring.mdx):
 
 ```php
 #[Field]
@@ -48,7 +37,8 @@ public function getProduct(#[Autowire] ProductRepository $productRepository) : P
 
 ## Migrating from Doctrine annotations to PHP 8 attributes
 
-The good news is that you can easily migrate from Doctrine annotations to PHP 8 attributes using the amazing, [Rector library](https://github.com/rectorphp/rector).  To do so, you'll want to use the following rector configuration:
+First [change the namespace in your imports](migrating.md#the-attributes-namespace), because the configuration below looks for the
+annotations under their current names. Then [Rector](https://github.com/rectorphp/rector) can turn them into attributes:
 
 ```php title="rector.php"
 <?php
@@ -58,7 +48,7 @@ use Rector\Php80\Rector\Class_\AnnotationToAttributeRector;
 use Rector\Php80\ValueObject\AnnotationToAttribute;
 use Rector\Set\ValueObject\SetList;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use TheCodingMachine\GraphQLite\Annotations as GraphQLite;
+use TheCodingMachine\GraphQLite\Attributes as GraphQLite;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     // Here we can define, what sets of rules will be applied
@@ -88,7 +78,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             new AnnotationToAttribute(GraphQLite\Logged::class),
             new AnnotationToAttribute(GraphQLite\Right::class),
             new AnnotationToAttribute(GraphQLite\FailWith::class),
-            new AnnotationToAttribute(GraphQLite\HideIfUnauthorized::class),
             new AnnotationToAttribute(GraphQLite\InjectUser::class),
             new AnnotationToAttribute(GraphQLite\Security::class),
             new AnnotationToAttribute(GraphQLite\Factory::class),
@@ -96,7 +85,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             new AnnotationToAttribute(GraphQLite\Decorate::class),
             new AnnotationToAttribute(GraphQLite\Autowire::class),
             new AnnotationToAttribute(GraphQLite\HideParameter::class),
-            new AnnotationToAttribute(GraphQLite\EnumType::class),
         ]);
 };
 ```

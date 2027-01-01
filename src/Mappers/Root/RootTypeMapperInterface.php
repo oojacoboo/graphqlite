@@ -17,7 +17,7 @@ use ReflectionProperty;
  * Maps a method return type or argument to a GraphQL Type.
  *
  * Unlike TypeMapperInterface that maps a class to a GraphQL object, RootTypeMapperInterface has access to
- * the "context" (i.e. the function signature, the annotations...). Also, it can map to any types (not only objects,
+ * the "context" (i.e. the function signature, the attributes...). Also, it can map to any types (not only objects,
  * but also scalar types...)
  *
  * We call it "RootTypeMapper" because it is the first type mapper to be called. It will call the recursive type
@@ -25,7 +25,11 @@ use ReflectionProperty;
  */
 interface RootTypeMapperInterface
 {
-    /** @param (OutputType&GraphQLType)|null $subType */
+    /**
+     * @param (OutputType&GraphQLType)|null $subType The type of the items when $type is a class whose docblock names them:
+     *     an iterable class next to an array, as in `Connection|User[]`, or any other generic class, as in `Page<User>`.
+     *     Class type mappers don't get it.
+     */
     public function toGraphQLOutputType(Type $type, OutputType|null $subType, ReflectionMethod|ReflectionProperty $reflector, DocBlock $docBlockObj): OutputType&GraphQLType;
 
     /** @param (InputType&GraphQLType)|null $subType */

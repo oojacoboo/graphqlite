@@ -13,15 +13,9 @@ use function gettype;
  */
 class TypeMismatchRuntimeException extends GraphQLRuntimeException
 {
-    public static function unexpectedNullValue(Type|null $expectedType = null): self
+    public static function unexpectedNullValue(Type $expectedType): self
     {
-        $expectedMessageTail = '';
-        if ($expectedType !== null) {
-            $expectedMessageTail = ' Expected: "' . $expectedType->toString() . '"';
-            // ToDo: support for NULL $expectedType should be dropped in the next major
-        }
-
-        return new self('Unexpected null value for non nullable field.' . $expectedMessageTail);
+        return new self('Unexpected null value for non nullable field. Expected: "' . $expectedType->toString() . '"');
     }
 
     public static function expectedIterable(mixed $result): self

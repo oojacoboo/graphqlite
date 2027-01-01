@@ -16,25 +16,15 @@
         </ignoreFiles>
     </projectFiles>
     <issueHandlers>
+        <!-- Applications extend the library's classes; Psalm only sees this repository. -->
+        <ClassMustBeFinal errorLevel="suppress"/>
         <!-- Only exists in phpdocumentor/type-resolver 1. Both versions are supported. -->
         <UndefinedClass>
             <errorLevel type="suppress">
                 <referencedClass name="phpDocumentor\Reflection\Types\Collection"/>
             </errorLevel>
         </UndefinedClass>
-        <!-- Docblock says array, native type is iterable. -->
-        <NoValue>
-            <errorLevel type="suppress">
-                <file name="src/AggregateQueryProvider.php"/>
-            </errorLevel>
-        </NoValue>
-        <!-- Applications extend it to filter the root fields. Elsewhere the issue stays a note, as for the next one. -->
-        <ClassMustBeFinal errorLevel="info">
-            <errorLevel type="suppress">
-                <file name="src/AggregateQueryProvider.php"/>
-            </errorLevel>
-        </ClassMustBeFinal>
-        <!-- It inherits private properties of webonyx's ObjectType, which webonyx sets on first use. -->
+        <!-- It inherits private properties of webonyx's ObjectType, which webonyx sets on first use. Elsewhere the issue stays a note. -->
         <PropertyNotSetInConstructor errorLevel="info">
             <errorLevel type="suppress">
                 <file name="src/Types/RootObjectType.php"/>

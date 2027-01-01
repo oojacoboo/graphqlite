@@ -17,6 +17,6 @@ class MissingAutowireTypeException extends Exception
             throw new InvalidArgumentException('Parameter passed must be a parameter of a method, not a parameter of a function.');
         }
 
-        return new self('For parameter $' . $refParameter->getName() . ' in ' . $declaringClass->getName() . '::' . $refParameter->getDeclaringFunction()->getName() . ', annotated with annotation @Autowire, you must either provide a type-hint or specify the container identifier with @Autowire(identifier="my_service")');
+        return new self('For parameter $' . $refParameter->getName() . ' in ' . $declaringClass->getName() . '::' . $refParameter->getDeclaringFunction()->getName() . ', annotated with #[Autowire], you must either provide a type-hint or specify the container identifier with #[Autowire(identifier: "my_service")]');
     }
 }

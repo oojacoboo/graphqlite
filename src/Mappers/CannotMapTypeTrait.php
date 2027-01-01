@@ -8,8 +8,8 @@ use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionParameter;
-use TheCodingMachine\GraphQLite\Annotations\ExtendType;
-use TheCodingMachine\GraphQLite\Annotations\SourceFieldInterface;
+use TheCodingMachine\GraphQLite\Attributes\AbstractSourceField;
+use TheCodingMachine\GraphQLite\Attributes\ExtendType;
 
 use function sprintf;
 
@@ -54,7 +54,7 @@ trait CannotMapTypeTrait
     }
 
     /** @param ReflectionClass<object> $class */
-    public function addSourceFieldInfo(ReflectionClass $class, SourceFieldInterface $sourceField): void
+    public function addSourceFieldInfo(ReflectionClass $class, AbstractSourceField $sourceField): void
     {
         if ($this->locationInfoAdded !== false) {
             return;
@@ -62,7 +62,7 @@ trait CannotMapTypeTrait
 
         $this->locationInfoAdded = true;
         $this->message = sprintf(
-            'For @SourceField "%s" declared in "%s", %s',
+            'For #[SourceField] "%s" declared in "%s", %s',
             $sourceField->getName(),
             $class->getName(),
             $this->message,
@@ -77,16 +77,17 @@ trait CannotMapTypeTrait
         }
 
         $this->locationInfoAdded = true;
-        $this->message = 'For ' . self::extendTypeToString($extendType) . ' annotation declared in class "' . $class->getName() . '", ' . $this->message;
+        $this->message = 'For ' . self::extendTypeToString($extendType) . ' attribute declared in class "' . $class->getName() . '", ' . $this->message;
     }
 
     private static function extendTypeToString(ExtendType $extendType): string
     {
-        $attribute = 'class="' . $extendType->getClass() . '"';
-        if ($extendType->getName() !== null) {
-            $attribute = 'name="' . $extendType->getName() . '"';
+        $argument = 'class: "' . ($extendType->getClass() ?? '') . '"';
+        $name = $extendType->getName();
+        if ($name !== null) {
+            $argument = 'name: "' . $name . '"';
         }
 
-        return '@ExtendType(' . $attribute . ')';
+        return '#[ExtendType(' . $argument . ')]';
     }
 }

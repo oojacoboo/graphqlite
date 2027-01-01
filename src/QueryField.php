@@ -6,72 +6,73 @@ namespace TheCodingMachine\GraphQLite;
 
 use Closure;
 use GraphQL\Deferred;
-use GraphQL\Error\ClientAware;
 use GraphQL\Executor\Promise\Adapter\SyncPromise;
-use GraphQL\Language\AST\FieldDefinitionNode;
 use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\ListOfType;
-use GraphQL\Type\Definition\NonNull;
-use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Exceptions\GraphQLAggregateException;
+use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
-use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
-use TheCodingMachine\GraphQLite\Parameters\SourceParameter;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
+
+use function in_array;
 
 /**
  * A GraphQL field that maps to a PHP method automatically.
  *
  * @internal
- *
- * @phpstan-import-type FieldResolver from FieldDefinition
- * @phpstan-import-type ArgumentListConfig from FieldDefinition
- * @phpstan-import-type ComplexityFn from FieldDefinition
  */
 final class QueryField extends FieldDefinition
 {
+    /** The name before a middleware could change it */
+    public readonly string $declaredName;
+
     /**
-     * @param OutputType&Type $type
-     * @param array<string, ParameterInterface> $arguments Indexed by argument name.
-     * @param ResolverInterface $originalResolver A pointer to the resolver being called (but not wrapped by any field middleware)
-     * @param callable $resolver The resolver actually called
-     * @param array{resolve?: FieldResolver|null,args?: ArgumentListConfig|null,description?: string|null,deprecationReason?: string|null,astNode?: FieldDefinitionNode|null,complexity?: ComplexityFn|null} $additionalConfig
+     * The class and the member or #[SourceField] it was read from; null when the class can tell only at run time
+     *
+     * @var array{class: class-string, member: string, isForType: bool}|null
      */
-    public function __construct(
-        string $name,
-        OutputType $type,
-        array $arguments,
-        ResolverInterface $originalResolver,
-        callable $resolver,
-        string|null $description,
-        string|null $deprecationReason,
-        array $additionalConfig = [],
-    )
+    public array|null $origin = null;
+
+    public function __construct(QueryFieldDescriptor $descriptor, string|null $declaredName = null)
     {
+        $name = $descriptor->getName();
+        $this->declaredName = $declaredName ?? $name;
+        $parameters = $descriptor->getParameters();
+        $resolver = $descriptor->getResolver();
+        $accessResolver = $resolver instanceof AccessResolver ? $resolver : null;
+        $resolver = $accessResolver?->getResolver() ?? $resolver;
+        $originalResolver = $descriptor->getOriginalResolver();
+
         $config = [
             'name' => $name,
-            'type' => $type,
-            'args' => InputTypeUtils::getInputTypeArgs($arguments),
+            'type' => $descriptor->getType(),
+            'args' => InputTypeUtils::getInputTypeArgs($parameters),
+            'complexity' => $descriptor->getComplexity(),
+            'astNode' => $descriptor->getAstNode(),
         ];
-        if ($description) {
+        $description = DescriptionResolver::appendItems($descriptor->getDescription(), $descriptor->getDescriptionItems());
+        // An empty string and '0' count as "not given", for the description and for the deprecation reason
+        if (! in_array($description, [null, '', '0'], true)) {
             $config['description'] = $description;
         }
-        if ($deprecationReason) {
+        $deprecationReason = $descriptor->getDeprecationReason();
+        if (! in_array($deprecationReason, [null, '', '0'], true)) {
             $config['deprecationReason'] = $deprecationReason;
         }
 
-        $config['resolve'] = function (object|null $source, array $args, $context, ResolveInfo $info) use ($name, $arguments, $originalResolver, $resolver) {
-            /*if ($resolve !== null) {
-                $method = $resolve;
-            } elseif ($targetMethodOnSource !== null) {
-                $method = [$source, $targetMethodOnSource];
-            } else {
-                throw new InvalidArgumentException('The QueryField constructor should be passed either a resolve method or a target method on source object.');
-            }*/
-            $toPassArgs = self::paramsToArguments($name, $arguments, $source, $args, $context, $info, $resolver);
+        $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
+
+        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $accessResolver): mixed {
+            if ($accessResolver !== null) {
+                $refusal = $accessResolver->findRefusal();
+                if ($refusal !== null) {
+                    return $this->resolveWithPromise($accessResolver->refuse($refusal), $originalResolver);
+                }
+            }
+
+            $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {
                 $result = $resolver($source, ...$args);
@@ -86,8 +87,6 @@ final class QueryField extends FieldDefinition
             // that the value should also be resolved using a promise, so we're wrapping it in one.
             return $this->deferred($toPassArgs, $callResolver);
         };
-
-        $config += $additionalConfig;
 
         parent::__construct($config);
     }
@@ -123,7 +122,7 @@ final class QueryField extends FieldDefinition
      */
     private function assertReturnType(mixed $result): void
     {
-        $type = $this->removeNonNull($this->getType());
+        $type = Type::getNullableType($this->getType());
         if (! $type instanceof ListOfType) {
             return;
         }
@@ -131,84 +130,10 @@ final class QueryField extends FieldDefinition
         ResolveUtils::assertInnerReturnType($result, $type);
     }
 
-    private function removeNonNull(Type $type): Type
-    {
-        if ($type instanceof NonNull) {
-            return $type->getWrappedType();
-        }
-
-        return $type;
-    }
-
     /**
-     * @param mixed $value A value that will always be returned by this field.
-     *
-     * @return QueryField
-     */
-    public static function alwaysReturn(QueryFieldDescriptor $fieldDescriptor, mixed $value): self
-    {
-        $callable = static function () use ($value) {
-            return $value;
-        };
-
-        $fieldDescriptor = $fieldDescriptor->withResolver($callable);
-
-        return self::fromDescriptor($fieldDescriptor);
-    }
-
-    private static function fromDescriptor(QueryFieldDescriptor $fieldDescriptor): self
-    {
-        return new self(
-            $fieldDescriptor->getName(),
-            $fieldDescriptor->getType(),
-            $fieldDescriptor->getParameters(),
-            $fieldDescriptor->getOriginalResolver(),
-            $fieldDescriptor->getResolver(),
-            DescriptionResolver::appendItems($fieldDescriptor->getDescription(), $fieldDescriptor->getDescriptionItems()),
-            $fieldDescriptor->getDeprecationReason(),
-        );
-    }
-
-    public static function fromFieldDescriptor(QueryFieldDescriptor $fieldDescriptor): self
-    {
-        $arguments = $fieldDescriptor->getParameters();
-        if ($fieldDescriptor->isInjectSource() === true) {
-            $arguments = ['__graphqlite_source' => new SourceParameter()] + $arguments;
-        }
-        $fieldDescriptor = $fieldDescriptor->withParameters($arguments);
-
-        return self::fromDescriptor($fieldDescriptor);
-    }
-
-    /**
-     * Casts parameters array into an array of arguments ready to be passed to the resolver.
-     *
-     * @param ParameterInterface[] $parameters
-     * @param array<string, mixed> $args
-     *
-     * @return array<int, mixed>
-     */
-    public static function paramsToArguments(string $name, array $parameters, object|null $source, array $args, mixed $context, ResolveInfo $info, callable $resolve): array
-    {
-        $toPassArgs = [];
-        $exceptions = [];
-        foreach ($parameters as $parameter) {
-            try {
-                $toPassArgs[] = $parameter->resolve($source, $args, $context, $info);
-            } catch (MissingArgumentException $e) {
-                throw MissingArgumentException::wrapWithFieldContext($e, $name, $resolve);
-            } catch (ClientAware $e) {
-                $exceptions[] = $e;
-            }
-        }
-        GraphQLAggregateException::throwExceptions($exceptions);
-
-        return $toPassArgs;
-    }
-
-    /**
-     * @param array<int, mixed> $toPassArgs
      * Create Deferred if any of arguments contain promise
+     *
+     * @param array<int, mixed> $toPassArgs
      */
     public static function deferred(array $toPassArgs, Closure $callResolver): mixed
     {

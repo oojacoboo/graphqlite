@@ -5,47 +5,47 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Directives;
 
 use GraphQL\Type\Definition\Directive as WebonyxDirective;
+use ReflectionAttribute;
 use ReflectionClass;
-use ReflectionEnum;
 use ReflectionEnumUnitCase;
-use TheCodingMachine\GraphQLite\AnnotationReader;
+use TheCodingMachine\GraphQLite\AttributeReader;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 use TheCodingMachine\GraphQLite\Directives\Discovery\DirectiveClassFinder;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 
+use function array_column;
 use function array_key_exists;
 use function in_array;
+use function is_a;
 
 /**
  * Discovers, validates and holds a schema's directives: the user-defined ones plus the built-ins
- * (`@oneOf`, `@deprecated`). Middlewares query it at apply time for a directive's argument shape.
+ * (`@oneOf`, `@deprecated`).
  */
 final class DirectiveRegistry
 {
-    /** @var array<class-string<DirectiveInterface>, ResolvedDirective> */
+    /** @var array<class-string<TypeSystemDirective>, ResolvedDirective> */
     private array $resolvedByClass = [];
 
-    /** @var array<string, class-string<DirectiveInterface>> */
+    /** @var array<string, class-string<TypeSystemDirective>> */
     private array $classByName = [];
 
     /** Attributes we bind to webonyx's built-ins; a custom directive reuses these names only via `builtIn: true`. */
-    private const BUILT_IN_ATTRIBUTES = [
+    private const array BUILT_IN_ATTRIBUTES = [
         OneOf::class,
         Deprecated::class,
     ];
 
     /** webonyx directives we don't bind; no custom directive may take these names. */
-    private const RESERVED_WEBONYX_NAMES = [
+    private const array RESERVED_WEBONYX_NAMES = [
         WebonyxDirective::SKIP_NAME,
         WebonyxDirective::INCLUDE_NAME,
         WebonyxDirective::SPECIFIED_BY_NAME,
     ];
 
-    public function __construct(
-        private readonly AnnotationReader $annotationReader,
-        private readonly DirectiveClassFinder $classFinder,
-    ) {
+    public function __construct(private readonly DirectiveClassFinder $classFinder)
+    {
     }
 
     /** Idempotent. User directives first, so a `builtIn: true` override lands before the bundled copy. */
@@ -106,17 +106,6 @@ final class DirectiveRegistry
         return false;
     }
 
-    public function hasAny(): bool
-    {
-        foreach ($this->resolvedByClass as $resolved) {
-            if ($resolved->webonyxDirective !== null) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /** @return list<WebonyxDirective> */
     public function webonyxDirectives(): array
     {
@@ -134,7 +123,7 @@ final class DirectiveRegistry
     /**
      * The argument shape for a directive class.
      *
-     * @param class-string<DirectiveInterface> $directiveClass
+     * @param class-string<TypeSystemDirective> $directiveClass
      *
      * @return list<ResolvedDirectiveArgument>
      */
@@ -148,7 +137,7 @@ final class DirectiveRegistry
     /**
      * The metadata for a directive class, or null if it isn't registered.
      *
-     * @param class-string<DirectiveInterface> $directiveClass
+     * @param class-string<TypeSystemDirective> $directiveClass
      */
     public function definitionFor(string $directiveClass): DirectiveDefinition|null
     {
@@ -156,66 +145,33 @@ final class DirectiveRegistry
     }
 
     /**
-     * The object-type directives applied to a class, after checking each is allowed at the OBJECT
-     * location — e.g. rejecting `#[OneOf]` (an INPUT_OBJECT directive) on a `#[Type]`.
+     * The directives of one family on an element, after refusing any that belongs elsewhere
      *
-     * @param ReflectionClass<object> $refClass
+     * @param ReflectionClass<C>|ReflectionEnumUnitCase $element
+     * @param class-string<T> $family One of the six interfaces of {@see DirectiveLocation::family()}
      *
-     * @return list<ObjectTypeDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function objectTypeDirectives(ReflectionClass $refClass): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::OBJECT);
-
-        return $this->annotationReader->getObjectTypeDirectives($refClass);
-    }
-
-    /**
-     * The input-object directives applied to a class, after checking each is allowed at the
-     * INPUT_OBJECT location.
-     *
-     * @param ReflectionClass<object> $refClass
-     *
-     * @return list<InputObjectTypeDirective>
+     * @return list<T>
      *
      * @throws InvalidDirectiveException
+     *
+     * @template T of TypeSystemDirective
+     * @template C of object
      */
-    public function inputObjectTypeDirectives(ReflectionClass $refClass): array
+    public function directivesOn(ReflectionClass|ReflectionEnumUnitCase $element, string $family): array
     {
-        DirectiveValidator::assertDirectivesUsableAt($refClass, DirectiveLocation::INPUT_OBJECT);
+        // By name, before any is built: a misplaced directive is reported, not the error of its constructor or target.
+        foreach ($element->getAttributes(TypeSystemDirective::class, ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+            /** @var class-string $directiveClass */
+            $directiveClass = $attribute->getName();
+            if (! is_a($directiveClass, $family, true)) {
+                throw InvalidDirectiveException::notUsableAtLocation(
+                    $directiveClass,
+                    DirectiveLocation::of($family)[0]->value,
+                    array_column(DirectiveLocation::of($directiveClass), 'value'),
+                );
+            }
+        }
 
-        return $this->annotationReader->getInputObjectTypeDirectives($refClass);
-    }
-
-    /**
-     * The enum-type directives applied to an enum, after checking each is allowed at the ENUM
-     * location.
-     *
-     * @return list<EnumTypeDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function enumTypeDirectives(ReflectionEnum $refEnum): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refEnum, DirectiveLocation::ENUM);
-
-        return $this->annotationReader->getEnumTypeDirectives($refEnum);
-    }
-
-    /**
-     * The enum-value directives applied to an enum case, after checking each is allowed at the
-     * ENUM_VALUE location.
-     *
-     * @return list<EnumValueDirective>
-     *
-     * @throws InvalidDirectiveException
-     */
-    public function enumValueDirectives(ReflectionEnumUnitCase $refCase): array
-    {
-        DirectiveValidator::assertDirectivesUsableAt($refCase, DirectiveLocation::ENUM_VALUE);
-
-        return $this->annotationReader->getEnumValueDirectives($refCase);
+        return AttributeReader::all($element, $family);
     }
 }

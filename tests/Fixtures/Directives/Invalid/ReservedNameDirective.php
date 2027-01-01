@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives\Invalid;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 
 /** Reuses `@oneOf`; rejected by the reserved-name check. */
@@ -17,7 +16,6 @@ final class ReservedNameDirective implements InputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: 'oneOf',
-            locations: [DirectiveLocation::INPUT_OBJECT],
         );
     }
 }

@@ -18,8 +18,8 @@ GraphQLite ships with bindings for the built-in GraphQL directives, and lets you
 the `@deprecated` directive of the GraphQL specification.
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\Deprecated;
 
 #[Type]
@@ -82,8 +82,8 @@ the client must provide exactly one of its fields, and that field must not be `n
 `@oneOf` directive.
 
 ```php
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 use TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf;
 
 #[Input]
@@ -115,11 +115,12 @@ input ProductLookupInput @oneOf {
 { product(lookup: { sku: "ABC-123", id: 42 }) { name } }
 ```
 
-GraphQL validates the input before your resolver runs, so your code can rely on exactly one of the
+The input is checked before your resolver runs, so your code can rely on exactly one of the
 properties being set. The fields of a OneOf input must be nullable, and their default values are
 dropped from the schema (the spec does not allow them).
 
-`#[OneOf]` is only valid on `#[Input]` classes. Putting it on a `#[Type]` throws an
+`#[OneOf]` goes on an `#[Input]` class, or on a class with a `#[Factory]`, where it applies to every
+factory of the class. Putting it on a `#[Type]` throws an
 `InvalidDirectiveException` when the type is built (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 ### Other specification directives
@@ -143,7 +144,6 @@ namespace App\GraphQL\Directives;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\FieldDirective;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY)]
@@ -153,7 +153,6 @@ final class Internal implements FieldDirective
     {
         return new DirectiveDefinition(
             name: 'internal',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
             description: 'The field is meant for internal clients only.',
         );
     }
@@ -185,23 +184,21 @@ class Product
 
 ### Locations and interfaces
 
-A directive declares where it can be used through `DirectiveDefinition::$locations`. GraphQLite
-currently supports six locations, each paired with an interface and with the PHP attribute targets
-the class must allow:
+The interfaces a directive implements decide where it can be used. GraphQLite currently supports six
+locations, each paired with an interface and with the PHP attribute targets that cover it:
 
-| Location                 | Interface                  | Used on                                                       | Required `#[Attribute]` targets                         |
+| Location                 | Interface                  | Used on                                                       | `#[Attribute]` targets                                  |
 |--------------------------|----------------------------|---------------------------------------------------------------|---------------------------------------------------------|
 | `FIELD_DEFINITION`       | `FieldDirective`           | `#[Field]`, `#[Query]`, `#[Mutation]`, `#[Subscription]`      | `TARGET_METHOD`, `TARGET_PROPERTY`                      |
 | `INPUT_FIELD_DEFINITION` | `InputFieldDirective`      | `#[Field]` of an `#[Input]` class                             | `TARGET_METHOD`, `TARGET_PROPERTY`, `TARGET_PARAMETER`  |
 | `OBJECT`                 | `ObjectTypeDirective`      | `#[Type]` classes                                             | `TARGET_CLASS`                                          |
-| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes                                            | `TARGET_CLASS`                                          |
+| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes, classes with a `#[Factory]`               | `TARGET_CLASS`                                          |
 | `ENUM`                   | `EnumTypeDirective`        | Enums mapped to GraphQL                                       | `TARGET_CLASS`                                          |
 | `ENUM_VALUE`             | `EnumValueDirective`       | Cases of those enums                                          | `TARGET_CLASS_CONSTANT`                                 |
 
 All the interfaces live in the `TheCodingMachine\GraphQLite\Directives` namespace.
 
-A directive can support several locations by implementing several interfaces and listing every
-matching location:
+A directive can support several locations by implementing several interfaces:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -213,17 +210,14 @@ final class Owner implements ObjectTypeDirective, InputObjectTypeDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(
-            name: 'owner',
-            locations: [DirectiveLocation::OBJECT, DirectiveLocation::INPUT_OBJECT],
-        );
+        return new DirectiveDefinition(name: 'owner');
     }
 }
 ```
 
-The interfaces and the locations must agree, and the PHP targets must cover every location. Any
-mismatch throws an `InvalidDirectiveException` when the schema is built, with a message that says
-what to fix.
+This one is published as `directive @owner(team: String!) on OBJECT | INPUT_OBJECT`. The PHP targets should
+cover every location: PHP refuses the directive on an element its targets leave out, with an `Error` that names
+the directive class.
 
 A directive on a class, an enum or an enum case is also checked where it is used. Placing it on one
 its locations don't cover, such as `#[OneOf]` on a `#[Type]` class or on an enum case, throws an
@@ -231,13 +225,8 @@ its locations don't cover, such as `#[OneOf]` on a `#[Type]` class or on an enum
 `#[EnumValue]`: their directives are never applied, but a misplaced one still fails the build.
 Directives on fields and input fields are not checked this way.
 
-These six are the only locations a directive can declare. A directive that lists any other location
-(a type-system one such as `INTERFACE` or `ARGUMENT_DEFINITION`, or an executable one such as `FIELD`), or
-that lists no location at all, throws an `InvalidDirectiveException` naming the class, the unsupported
-locations and the supported ones. Without this check, the directive would be published in the schema
-but never applied. A `builtIn: true` directive (see [naming rules](#naming-rules)) may also list the
-other locations of webonyx/graphql-php's definition of it, because webonyx publishes that definition,
-but it still needs one of the six.
+A directive class that implements none of these interfaces throws an `InvalidDirectiveException`, because
+it could never be applied.
 
 ### Arguments
 
@@ -256,10 +245,7 @@ final class CacheControl implements FieldDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(
-            name: 'cacheControl',
-            locations: [DirectiveLocation::FIELD_DEFINITION],
-        );
+        return new DirectiveDefinition(name: 'cacheControl');
     }
 }
 ```
@@ -290,7 +276,7 @@ final class Audit implements FieldDirective
 
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'audit', locations: [DirectiveLocation::FIELD_DEFINITION]);
+        return new DirectiveDefinition(name: 'audit');
     }
 }
 ```
@@ -317,9 +303,9 @@ Where a directive shows up:
 - Its *definition* (`directive @internal on FIELD_DEFINITION`) is part of the schema: it is returned
   by introspection and printed by webonyx/graphql-php's `SchemaPrinter`.
 - The places where it is *applied* are not. The GraphQL specification doesn't expose them through
-  introspection, and `SchemaPrinter` doesn't print them (it only prints `@deprecated`, `@oneOf` and
-  `@specifiedBy`, from their own properties). Clients and tools that read the schema through
-  introspection or printed SDL don't see them.
+  introspection, and by default `SchemaPrinter` doesn't print them (it only prints `@deprecated`, `@oneOf`
+  and `@specifiedBy`, from their own properties). From webonyx/graphql-php 15.53.0 on,
+  `SchemaPrinter::doPrint($schema, ['includeAppliedDirectives' => true])` prints them.
 
 GraphQLite stores the applications on the `astNode` of each schema element, so server-side code can
 read them from the built schema:
@@ -337,18 +323,18 @@ foreach ($type->getField('costPrice')->astNode->directives as $directive) {
 
 To make a directive *do* something, implement the behavioral variant of its interface:
 
-| Interface                            | Method                                                                                                         |
-|--------------------------------------|----------------------------------------------------------------------------------------------------------------|
-| `BehavioralFieldDirective`           | `applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): ?FieldDefinition`               |
-| `BehavioralInputFieldDirective`      | `applyToInputField(InputFieldDescriptor $descriptor, InputFieldHandlerInterface $next): ?InputField`          |
-| `BehavioralObjectTypeDirective`      | `applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType`    |
-| `BehavioralInputObjectTypeDirective` | `applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType` |
-| `BehavioralEnumTypeDirective`        | `applyToEnumType(EnumType $type): EnumType`                                                                    |
-| `BehavioralEnumValueDirective`       | `applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase`                                                    |
+| Interface                            | Method                                                                                                    |
+|--------------------------------------|-----------------------------------------------------------------------------------------------------------|
+| `BehavioralFieldDirective`           | `applyToField(QueryFieldDescriptor $field): ?QueryFieldDescriptor`                                        |
+| `BehavioralInputFieldDirective`      | `applyToInputField(InputFieldDescriptor $field): ?InputFieldDescriptor`                                   |
+| `BehavioralObjectTypeDirective`      | `applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType`                   |
+| `BehavioralInputObjectTypeDirective` | `applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType`    |
+| `BehavioralEnumTypeDirective`        | `applyToEnumType(EnumType $type): EnumType`                                                               |
+| `BehavioralEnumValueDirective`       | `applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase`                                               |
 
-These methods run while the schema is built. The first four work like
-[field middlewares](field-middlewares.md): change the descriptor, then pass it to `$next`, or change
-what `$next` returns. The two enum methods take no `$next`: see [Changing an enum](#changing-an-enum).
+These methods run while the schema is built. Each gets what was built so far and returns what to use. The
+first two work like [field middlewares](field-middlewares.md): they get the descriptor of the field, and can
+return `null` to leave the field out of the schema.
 When an element carries several behavioral directives, they run in the order they are declared.
 
 #### Wrapping a field resolver
@@ -357,11 +343,8 @@ The most common use is wrapping the resolver of a field:
 
 ```php
 use Attribute;
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\Directives\BehavioralFieldDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
-use TheCodingMachine\GraphQLite\Middlewares\FieldHandlerInterface;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_PROPERTY)]
@@ -369,20 +352,20 @@ final class Uppercase implements BehavioralFieldDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'uppercase', locations: [DirectiveLocation::FIELD_DEFINITION]);
+        return new DirectiveDefinition(name: 'uppercase');
     }
 
-    public function applyToField(QueryFieldDescriptor $descriptor, FieldHandlerInterface $next): FieldDefinition|null
+    public function applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
     {
-        $resolver = $descriptor->getResolver();
+        $resolver = $field->getResolver();
 
-        return $next->handle($descriptor->withResolver(
+        return $field->withResolver(
             static function (...$args) use ($resolver): mixed {
                 $value = $resolver(...$args);
 
                 return is_string($value) ? strtoupper($value) : $value;
             },
-        ));
+        );
     }
 }
 ```
@@ -397,21 +380,33 @@ public function greeting(): string
 ```
 
 While the schema is built, field and input field directives run after the middlewares you registered
-and after the `#[Logged]`, `#[Right]` and `#[Security]` middlewares. If one of those hides the field,
-the directive doesn't run.
+and after `#[Logged]`, `#[Right]`, `#[Security]` and `#[Cost]`. If one of your middlewares leaves the
+field out, the directive doesn't run. A directive that sets the complexity with `withComplexity()` replaces
+the one of `#[Cost]`.
 
-At request time the order is reversed. Those middlewares enforce their checks by wrapping the
-resolver, and a directive that wraps the resolver with `withResolver()` wraps theirs, so its wrapper
-runs first. Code placed before the call to the wrapped resolver (`$resolver(...$args)` above) runs
-before the `#[Logged]`, `#[Right]` and `#[Security]` checks, even for a user who will be refused.
-Code placed after the call only runs once the checks pass. On a field, it also runs when a check is
-set to fail with a fallback value (`#[FailWith]`, `#[Security(failWith: ...)]`), and receives that
-value; input fields have no fallback, so a refused check throws before it. Keep side effects after the
-call, or repeat the check yourself.
+At request time, a field runs in this order:
+
+1. `#[Logged]` and `#[Right]` are checked. Nothing else runs for a user they refuse.
+2. The arguments are built, by factories, input classes and prefetch methods.
+3. The wrappers of the directives run. The directive declared last is the outermost.
+4. `#[Security]` is checked, when the directives call the wrapped resolver (`$resolver(...$args)` above).
+5. The wrappers of your middlewares run, and then the resolver.
+
+A user that `#[Security]` refuses still reaches the directives:
+
+- Code before the call to the wrapped resolver runs before the check. A directive that answers without that
+  call, such as a cache, skips the check: repeat it in the directive, or add `#[Logged]` or `#[Right]` to the
+  field if that is enough.
+- Code after the call runs once the check passes. If the field has a fallback value (`#[FailWith]`,
+  `#[Security(failWith: ...)]`), it also runs for a refused user and receives that value.
+
+A directive never sees a call that `#[Logged]` or `#[Right]` refuses. To log those calls, use your
+[authentication or authorization service](implementing-security.md).
 
 #### Changing a type
 
-Type-level hooks receive the built webonyx type. Call `$next` and adjust what it returns:
+Type-level hooks receive the built webonyx type and the PHP class that carries the directive. For an input
+type made by a `#[Factory]`, that is the class of the factory. Change the type and return it:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -419,12 +414,11 @@ final class Experimental implements BehavioralObjectTypeDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'experimental', locations: [DirectiveLocation::OBJECT]);
+        return new DirectiveDefinition(name: 'experimental');
     }
 
-    public function applyToObjectType(ObjectTypeDescriptor $descriptor, ObjectTypeHandlerInterface $next): MutableObjectType
+    public function applyToObjectType(MutableObjectType $type, ReflectionClass $class): MutableObjectType
     {
-        $type = $next->handle($descriptor);
         $type->description = trim(($type->description ?? '') . "\n\nExperimental: may change without notice.");
 
         return $type;
@@ -437,9 +431,7 @@ type: see `TheCodingMachine\GraphQLite\Directives\BuiltIn\OneOf` for a complete 
 
 #### Changing an enum
 
-Enums have no resolver to wrap, so their hooks take no `$next`. They are plain transforms: they get
-what was built and return what to use. `applyToEnumType()` gets the built enum type.
-`applyToEnumValue()` gets one case's resolved metadata, before the enum type is built from it:
+`applyToEnumType()` gets the built enum type. `applyToEnumValue()` gets one case's resolved metadata, before the enum type is built from it:
 
 ```php
 #[Attribute(Attribute::TARGET_CLASS_CONSTANT)]
@@ -447,7 +439,7 @@ final class Beta implements BehavioralEnumValueDirective
 {
     public static function definition(): DirectiveDefinition
     {
-        return new DirectiveDefinition(name: 'beta', locations: [DirectiveLocation::ENUM_VALUE]);
+        return new DirectiveDefinition(name: 'beta');
     }
 
     public function applyToEnumValue(ExposedEnumCase $value): ExposedEnumCase
@@ -485,12 +477,11 @@ final class MyOneOf implements BehavioralInputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: 'oneOf',
-            locations: [DirectiveLocation::INPUT_OBJECT],
             builtIn: true,
         );
     }
 
-    public function applyToInputObjectType(InputObjectTypeDescriptor $descriptor, InputObjectTypeHandlerInterface $next): MutableInputObjectType
+    public function applyToInputObjectType(MutableInputObjectType $type, ReflectionClass $class): MutableInputObjectType
     {
         // ...
     }
@@ -498,15 +489,14 @@ final class MyOneOf implements BehavioralInputObjectTypeDirective
 ```
 
 A `builtIn: true` directive reuses the definition that webonyx/graphql-php already declares, so its
-name must be one webonyx defines, and its locations must be among the ones webonyx defines for it;
+name must be one webonyx defines, and its interfaces must match locations webonyx defines for it;
 otherwise it throws an `InvalidDirectiveException`. Its arguments must match webonyx's as well.
 
 ### Limitations
 
 - Only the six locations above can be applied from PHP. Directives on arguments, interfaces, unions,
-  scalars and the schema are not supported yet, and declaring one of those locations throws an
-  `InvalidDirectiveException`.
+  scalars and the schema are not supported yet. A directive on an interface with a `#[Type]` is refused
+  with an `InvalidDirectiveException`; put it on the classes that implement the interface.
 - Arguments are limited to `string`, `int`, `float` and `bool`. Enums, lists and input objects are
   not supported yet.
-- Executable directives (the ones clients put in their queries, such as `@skip`) cannot be defined:
-  declaring an executable location throws an `InvalidDirectiveException`.
+- Executable directives (the ones clients put in their queries, such as `@skip`) cannot be defined.

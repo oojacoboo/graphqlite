@@ -10,7 +10,8 @@ use GraphQL\Type\Definition\InterfaceType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
-use GraphQL\Type\SchemaConfig;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
@@ -21,50 +22,59 @@ use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
  * Unlike the TypeMapperInterface, if a given class does not map a type, parent classes are explored.
  *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
- * @phpstan-import-type Types from SchemaConfig
  */
 interface RecursiveTypeMapperInterface
 {
     /**
-     * Returns true if this type mapper can map the $className FQCN to a GraphQL type.
+     * Returns the class itself or its closest parent with an output type, or null.
      *
-     * @param class-string<object> $className The class name to look for (this function looks into parent classes if the class does not match a type).
+     * @param class-string $className
+     *
+     * @return class-string|null
      */
-    public function canMapClassToType(string $className): bool;
+    public function findClosestMatchingParent(string $className): string|null;
 
     /**
-     * Maps a PHP fully qualified class name to a GraphQL type.
+     * Returns the output type of the class or of its closest mapped parent; a PHP interface has an interface type.
      *
-     * @param class-string<object> $className The class name to look for (this function looks into parent classes if the class does not match a type).
+     * @param class-string $className
      *
      * @throws CannotMapTypeExceptionInterface
      */
-    public function mapClassToType(string $className, OutputType|null $subType): MutableObjectType;
+    public function mapClassToType(string $className): MutableObjectType|MutableInterfaceType;
 
     /**
-     * Maps a PHP fully qualified class name to a GraphQL interface (or returns null if no interface is found).
+     * Returns the object type to resolve a value of this class to.
      *
-     * @param string      $className                                   The exact class name to look for (this function does not look into parent classes).
-     * @param (OutputType&Type)|null $subType A subtype (if the main className is an iterator)
+     * @param class-string $className
+     * @param MutableInterfaceType|null $interface The type the field declares, when that is an interface
      *
      * @throws CannotMapTypeExceptionInterface
      */
-    public function mapClassToInterfaceOrType(string $className, OutputType|null $subType): OutputType&Type;
+    public function mapClassToObjectType(string $className, MutableInterfaceType|null $interface = null): MutableObjectType;
 
     /**
-     * Finds the list of interfaces returned by $className.
+     * Returns the type of a field that returns this class: an interface when another mapped class extends it.
      *
-     * @return InterfaceType[]
+     * @param class-string $className
+     *
+     * @throws CannotMapTypeExceptionInterface
+     */
+    public function mapClassToInterfaceOrType(string $className): OutputType&Type;
+
+    /**
+     * Returns the interfaces that the object type of the class implements.
+     *
+     * @param class-string $className
+     *
+     * @return InterfaceType[] Not only MutableInterfaceType, because the interface generated for a class is none
      */
     public function findInterfaces(string $className): array;
 
     /**
-     * Returns true if this type mapper can map the $className FQCN to a GraphQL input type.
-     */
-    public function canMapClassToInputType(string $className): bool;
-
-    /**
-     * Maps a PHP fully qualified class name to a GraphQL input type.
+     * Returns the input type of the class. Parent classes are not looked at.
+     *
+     * @param class-string $className
      *
      * @return InputObjectType&ResolvableMutableInputInterface
      *
@@ -73,36 +83,24 @@ interface RecursiveTypeMapperInterface
     public function mapClassToInputType(string $className): ResolvableMutableInputInterface;
 
     /**
-     * Returns an array containing all OutputTypes.
-     * Needed for introspection because of interfaces.
+     * Returns the input or output type with this GraphQL name.
      *
-     * @return (Type&NamedType)[]
+     * @return (NamedType&Type&InputType)|(NamedType&Type&OutputType)
+     *
+     * @throws TypeNotFoundException
+     * @throws FailedResolvingInputType When the class of the input type cannot be instantiated or decorated.
+     * @throws InvalidDirectiveException
+     */
+    public function mapNameToType(string $typeName): Type&NamedType;
+
+    /** Whether a type mapper has an object or interface type with this name. The type is not finished to find out. */
+    public function isExtendable(string $typeName): bool;
+
+    /**
+     * Returns the type of every class with an output type, by class, so that introspection can list them. A class that
+     * has an input type as well comes with that one.
+     *
+     * @return array<string, Type&NamedType>
      */
     public function getOutputTypes(): array;
-
-    /**
-     * Returns true if this type mapper can map the $typeName GraphQL name to a GraphQL type.
-     *
-     * @param string $typeName The name of the GraphQL type
-     */
-    public function canMapNameToType(string $typeName): bool;
-
-    /**
-     * Returns a GraphQL type by name (can be either an input or output type)
-     *
-     * @param string $typeName The name of the GraphQL type
-     *
-     * @return NamedType&Type&(InputType|OutputType)
-     */
-    public function mapNameToType(string $typeName): Type;
-
-    /**
-     * Returns the closest parent that can be mapped, or null if nothing can be matched.
-     */
-    public function findClosestMatchingParent(string $className): string|null;
-
-    /**
-     * Generates an object type from an interface type (in case no object type maps this interface)
-     */
-    public function getGeneratedObjectTypeFromInterfaceType(MutableInterfaceType $type): MutableObjectType;
 }

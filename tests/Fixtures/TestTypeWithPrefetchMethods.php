@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Prefetch;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 #[Type(class: TestObject::class)]
 class TestTypeWithPrefetchMethods
 {
-    #[Field(prefetchMethod: 'prefetch1')]
+    #[Field]
     public function test(
         TestObject $testObject,
+        #[Prefetch('prefetch1')]
         $prefetchedData1,
         #[Prefetch('prefetch2')]
         $prefetchedData2,
@@ -25,7 +26,7 @@ class TestTypeWithPrefetchMethods
         return $prefetchedData1[0] . $arg3;
     }
 
-    public function prefetch1(iterable $testObjects, string $arg1)
+    public static function prefetch1(iterable $testObjects, string $arg1)
     {
         return [$arg1];
     }

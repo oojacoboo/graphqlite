@@ -4,10 +4,10 @@
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
 use Exception;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Prefetch;
-use TheCodingMachine\GraphQLite\Annotations\Query;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Prefetch;
+use TheCodingMachine\GraphQLite\Attributes\Query;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
 /**
  */

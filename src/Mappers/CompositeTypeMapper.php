@@ -6,99 +6,105 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\NamedType;
-use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
+use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 
 use function array_map;
 use function array_merge;
 use function array_unique;
 
-class CompositeTypeMapper implements TypeMapperInterface
+/** Asks several type mappers; the first one that maps a class or a name wins, and all of them may add to a type */
+class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
 {
     /** @var array<int,TypeMapperInterface> */
     private array $typeMappers = [];
 
-    /**
-     * The cache of supported classes.
-     *
-     * @var array<int,string>
-     */
+    /** @var array<int,class-string>|null */
     private array|null $supportedClasses = null;
 
+    /** @throws UncalledMethodException */
     public function addTypeMapper(TypeMapperInterface $typeMapper): void
     {
+        UncalledMethods::refuseInTypeMapper($typeMapper);
+
         $this->typeMappers[] = $typeMapper;
+        $this->supportedClasses = null;
     }
 
-    /**
-     * Returns true if this type mapper can map the $className FQCN to a GraphQL type.
-     *
-     * @param class-string<object> $className
-     */
-    public function canMapClassToType(string $className): bool
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapClassToType($className)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Maps a PHP fully qualified class name to a GraphQL type.
-     *
-     * @param class-string<object> $className
-     * @param (OutputType&Type)|null $subType
-     *
-     * @throws CannotMapTypeExceptionInterface
-     */
-    public function mapClassToType(string $className, OutputType|null $subType): MutableInterface
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapClassToType($className)) {
-                return $typeMapper->mapClassToType($className, $subType);
-            }
-        }
-
-        throw CannotMapTypeException::createForType($className);
-    }
-
-    /**
-     * Returns the list of classes that have matching input GraphQL types.
-     *
-     * @return array<int,string>
-     */
+    /** @return array<int,class-string> */
     public function getSupportedClasses(): array
     {
-        if ($this->supportedClasses === null) {
-            if ($this->typeMappers === []) {
-                $this->supportedClasses = [];
-            } else {
-                $supportedClassesArrays = array_map(static function (TypeMapperInterface $typeMapper) {
-                    return $typeMapper->getSupportedClasses();
-                }, $this->typeMappers);
-                $this->supportedClasses = array_unique(array_merge(...$supportedClassesArrays));
-            }
-        }
-
-        return $this->supportedClasses;
+        return $this->supportedClasses ??= array_unique(array_merge(...array_map(
+            static fn (TypeMapperInterface $typeMapper): array => $typeMapper->getSupportedClasses(),
+            $this->typeMappers,
+        )));
     }
 
     /**
-     * Returns true if this type mapper can map the $className FQCN to a GraphQL input type.
+     * @param class-string $className
      *
-     * @param class-string<object> $className
+     * @return MutableObjectType|MutableInterfaceType|null
      */
-    public function canMapClassToInputType(string $className): bool
+    public function mapClassToType(string $className): MutableInterface|null
     {
         foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapClassToInputType($className)) {
+            $type = $typeMapper->mapClassToType($className);
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param class-string $className
+     *
+     * @return (ResolvableMutableInputInterface&InputObjectType)|null
+     */
+    public function mapClassToInputType(string $className): ResolvableMutableInputInterface|null
+    {
+        foreach ($this->typeMappers as $typeMapper) {
+            $type = $typeMapper->mapClassToInputType($className);
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return (NamedType&Type&((ResolvableMutableInputInterface&InputObjectType)|MutableObjectType|MutableInterfaceType))|null */
+    public function mapNameToType(string $typeName): (Type&NamedType)|null
+    {
+        foreach ($this->typeMappers as $typeMapper) {
+            $type = $typeMapper->mapNameToType($typeName);
+            if ($type !== null) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a type mapper has an object or interface type with this name
+     *
+     * @internal
+     */
+    public function isExtendable(string $typeName): bool
+    {
+        foreach ($this->typeMappers as $typeMapper) {
+            // Mapping the name would take the class with the #[Type] attribute out of the container
+            $isExtendable = $typeMapper instanceof ClassFinderTypeMapper || $typeMapper instanceof self
+                ? $typeMapper->isExtendable($typeName)
+                : $typeMapper->mapNameToType($typeName) instanceof MutableInterface;
+            if ($isExtendable) {
                 return true;
             }
         }
@@ -107,86 +113,13 @@ class CompositeTypeMapper implements TypeMapperInterface
     }
 
     /**
-     * Maps a PHP fully qualified class name to a GraphQL input type.
-     *
-     * @param class-string<object> $className
-     *
-     * @return ResolvableMutableInputInterface&InputObjectType
-     *
-     * @throws CannotMapTypeExceptionInterface
-     */
-    public function mapClassToInputType(string $className): ResolvableMutableInputInterface
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapClassToInputType($className)) {
-                return $typeMapper->mapClassToInputType($className);
-            }
-        }
-        throw CannotMapTypeException::createForInputType($className);
-    }
-
-    /**
-     * Returns a GraphQL type by name (can be either an input or output type)
-     *
-     * @param string $typeName The name of the GraphQL type
-     *
-     * @return NamedType&Type&((ResolvableMutableInputInterface&InputObjectType)|MutableInterface)
-     */
-    public function mapNameToType(string $typeName): Type&NamedType
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapNameToType($typeName)) {
-                return $typeMapper->mapNameToType($typeName);
-            }
-        }
-        throw CannotMapTypeException::createForName($typeName);
-    }
-
-    /**
-     * Returns true if this type mapper can map the $typeName GraphQL name to a GraphQL type.
-     *
-     * @param string $typeName The name of the GraphQL type
-     */
-    public function canMapNameToType(string $typeName): bool
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canMapNameToType($typeName)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Returns true if this type mapper can extend an existing type for the $className FQCN
-     *
-     * @param class-string<object> $className
+     * @param class-string $className
      * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
-     */
-    public function canExtendTypeForClass(string $className, MutableInterface $type): bool
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canExtendTypeForClass($className, $type)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Extends the existing GraphQL type that is mapped to $className.
-     *
-     * @param class-string<object> $className
-     * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
-     *
-     * @throws CannotMapTypeExceptionInterface
      */
     public function extendTypeForClass(string $className, MutableInterface $type): void
     {
         foreach ($this->typeMappers as $typeMapper) {
-            if (! $typeMapper->canExtendTypeForClass($className, $type)) {
+            if (! ($typeMapper instanceof TypeExtenderInterface)) {
                 continue;
             }
 
@@ -194,33 +127,11 @@ class CompositeTypeMapper implements TypeMapperInterface
         }
     }
 
-    /**
-     * Returns true if this type mapper can extend an existing type for the $typeName GraphQL type
-     *
-     * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
-     */
-    public function canExtendTypeForName(string $typeName, MutableInterface $type): bool
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canExtendTypeForName($typeName, $type)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Extends the existing GraphQL type that is mapped to the $typeName GraphQL type.
-     *
-     * @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type
-     *
-     * @throws CannotMapTypeExceptionInterface
-     */
+    /** @param MutableInterface&(MutableObjectType|MutableInterfaceType) $type */
     public function extendTypeForName(string $typeName, MutableInterface $type): void
     {
         foreach ($this->typeMappers as $typeMapper) {
-            if (! $typeMapper->canExtendTypeForName($typeName, $type)) {
+            if (! ($typeMapper instanceof TypeExtenderInterface)) {
                 continue;
             }
 
@@ -228,29 +139,11 @@ class CompositeTypeMapper implements TypeMapperInterface
         }
     }
 
-    /**
-     * Returns true if this type mapper can decorate an existing input type for the $typeName GraphQL input type
-     */
-    public function canDecorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): bool
-    {
-        foreach ($this->typeMappers as $typeMapper) {
-            if ($typeMapper->canDecorateInputTypeForName($typeName, $type)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Decorates the existing GraphQL input type that is mapped to the $typeName GraphQL input type.
-     *
-     * @param ResolvableMutableInputInterface&InputObjectType $type
-     */
+    /** @param ResolvableMutableInputInterface&InputObjectType $type */
     public function decorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): void
     {
         foreach ($this->typeMappers as $typeMapper) {
-            if (! $typeMapper->canDecorateInputTypeForName($typeName, $type)) {
+            if (! ($typeMapper instanceof TypeExtenderInterface)) {
                 continue;
             }
 

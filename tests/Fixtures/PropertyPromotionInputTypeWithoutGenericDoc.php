@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures;
 
-use TheCodingMachine\GraphQLite\Annotations as GraphQLite;
+use TheCodingMachine\GraphQLite\Attributes as GraphQLite;
 
 #[GraphQLite\Input]
 class PropertyPromotionInputTypeWithoutGenericDoc

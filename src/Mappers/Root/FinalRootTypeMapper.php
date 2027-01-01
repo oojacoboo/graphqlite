@@ -12,8 +12,11 @@ use phpDocumentor\Reflection\DocBlock;
 use phpDocumentor\Reflection\Type;
 use ReflectionMethod;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
 
 /**
  * The final root type mapper of the RootTypeMapperInterface chain.
@@ -52,6 +55,10 @@ final class FinalRootTypeMapper implements RootTypeMapperInterface
      */
     public function mapNameToType(string $typeName): NamedType&GraphQLType
     {
-        return $this->recursiveTypeMapper->mapNameToType($typeName);
+        try {
+            return $this->recursiveTypeMapper->mapNameToType($typeName);
+        } catch (FailedResolvingInputType | InvalidDirectiveException $e) {
+            throw TypeNotFoundException::createForMistake($typeName, $e);
+        }
     }
 }

@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Tests\Integration;
+
+use Error;
+use GraphQL\Error\DebugFlag;
+use GraphQL\GraphQL;
+use GraphQL\Type\Definition\ObjectType;
+use GraphQL\Type\Definition\Type;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Psr16Cache;
+use TheCodingMachine\GraphQLite\Context\Context;
+use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
+use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
+use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
+use TheCodingMachine\GraphQLite\Schema;
+use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Security\AuthenticationServiceInterface;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\FirstExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\Lamp;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\LampController;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\ExtendedTwice\SecondExtension;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltExtension\Note;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\HandBuiltList\Models\Playlist;
+
+use function array_map;
+
+/**
+ * Code that raises no error in 8.x but means something else in GraphQLite 9
+ */
+final class ChangedInV9Test extends TestCase
+{
+    private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\\';
+
+    /** @param list<class-string> $extensions In the order they are found */
+    #[TestWith([[FirstExtension::class, SecondExtension::class]])]
+    #[TestWith([[SecondExtension::class, FirstExtension::class]])]
+    public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions): void
+    {
+        $this->expectException(DuplicateMappingException::class);
+        $this->expectExceptionMessage("The field 'shout' is added to the type 'Lamp' twice: by class '" . $extensions[0] . "' and by class '" . $extensions[1] . "'.");
+        $this->createLampSchema($extensions);
+    }
+
+    public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void
+    {
+        $schema = $this->createLampSchema([FirstExtension::class], static fn (SchemaFactory $factory) => $factory
+            ->addTypeMapperFactory(new StaticClassListTypeMapperFactory([FirstExtension::class])));
+
+        $this->assertSame(['label', 'price', 'shout'], $schema->getType('Lamp')->getFieldNames());
+        $this->assertSame(['lamp' => ['price' => 'first', 'shout' => 'first']], $this->query($schema, '{ lamp { price shout } }'));
+    }
+
+    public function testExtensionOfAGeneratedPorpaginasType(): void
+    {
+        $this->expectException(TypeNotFoundException::class);
+        $this->expectExceptionMessage('Unknown type "PorpaginasResult_Item"');
+        $this->createSchema('PorpaginasExtension');
+    }
+
+    public function testExtensionOfAHandBuiltTypeWithoutAClass(): void
+    {
+        $note = new ObjectType(['name' => 'Note', 'fields' => ['text' => ['type' => Type::string(), 'resolve' => static fn (Note $note): string => $note->text]]]);
+        $schema = $this->createSchema('HandBuiltExtension', static fn (SchemaFactory $factory) => $factory->addTypeMapper(
+            new StaticTypeMapper(notMappedTypes: [$note]),
+        ));
+
+        $this->assertSame(['note' => ['text' => 'note', 'length' => 4]], $this->query($schema, '{ note { text length } }'));
+    }
+
+    public function testHandBuiltTypeOfAnIterableClassWithAnArray(): void
+    {
+        $this->assertQueriesHaveTypes(['playlist' => 'Playlist!'], $this->createPlaylistSchema('WithArray'));
+        $this->assertQueriesHaveTypes(
+            ['playlist' => 'Playlist!', 'asGeneric' => '[Item!]!', 'asOutputType' => '[Item!]!'],
+            $this->createPlaylistSchema('Recommended'),
+        );
+    }
+
+    public function testObjectWithoutATypeForAnInterface(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+
+        foreach (['cold cache', 'warm cache'] as $message) {
+            $schema = $this->createSchema('UntypedImplementation', cache: $cache, validate: false);
+
+            $this->assertSame(
+                ['car' => ['__typename' => 'Car', 'wheels' => 4], 'boat' => ['__typename' => 'BoatImpl'], 'aircraft' => ['__typename' => 'AircraftImpl']],
+                $this->query($schema, '{ car { __typename wheels } boat { __typename } aircraft { __typename } }'),
+            );
+
+            $errors = GraphQL::executeQuery($schema, '{ truck { __typename wheels } }', contextValue: new Context())->errors;
+            $this->assertCount(1, $errors);
+            $this->assertInstanceOf(CannotMapTypeException::class, $errors[0]->getPrevious());
+            $this->assertSame(
+                'Class "' . self::FIXTURES . 'UntypedImplementation\Truck" was returned for GraphQL interface "Vehicle" but has no GraphQL type, while other classes implementing it have one. Add a #[Type] attribute to "' . self::FIXTURES . 'UntypedImplementation\Truck".',
+                $errors[0]->getPrevious()->getMessage(),
+            );
+        }
+    }
+
+    public function testExtensionByTheNameOfATypeThatIsNotTheDefault(): void
+    {
+        $schema = $this->createSchema('NamedTypeExtension');
+
+        $this->assertSame(['name', 'email'], $schema->getType('Contact')->getFieldNames());
+        $this->assertSame(['initial', 'phone'], $schema->getType('ContactSummary')->getFieldNames());
+        $this->assertSame(
+            ['contact' => ['name' => 'Kate', 'email' => 'kate@example.com'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
+            $this->query($schema, '{ contact { name email } contactSummary { initial phone } }'),
+        );
+
+        $this->assertSame(
+            ['contact' => ['name' => 'Kate', 'phone' => '555'], 'contactSummary' => ['initial' => 'K', 'phone' => '555']],
+            $this->query($this->createSchema('NamedTypeExtensionReplaced'), '{ contact { name phone } contactSummary { initial phone } }'),
+        );
+    }
+
+    public function testAttributeThatCannotBeLoadedFailsTheBuild(): void
+    {
+        $schema = $this->createSchema('BrokenAttribute', validate: false);
+
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage('Interface "Not\Installed\Marker" not found');
+        $schema->getQueryType()->getFields();
+    }
+
+    /** @param callable(SchemaFactory): mixed|null $configure */
+    private function createSchema(
+        string $namespace,
+        callable|null $configure = null,
+        CacheInterface|null $cache = null,
+        bool $validate = true,
+    ): Schema {
+        $factory = (new SchemaFactory($cache ?? new Psr16Cache(new ArrayAdapter()), new AutowiringContainer()))
+            ->prodMode()
+            ->addNamespace(self::FIXTURES . $namespace)
+            ->setAuthenticationService(new class implements AuthenticationServiceInterface {
+                public function isLogged(): bool
+                {
+                    return true;
+                }
+
+                public function getUser(): object|null
+                {
+                    return null;
+                }
+            });
+        if ($configure !== null) {
+            $configure($factory);
+        }
+
+        $schema = $factory->createSchema();
+        if ($validate) {
+            $schema->assertValid();
+        }
+
+        return $schema;
+    }
+
+    /**
+     * @param list<class-string> $extensions
+     * @param callable(SchemaFactory): mixed|null $configure
+     */
+    private function createLampSchema(array $extensions, callable|null $configure = null): Schema
+    {
+        return $this->createSchema('ExtendedTwice', static function (SchemaFactory $factory) use ($extensions, $configure): void {
+            $string = ['type' => Type::string(), 'resolve' => static fn (): string => 'own'];
+            $factory->setFinder(new StaticClassFinder([LampController::class, ...$extensions]));
+            $factory->addTypeMapper(new StaticTypeMapper([Lamp::class => new ObjectType(['name' => 'Lamp', 'fields' => ['label' => $string, 'price' => $string]])]));
+            if ($configure !== null) {
+                $configure($factory);
+            }
+        });
+    }
+
+    private function createPlaylistSchema(string $controllers): Schema
+    {
+        return $this->createSchema('HandBuiltList\\' . $controllers, static function (SchemaFactory $factory): void {
+            $playlist = new ObjectType(['name' => 'Playlist', 'fields' => ['title' => Type::string()]]);
+            $factory->addNamespace(self::FIXTURES . 'HandBuiltList\Models');
+            $factory->addTypeMapper(new StaticTypeMapper([Playlist::class => $playlist]));
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function query(Schema $schema, string $query): array
+    {
+        return GraphQL::executeQuery($schema, $query, contextValue: new Context())
+            ->toArray(DebugFlag::RETHROW_INTERNAL_EXCEPTIONS)['data'];
+    }
+
+    /** @param array<string, string> $expected */
+    private function assertQueriesHaveTypes(array $expected, Schema $schema): void
+    {
+        $this->assertEquals(
+            $expected,
+            array_map(static fn ($field): string => $field->getType()->toString(), $schema->getQueryType()->getFields()),
+        );
+    }
+}

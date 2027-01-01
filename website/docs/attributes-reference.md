@@ -15,12 +15,11 @@ Attributes are listed in alphabetical order.
 
 The `#[Assertion]` attribute  is available in the *thecodingmachine/graphqlite-symfony-validator-bridge* third party package.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorator]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]`, `#[Field]`, `#[Factory]` or `#[Decorate]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
-*constraint*   | *yes       | attribute | One (or many) Symfony validation attributes.
+*constraint*   | *yes*      | attribute | One (or many) Symfony validation attributes.
 
 ## #[Autowire]
 
@@ -28,11 +27,10 @@ Attribute      | Compulsory | Type | Definition
 
 Useful to inject services directly into `#[Field]` method arguments.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
 *identifier*   | *no*       | string | The identifier of the service to fetch. This is optional. Please avoid using this attribute as this leads to a "service locator" anti-pattern.
 
 ## #[Cost]
@@ -53,7 +51,7 @@ The `#[Decorate]` attribute is used [to extend/modify/decorate an input type dec
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-name           | *yes*      | string | The GraphQL input type name extended by this decorator.
+inputTypeName  | *yes*      | string | The GraphQL input type name extended by this decorator.
 
 ## #[EnumValue]
 
@@ -63,10 +61,8 @@ GraphQL enum value.
 
 **Applies on**: cases of an enum annotated (directly or indirectly) with `#[Type]`.
 
-**Schema exposure**: the moment any case of a `#[Type]`-mapped enum carries `#[EnumValue]`, the
-enum is in opt-in mode and only annotated cases are exposed; unannotated cases are hidden. An
-enum with no `#[EnumValue]` on any case stays in legacy mode (every case exposed) and triggers a
-deprecation notice. See [enum value descriptions](descriptions.md#enum-value-descriptions).
+**Schema exposure**: only the cases with `#[EnumValue]` are exposed; the others are hidden. An enum
+without `#[EnumValue]` on any case is refused. See [enum value descriptions](descriptions.md#enum-value-descriptions).
 
 Attribute         | Compulsory | Type   | Definition
 ------------------|------------|--------|-----------
@@ -110,7 +106,7 @@ The `#[Factory]` attribute is used to declare a factory that turns GraphQL input
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
 name           | *no*       | string | The name of the input type. If skipped, the name of class returned by the factory is used instead.
-default        | *no*       | bool | If `true`, this factory will be used by default for its PHP return type. If set to `false`, you must explicitly [reference this factory using the `#[Parameter]` attribute](input-types.mdx#declaring-several-input-types-for-the-same-php-class).
+default        | *no*       | bool | If `true`, this factory will be used by default for its PHP return type. If set to `false`, you must explicitly [reference this factory using the `#[UseInputType]` attribute](input-types.mdx#declaring-several-input-types-for-the-same-php-class).
 description    | *no*       | string | Description of the GraphQL input type produced by this factory. When omitted, the factory method's docblock summary is used (see [schema descriptions](descriptions.md)). An explicit empty string `''` deliberately suppresses the docblock fallback.
 
 ## #[FailWith]
@@ -140,27 +136,9 @@ description                   | *no*       | string        | Field description d
 [outputType](custom-types.mdx) | *no*       | string        | Forces the GraphQL output type of a query.
 [inputType](input-types.mdx)   | *no*       | string        | Forces the GraphQL input type of a query.
 
-## #[HideIfUnauthorized]
-
-<div class="alert alert--warning">This attribute only works when a Schema is used to handle exactly one use request.
-If you serve your GraphQL API from long-running standalone servers (like Laravel Octane, Swoole, RoadRunner etc) and
-share the same Schema instance between multiple requests, please avoid using #[HideIfUnauthorized]: a query, mutation or
-subscription is hidden or shown for all of them, depending on the user of the request that built it.</div>
-
-The `#[HideIfUnauthorized]` attribute is used to completely hide the query/mutation/subscription/field if the user is not authorized
-to access it (according to the `#[Logged]` and `#[Right]` attributes).
-
-**Applies on**: methods or properties annotated with `#[Query]`, `#[Mutation]` or `#[Field]` and one of `#[Logged]` or `#[Right]` attributes.
-
-`#[HideIfUnauthorized]` and `#[FailWith]` are mutually exclusive.
-
 ## #[HideParameter]
 
 Removes [an argument from the GraphQL schema](input-types.mdx#ignoring-some-parameters).
-
-Attribute      | Compulsory | Type | Definition
----------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter to hide
 
 ## #[InjectUser]
 
@@ -169,11 +147,7 @@ query/mutation/subscription/field.
 
 See [the authentication and authorization page](authentication-authorization.mdx) for more details.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
-
-Attribute      | Compulsory | Type   | Definition
----------------|------------|--------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
 
 ## #[Input]
 
@@ -186,7 +160,6 @@ Attribute      | Compulsory | Type   | Definition
 name           | *no*       | string | The name of the GraphQL input type generated. If not passed, the name of the class with suffix "Input" is used. If the class ends with "Input", the "Input" suffix is not added.
 description    | *no*       | string | Description of the input type in the documentation. If not passed, PHP doc comment is used.
 default        | *no*       | bool   | Name of the input type represented in your GraphQL schema. Defaults to `true` *only if* the name is not specified. If `name` is specified, this will default to `false`, so must also be included for `true` when `name` is used.
-update         | *no*       | bool   | Deprecated. `#[Input(update: true)]` still works for compatibility, but for partial updates you should prefer nullable fields with `Undefined` so omitted values can be distinguished from explicit `null`.
 
 ## #[Logged]
 
@@ -209,7 +182,7 @@ name           | *yes*       | string | The name of the field.
 phpType     | *no*(*)       | string | The PHP type of the field (as you would write it in a Docblock)
 description    | *no*       | string | Field description displayed in the GraphQL docs. If not set, no description will be shown.
 sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`.
 
 (*) **Note**: `outputType` and `phpType` are mutually exclusive. You MUST provide one of them.
 
@@ -252,6 +225,7 @@ description    | *no*       | string | Description of the query in the documenta
 The `#[Right]` attribute is used to declare a Query/Mutation/Field is only visible to users with a specific right.
 
 **Applies on**: methods or properties annotated with `#[Query]`, `#[Mutation]` or `#[Field]`.
+Repeatable: the user needs every `#[Right]` declared on a field.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
@@ -270,7 +244,7 @@ Repeatable: every `#[Security]` attribute declared on a field must pass.
 Attribute      | Compulsory | Type           | Definition
 ---------------|------------|----------------|--------
 expression     | see below  | string         | A security expression, evaluated by Symfony ExpressionLanguage. Also accepted as the attribute's first positional argument: `#[Security("is_granted('X')")]`
-rule           | see below  | array \| object | A callable receiving a `SecurityRuleContext`, or the `SecurityRuleContextInterface` it implements, and returning `bool`. Must be passed by name (`rule:`) — the first positional argument is the expression, so a positional callable is either a `TypeError` or silently read as a legacy data array. Prefer first-class callable syntax (`self::canShow(...)`, PHP 8.5+); `[Rules::class, 'canShow']` works on 8.2+ and is the only form that can name a container-resolved method. A bare method-name string is **not** accepted here, unlike `#[Prefetch]`
+rule           | see below  | array \| object | A callable receiving a `SecurityRuleContext`, or the `SecurityRuleContextInterface` it implements, and returning `bool`. Must be passed by name (`rule:`): the first positional argument is the expression, so a positional callable is a `TypeError`. Prefer first-class callable syntax (`self::canShow(...)`, PHP 8.5+); `[Rules::class, 'canShow']` works on every PHP version and is the only form that can name a container-resolved method. A bare method-name string is **not** accepted here, unlike `#[Prefetch]`
 failWith       | *no*       | mixed          | Value returned instead of denying. Cannot be combined with *message* or *statusCode*
 message        | *no*       | string         | Error message when access is denied. Always wins when given. When omitted, the message the rule states if it implements `SecurityRuleMessageInterface` (opt in), otherwise `Access denied.`
 statusCode     | *no*       | int            | Status code when access is denied. Defaults to `403`
@@ -288,11 +262,12 @@ The `#[SourceField]` attribute is used to declare a GraphQL field.
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
 name           | *yes*       | string | The name of the field.
-[outputType](custom-types.mdx)     | *no*       | string | Forces the GraphQL output type of the field. Otherwise, return type is used.
+[outputType](custom-types.mdx)     | *no*       | string | Forces the GraphQL output type of the field. Otherwise, the return type of the method or the type of the property is used.
 phpType        | *no*       | string | The PHP type of the field (as you would write it in a Docblock)
-description    | *no*       | string | Field description displayed in the GraphQL docs. If it's empty PHP doc comment of the method in the source class is used instead.
-sourceName     | *no*       | string | The name of the property in the source class. If not set, the `name` will be used to get property value.
-annotations    | *no*       | array\<Annotations\>  | A set of annotations that apply to this field. You would typically used a "#[Logged]" or "#[Right]" attribute as class here.
+description    | *no*       | string | Field description displayed in the GraphQL docs. If it's not given, the PHP doc comment of the method or property in the source class is used instead.
+sourceName     | *no*       | string | The name of the method or property in the source class, or the name a getter such as `getX()` is found by. If not set, the `name` is used.
+attributes     | *no*       | array\<object\>  | The attributes that apply to this field, such as `new Logged()` or `new Right("...")`.
+parameterAttributes | *no*  | array\<string, array\<object\>\>  | The attributes that apply to a parameter of the method, with the name of the parameter as the key.
 
 **Note**: `outputType` and `phpType` are mutually exclusive.
 
@@ -320,16 +295,14 @@ Attribute      | Compulsory | Type | Definition
 class          | *no*       | string | The targeted class/enum for the actual type. If no "class" attribute is passed, the type applies to the current class/enum. The current class/enum is assumed to be an entity (not service). If the "class" attribute *is passed*, [the class/enum annotated with `#[Type]` becomes a service](external-type-declaration.mdx).
 name           | *no*       | string | The name of the GraphQL type generated. If not passed, the name of the class is used. If the class ends with "Type", the "Type" suffix is removed
 default        | *no*       | bool   | Defaults to *true*. Whether the targeted PHP class should be mapped by default to this type.
-external       | *no*       | bool   | Whether this is an [external type declaration](external-type-declaration.mdx) or not. You usually do not need to use this attribute since this value defaults to true if a "class" attribute is set. This is only useful if you are declaring a type with no PHP class mapping using the "name" attribute.
 description    | *no*       | string | Description of the GraphQL type in the schema documentation. When omitted, the class docblock summary is used (see [schema descriptions](descriptions.md)). An explicit empty string `''` deliberately suppresses the docblock fallback.
 
 ## #[UseInputType]
 
 Used to override the GraphQL input type of a PHP parameter.
 
-**Applies on**: methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
+**Applies on**: parameters of methods annotated with `#[Query]`, `#[Mutation]` or `#[Field]` attribute.
 
 Attribute      | Compulsory | Type | Definition
 ---------------|------------|------|--------
-*for*          | *yes*      | string | The name of the PHP parameter
 *inputType*    | *yes*      | string | The GraphQL input type to force for this input field

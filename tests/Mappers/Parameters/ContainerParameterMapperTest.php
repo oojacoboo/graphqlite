@@ -12,8 +12,8 @@ use phpDocumentor\Reflection\Type;
 use ReflectionMethod;
 use ReflectionParameter;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\Autowire;
-use TheCodingMachine\GraphQLite\Annotations\ParameterAnnotations;
+use TheCodingMachine\GraphQLite\Attributes\Autowire;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Parameters\ParameterInterface;
 
 class ContainerParameterMapperTest extends AbstractQueryProvider
@@ -26,14 +26,14 @@ class ContainerParameterMapperTest extends AbstractQueryProvider
         $parameter = $refMethod->getParameters()[0];
 
         $this->expectException(MissingAutowireTypeException::class);
-        $this->expectExceptionMessage('For parameter $foo in TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\ContainerParameterMapperTest::dummy, annotated with annotation @Autowire, you must either provide a type-hint or specify the container identifier with @Autowire(identifier="my_service")');
+        $this->expectExceptionMessage('For parameter $foo in TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\ContainerParameterMapperTest::dummy, annotated with #[Autowire], you must either provide a type-hint or specify the container identifier with #[Autowire(identifier: "my_service")]');
         $mapper->mapParameter(
             $parameter,
             new DocBlock(),
             null,
-            $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$parameter])['foo'],
+            self::getParameterAttributes($parameter),
             new class implements ParameterHandlerInterface {
-                public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, ParameterAnnotations $parameterAnnotations): ParameterInterface
+                public function mapParameter(ReflectionParameter $parameter, DocBlock $docBlock, Type|null $paramTagType, AttributeBag $attributes): ParameterInterface
                 {
                 }
             },

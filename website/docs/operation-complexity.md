@@ -208,6 +208,63 @@ query {
 }
 ```
 
+A multiplier below `1` counts as `1`.
+
+## Paginated results
+
+The `items` field of a [paginated result](pagination.mdx) uses its `limit` as a multiplier.
+
+Cost calculation: `20 * (1 + 1)`
+
+```graphql
+query {
+    books {
+        items(limit: 20) {
+            title
+        }
+    }
+}
+```
+
+The field that returns the result adds its own cost, here `1`.
+
+Without a `limit`, `items` returns every item but is counted once. If a result can be large, wrap it in one that caps
+the number of items:
+
+```php
+class CappedResult implements Porpaginas\Result
+{
+    private const MAX_ITEMS = 100;
+
+    public function __construct(private readonly Porpaginas\Result $result) {}
+
+    public function take($offset, $limit): Porpaginas\Page
+    {
+        // With some results, a negative limit returns almost every item
+        return $this->result->take($offset, max(0, min($limit, self::MAX_ITEMS)));
+    }
+
+    public function count(): int
+    {
+        return $this->result->count();
+    }
+
+    // Used when the query has no limit
+    public function getIterator(): Traversable
+    {
+        return $this->result->take(0, self::MAX_ITEMS)->getIterator();
+    }
+}
+```
+
+Then return `new CappedResult($result)` from your field, with `Porpaginas\Result` as its return type. The `@return` statement
+stays as it is.
+
+## Interfaces and parent types
+
+A field is counted with the `#[Cost]` of the type it is selected on. A query that selects it on an interface or a parent type
+ignores the `#[Cost]` of the class, so put the highest cost on the field of the interface or parent type too.
+
 ## Cost in the schema description
 
 GraphQLite lists each field's cost after its description, so clients can see it through introspection:
@@ -232,5 +289,16 @@ $builder = new Psr15GraphQLMiddlewareBuilder($schema);
 $builder->limitQueryComplexity(1000);
 ```
 
-Beware that introspection queries would also be limited in complexity. A full introspection
-query sits at around `107` points, so we recommend a minimum of `150` for query complexity limit.
+### Introspection
+
+This limit does not count `__schema` or the fields below it, so a short introspection query can return a very large response.
+If your clients don't need introspection in production, turn it off:
+
+```php
+use GraphQL\Validator\Rules\DisableIntrospection;
+
+$builder->addValidationRule(new DisableIntrospection(DisableIntrospection::ENABLED));
+```
+
+If they do, [limit the query depth](#query-depth) to `11` or more, which the standard introspection query needs. A depth limit
+does not stop a query that repeats `__schema` under many aliases, so leave introspection on for trusted clients only.

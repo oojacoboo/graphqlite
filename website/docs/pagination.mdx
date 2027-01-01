@@ -59,4 +59,40 @@ products {
 
 Results are wrapped into an item field. You can use the "limit" and "offset" parameters to apply pagination automatically.
 
+Without a "limit", every item is returned. To cap a large result, or to see how a limit on query complexity counts the items,
+see [operation complexity](operation-complexity.md#paginated-results).
+
 The "count" field returns the **total count** of items.
+
+## Adding fields
+
+The type of a result, `PorpaginasResult_Product` here, is generated, and `#[ExtendType]` cannot add fields to it. To add some,
+return a class of your own with `#[Type]` that wraps the result:
+
+```php
+#[Type]
+class ProductPage
+{
+    public function __construct(private readonly Porpaginas\Result $products)
+    {
+    }
+
+    /**
+     * @return Product[]
+     */
+    #[Field]
+    public function getProducts(): Porpaginas\Result
+    {
+        return $this->products;
+    }
+
+    #[Field]
+    public function getPageCount(int $limit): int
+    {
+        return (int) ceil(count($this->products) / $limit);
+    }
+}
+```
+
+A class that implements `Porpaginas\Result` and has `#[Type]` itself is published as that type, with the fields you give it and
+without `items` and `count`.

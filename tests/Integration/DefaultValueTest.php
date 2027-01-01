@@ -10,7 +10,6 @@ use GraphQL\GraphQL;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\Attributes\DataProvider;
-use TheCodingMachine\GraphQLite\Schema;
 
 use function assert;
 use function version_compare;
@@ -20,7 +19,7 @@ class DefaultValueTest extends IntegrationTestCase
 {
     public function testArgumentWithDefaultIsNullableOnlyWhenItsTypeIs(): void
     {
-        $field = $this->getSchema()->getQueryType()->getField('articlesPage');
+        $field = $this->createSchema()->getQueryType()->getField('articlesPage');
 
         $this->assertSame('Int!', $field->getArg('limit')->getType()->toString());
         $this->assertSame(25, $field->getArg('limit')->defaultValue);
@@ -32,7 +31,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testOmittedArgumentUsesDefault(): void
     {
-        $schema = $this->getSchema();
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '{ articlesPage }');
         $this->assertSame('limit: 25, offset: 0', $this->getSuccessResult($result)['articlesPage']);
@@ -48,7 +47,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testNullIsRefusedUnlessTheTypeIsNullable(): void
     {
-        $schema = $this->getSchema();
+        $schema = $this->createSchema();
 
         $result = GraphQL::executeQuery($schema, '{ articlesPage(offset: null) }');
         $this->assertSame('limit: 25, offset: NULL', $this->getSuccessResult($result)['articlesPage']);
@@ -70,7 +69,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testFactoryParameterWithDefault(): void
     {
-        $schema = $this->getSchema();
+        $schema = $this->createSchema();
 
         $inputType = Type::getNamedType($schema->getQueryType()->getField('searchArticles')->getArg('search')->getType());
         assert($inputType instanceof InputObjectType);
@@ -97,7 +96,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testFactoryWithoutRequiredParametersMakesItsArgumentOptional(): void
     {
-        $schema = $this->getSchema();
+        $schema = $this->createSchema();
 
         $argument = $schema->getQueryType()->getField('searchArticles')->getArg('search');
         $this->assertSame('ArticleSearchInput', $argument->getType()->toString());
@@ -108,7 +107,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testSetterWithDefaultIsOptional(): void
     {
-        $schema = $this->getSchema();
+        $schema = $this->createSchema();
 
         $inputType = Type::getNamedType($schema->getQueryType()->getField('sortArticles')->getArg('sort')->getType());
         assert($inputType instanceof InputObjectType);
@@ -128,7 +127,7 @@ class DefaultValueTest extends IntegrationTestCase
 
     public function testSetterStaysRequiredWithoutDefaultOrWithNamedType(): void
     {
-        $inputType = $this->getSchema()->getType('ArticleWindowInput');
+        $inputType = $this->createSchema()->getType('ArticleWindowInput');
         assert($inputType instanceof InputObjectType);
 
         foreach (['size', 'start'] as $name) {
@@ -146,7 +145,7 @@ class DefaultValueTest extends IntegrationTestCase
     public function testNullIsRefusedWhenThePhpTypeCannotHoldIt(string $query, array $variables, string $name): void
     {
         // Unsafe exceptions, such as a TypeError from passing the null on, are rethrown here.
-        $errors = GraphQL::executeQuery($this->getSchema(), $query, variableValues: $variables)
+        $errors = GraphQL::executeQuery($this->createSchema(), $query, variableValues: $variables)
             ->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'];
         $this->assertCount(1, $errors);
         $this->assertSame("Argument '" . $name . "' may be omitted but cannot be null", $errors[0]['message']);
@@ -174,7 +173,7 @@ class DefaultValueTest extends IntegrationTestCase
     #[DataProvider('nullVariableInInputLiteralProvider')]
     public function testNullVariableInInputLiteralIsRefused(string $query, array $variables, string $argument, string $field): void
     {
-        $errors = GraphQL::executeQuery($this->getSchema(), $query, variableValues: $variables)
+        $errors = GraphQL::executeQuery($this->createSchema(), $query, variableValues: $variables)
             ->toArray(DebugFlag::RETHROW_UNSAFE_EXCEPTIONS)['errors'];
         $this->assertCount(1, $errors);
 
@@ -208,13 +207,5 @@ class DefaultValueTest extends IntegrationTestCase
             'sort',
             'limit',
         ];
-    }
-
-    private function getSchema(): Schema
-    {
-        $schema = $this->mainContainer->get(Schema::class);
-        assert($schema instanceof Schema);
-
-        return $schema;
     }
 }

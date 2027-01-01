@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests;
 
 use PHPUnit\Framework\TestCase;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 use TheCodingMachine\GraphQLite\NamingStrategy;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Utils\FieldAccessorPrefixes;
@@ -18,7 +20,7 @@ class NamingStrategyTest extends TestCase
         $factory = new Factory();
         $this->assertSame('FooClassInput', $namingStrategy->getInputTypeName('Bar\\FooClass', $factory));
 
-        $factory = new Factory(['name'=>'MyInputType']);
+        $factory = new Factory(name: 'MyInputType');
         $this->assertSame('MyInputType', $namingStrategy->getInputTypeName('Bar\\FooClass', $factory));
     }
 
@@ -75,10 +77,25 @@ class NamingStrategyTest extends TestCase
     {
         $namingStrategy = new NamingStrategy();
 
-        $type = new Type(['name' => 'foo']);
+        $type = new Type(name: 'foo');
 
         $name = $namingStrategy->getOutputTypeName(TestObject::class, $type);
         $this->assertSame('foo', $name);
+    }
+
+    public function testATypeThatIsItsOwnClassKeepsItsSuffix(): void
+    {
+        $this->assertSame('FooType', (new NamingStrategy())->getOutputTypeName('App\\FooType', new Type()));
+    }
+
+    public function testAnExternalTypeIsNamedAfterItselfWithTheSuffixAndElseAfterItsTarget(): void
+    {
+        $namingStrategy = new NamingStrategy();
+        $type = new Type(class: TestObject::class);
+
+        $this->assertSame('Foo', $namingStrategy->getOutputTypeName('App\\FooType', $type));
+        $this->assertSame('TestObject', $namingStrategy->getOutputTypeName('App\\Description', $type));
+        $this->assertSame('TestObject', $namingStrategy->getOutputTypeName('Description', $type));
     }
 
     public function testGetUnionTypeName(): void

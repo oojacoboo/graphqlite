@@ -4,17 +4,13 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite;
 
+use GraphQL\Type\Definition\FieldDefinition;
+
 /**
- * Returns a list of queries to be put in the GraphQL schema
+ * Provides queries, mutations and subscriptions to put in the GraphQL schema
  */
 interface QueryProviderInterface
 {
-    /** @return QueryField[] */
-    public function getQueries(): array;
-
-    /** @return QueryField[] */
-    public function getMutations(): array;
-
-    /** @return QueryField[] */
-    public function getSubscriptions(): array;
+    /** @return array<FieldDefinition> Fields are known by their own name; the keys are ignored. */
+    public function getFields(Operation $operation): array;
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Controllers;
 
-use TheCodingMachine\GraphQLite\Annotations\Query;
+use TheCodingMachine\GraphQLite\Attributes\Query;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Directives\UppercaseDirective;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Inputs\OneOfLookup;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Inputs\WidgetLookup;

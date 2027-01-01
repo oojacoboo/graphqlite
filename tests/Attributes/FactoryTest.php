@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace TheCodingMachine\GraphQLite\Tests\Attributes;
+
+use PHPUnit\Framework\TestCase;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
+use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
+
+class FactoryTest extends TestCase
+{
+    public function testExceptionInConstruct(): void
+    {
+        $this->expectException(GraphQLRuntimeException::class);
+        new Factory(default: false);
+    }
+
+    public function testDescriptionDefaultsToNull(): void
+    {
+        $factory = new Factory();
+        $this->assertNull($factory->getDescription());
+    }
+
+    public function testDescriptionFromConstructor(): void
+    {
+        $factory = new Factory(description: 'Factory description');
+        $this->assertSame('Factory description', $factory->getDescription());
+    }
+}

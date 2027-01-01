@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Types;
 
 use DateTimeInterface;
-use TheCodingMachine\GraphQLite\Annotations\Decorate;
-use TheCodingMachine\GraphQLite\Annotations\Factory;
+use TheCodingMachine\GraphQLite\Attributes\Decorate;
+use TheCodingMachine\GraphQLite\Attributes\Factory;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 

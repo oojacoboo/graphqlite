@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DuplicateTypeNames;
 
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Type;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Type;
 
-/** GraphQLite generates an object type named "ShapeImpl" for it. */
+/** GraphQLite generates an object type named "ShapeImpl" for it, because no class with a type implements it. */
 #[Type]
 interface Shape
 {

@@ -6,8 +6,8 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Inputs;
 
 use DateTimeImmutable;
 use RuntimeException;
-use TheCodingMachine\GraphQLite\Annotations\Field;
-use TheCodingMachine\GraphQLite\Annotations\Input;
+use TheCodingMachine\GraphQLite\Attributes\Field;
+use TheCodingMachine\GraphQLite\Attributes\Input;
 
 #[Input]
 class TestConstructorAndProperties

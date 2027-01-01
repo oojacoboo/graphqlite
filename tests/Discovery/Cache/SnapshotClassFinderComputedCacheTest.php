@@ -101,7 +101,7 @@ class SnapshotClassFinderComputedCacheTest extends TestCase
         $arrayAdapter->setLogger(new ExceptionLogger());
         $cache = new Psr16Cache($arrayAdapter);
 
-        $classFinderComputedCache = new SnapshotClassFinderComputedCache($cache);
+        $classFinderComputedCache = new SnapshotClassFinderComputedCache($cache, new ModificationTimes());
 
         $classList = [
             FooType::class,
@@ -135,6 +135,7 @@ class SnapshotClassFinderComputedCacheTest extends TestCase
         ], $result);
 
         $this->touch((new ReflectionClass(FooType::class))->getFileName());
+        $classFinderComputedCache = new SnapshotClassFinderComputedCache($cache, new ModificationTimes());
 
         [$result] = $classFinderComputedCache->compute(
             new StaticClassFinder($classList),
@@ -304,7 +305,7 @@ class SnapshotClassFinderComputedCacheTest extends TestCase
 
     public function testIgnoresEntriesStoredWithoutAVersion(): void
     {
-        $entry = ['dependencies' => FilesSnapshot::for([$this->path('Other')]), 'matching' => true, 'data' => 'Old'];
+        $entry = ['dependencies' => FilesSnapshot::for([$this->path('Other')], new ModificationTimes()), 'matching' => true, 'data' => 'Old'];
         $this->cache->set('key.hash.entries', [$this->path('Other') => $entry]);
 
         $this->assertSame(['Base', 'Child', 'Other'], $this->build($this->finder()));
@@ -329,27 +330,6 @@ class SnapshotClassFinderComputedCacheTest extends TestCase
         $computedCache = $this->computedCache();
         $this->assertSame(['Base', 'Child', 'Other'], $build($computedCache, $this->finder(), 'one'));
         $this->assertSame(['Base', 'Child'], $build($computedCache, $this->finder($withoutOther), 'two'));
-    }
-
-    public function testClassesAreNotRememberedWithoutModificationTimes(): void
-    {
-        $computedCache = new SnapshotClassFinderComputedCache($this->cache);
-        $build = static fn (ClassFinder $finder) => $computedCache->compute(
-            $finder,
-            'key',
-            static fn (ReflectionClass $class) => $class->getShortName(),
-            static fn (array $entries) => array_values($entries),
-        );
-        $finder = $this->finder();
-
-        $build($finder);
-        $this->touch($this->path('Other'));
-        $build($finder);
-        $this->touch($this->path('Other'));
-        $build($finder);
-
-        $this->assertSame([$this->path('Other')], $this->iterations[1]);
-        $this->assertSame([$this->path('Other')], $this->iterations[2]);
     }
 
     public function testFileInTheClassMapForSeveralClasses(): void

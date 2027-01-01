@@ -15,14 +15,13 @@ Just like the `#[Logged]` or `#[Right]` attribute, you can develop your own attr
 ## Field middlewares
 
 GraphQLite is based on the Webonyx/Graphql-PHP library. In Webonyx, fields are represented by the `FieldDefinition` class.
-In order to create a `FieldDefinition` instance for your field, GraphQLite goes through a series of "middlewares".
-
-![](/img/field_middleware.svg)
+Before GraphQLite creates the `FieldDefinition` of your field, it passes a description of the field through a series of
+"middlewares".
 
 Each middleware is passed a `TheCodingMachine\GraphQLite\QueryFieldDescriptor` instance. This object contains all the
 parameters used to initialize the field (like the return type, the list of arguments, the resolver to be used, etc...)
 
-Each middleware must return a `GraphQL\Type\Definition\FieldDefinition` (the object representing a field in Webonyx/GraphQL-PHP).
+Each middleware returns the `QueryFieldDescriptor` to publish, or `null` to leave the field out of the schema.
 
 ```php
 /**
@@ -30,38 +29,107 @@ Each middleware must return a `GraphQL\Type\Definition\FieldDefinition` (the obj
  */
 interface FieldMiddlewareInterface
 {
-    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): ?FieldDefinition;
+    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null;
 }
 ```
 
 ```php
-class QueryFieldDescriptor
+class QueryFieldDescriptor extends FieldDescriptor
 {
-    public function getName() { /* ... */ }
-    public function withName(string $name): self  { /* ... */ }
-    public function getType() { /* ... */ }
-    public function withType($type): self  { /* ... */ }
-    public function getParameters(): array  { /* ... */ }
-    public function withParameters(array $parameters): self  { /* ... */ }
-    public function withCallable(callable $callable): self { /* ... */ }
-    public function withTargetMethodOnSource(?string $targetMethodOnSource): self { /* ... */ }
-    public function isInjectSource(): bool { /* ... */ }
-    public function withInjectSource(bool $injectSource): self { /* ... */ }
-    public function getDescription(): ?string { /* ... */ }
-    public function withDescription(?string $description): self { /* ... */ }
-    public function getDescriptionItems(): array { /* ... */ }
-    public function withAddedDescriptionItem(string $item): self { /* ... */ }
-    /** @deprecated Use withAddedDescriptionItem() */
-    public function withAddedDescriptionLines(string $description): self { /* ... */ }
-    public function getMiddlewareAnnotations(): MiddlewareAnnotations { /* ... */ }
-    public function withMiddlewareAnnotations(MiddlewareAnnotations $middlewareAnnotations): self { /* ... */ }
-    public function getOriginalResolver(): ResolverInterface { /* ... */ }
+    // Inherited from FieldDescriptor
+    public function getName(): string { /* ... */ }
+    public function withName(string $name): static { /* ... */ }
+    public function getParameters(): array { /* ... */ }
+    public function withParameters(array $parameters): static { /* ... */ }
     public function getResolver(): callable { /* ... */ }
-    public function withResolver(callable $resolver): self { /* ... */ }
+    public function withResolver(callable $resolver): static { /* ... */ }
+    public function getDescription(): ?string { /* ... */ }
+    public function withDescription(?string $description): static { /* ... */ }
+    public function getDescriptionItems(): array { /* ... */ }
+    public function withAddedDescriptionItem(string $item): static { /* ... */ }
+    public function getAttributes(): AttributeBag { /* ... */ }
+
+    // Its own
+    public function getType(): OutputType&Type { /* ... */ }
+    public function withType(OutputType&Type $type): static { /* ... */ }
+    public function getOriginalResolver(): ResolverInterface { /* ... */ }
+    public function getDeprecationReason(): ?string { /* ... */ }
+    public function withDeprecationReason(?string $deprecationReason): static { /* ... */ }
+    public function getComplexity(): ?Closure { /* ... */ }
+    public function withComplexity(Closure $complexity): static { /* ... */ }
+    public function getAstNode(): ?FieldDefinitionNode { /* ... */ }
+    public function withAstNode(FieldDefinitionNode $astNode): static { /* ... */ }
 }
 ```
 
-The role of a middleware is to analyze the `QueryFieldDescriptor` and modify it (or to directly return a `FieldDefinition`).
+The descriptor is immutable: the `with*()` methods return a changed copy, which your middleware must return.
+
+GraphQLite builds the field from the descriptor that the last middleware returns, so everything about the field goes on the
+descriptor: `withComplexity()` takes the function that computes its
+[complexity](operation-complexity.md), and `withAstNode()` its AST node. The [directives](directives.md) of the field are added to
+that node.
+
+Your middlewares run in the order you register them, and before those of GraphQLite. When several of them wrap the resolver with
+`withResolver()`, the first wrapper is the innermost: at request time the checks of `#[Logged]`, `#[Right]` and `#[Security]` run
+first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver. See
+[the order at request time](directives.md#wrapping-a-field-resolver) for a field that also has directives.
+
+A resolver is called with the source object (for a query, mutation or subscription the root value, usually `null`), followed by one
+argument for each entry of `getParameters()`, in the same order. This also holds for a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`: the
+method takes the source as its first parameter, but `getParameters()` does not list it. To know whether a field has such a method,
+call `passesSource()` on the original resolver when that is a `ServiceResolver`.
+
+```php
+$resolver = $field->getResolver();
+
+return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver): mixed {
+    // ...
+
+    return $resolver($source, ...$arguments);
+});
+```
+
+### Supporting GraphQLite 8 and 9
+
+In GraphQLite 8 a middleware has a `process()` method instead, which gets a handler and returns the built field. A package that
+supports `^8.6 || ^9.0` can have both methods in one class. Put your code in `processField()`, and let `process()` call it:
+
+```php
+public function process(QueryFieldDescriptor $descriptor, FieldHandlerInterface $handler): FieldDefinition|null
+{
+    $field = $this->processField($descriptor);
+
+    return $field === null ? null : $handler->handle($field);
+}
+```
+
+Version 9 never calls `process()`, and the class loads without `FieldHandlerInterface`, which only GraphQLite 8 has. An input
+field middleware does the same with `processInputField()` and `InputFieldHandlerInterface`. `withComplexity()` and `withAstNode()`
+exist in version 9 only.
+
+Anything that only `process()` does is lost in version 9, without an error. Do it in `processField()`: add a check with
+`withResolver()`, and return `null` to hide the field.
+
+To check an argument, read it by name. Its position differs between the versions: on a field of a class with `#[ExtendType]` or
+`#[Type(class: ...)]`, GraphQLite 8 passes the source twice.
+
+```php
+$resolver = $field->getResolver();
+$names = array_keys($field->getParameters());
+
+return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver, $names): mixed {
+    // Count from the end, to leave out the second source of version 8
+    $argumentsByName = array_combine($names, array_slice($arguments, count($arguments) - count($names)));
+
+    if (($argumentsByName['limit'] ?? 0) > 100) {
+        throw new GraphQLException('The limit is 100 at most.');
+    }
+
+    return $resolver($source, ...$arguments);
+});
+```
+
+### Descriptions and hidden fields
 
 To publish metadata about a field (an access rule, a cost), add it with `withAddedDescriptionItem()` rather than
 editing the description: items are listed after the description as a Markdown list (see
@@ -72,6 +140,13 @@ a field that was built is kept for the lifetime of the Schema instance. If you u
 and share the same Schema instance across requests, you will not be able to hide fields based on request data: once a request
 has built a query, mutation or subscription, every later request can use it. Call `$schema->getTypeMap()` when the worker
 starts to build all the fields before the first request.
+
+Hiding a field does not bring back the one it replaces. If `User` extends `Contact` and declares `email` again, and your middleware
+hides that `email`, then `User` has none. Hide the `email` of `Contact` as well, or `$schema->assertValid()` reports an error, because
+`User` implements `ContactInterface`.
+
+Register a middleware that renames fields before one that hides them. In the other order, a field that already has the new name can
+stay in the schema, without the guard of the hidden one.
 
 Middlewares run when a field is built. A query, mutation or subscription is built when a request uses it, so don't rely on
 your middleware having seen the other ones. They are all built, and may go through the middlewares a second time, when
@@ -85,9 +160,12 @@ using the name runs the field that declares it, without the guards of the rename
 
 ## Attributes parsing
 
-Take a look at the `QueryFieldDescriptor::getMiddlewareAnnotations()`.
+Take a look at the `QueryFieldDescriptor::getAttributes()`.
 
-It returns the list of attributes applied to your field that implements the `MiddlewareAnnotationInterface`.
+It returns an `AttributeBag` with the attributes applied to your field: those on the method or property, and those passed in the
+"attributes" argument of a `#[SourceField]` or `#[MagicField]`. Ask it for an attribute by class: `get()` returns the attribute, or
+`null` if the field doesn't have it, and `all()` returns a list, for an attribute that can be repeated. The class can be a parent class
+or an interface of the attribute.
 
 Let's imagine you want to add a `#[OnlyDebug]` attribute that displays a field/query/mutation only in debug mode (and
 hides the field in production). That could be useful, right?
@@ -98,15 +176,14 @@ First, we have to define the attribute.
 namespace App\Annotations;
 
 use Attribute;
-use TheCodingMachine\GraphQLite\Annotations\MiddlewareAnnotationInterface;
 
 #[Attribute(Attribute::TARGET_METHOD)]
-class OnlyDebug implements MiddlewareAnnotationInterface
+class OnlyDebug
 {
 }
 ```
 
-Apart from being a classical attribute, this class implements the `MiddlewareAnnotationInterface`. This interface is a "marker" interface. It does not have any methods. It is just used to tell GraphQLite that this attribute is to be used by middlewares.
+It's a regular PHP attribute; it doesn't have to implement or extend anything.
 
 Now, we can write a middleware that will act upon this attribute.
 
@@ -115,7 +192,6 @@ namespace App\Middlewares;
 
 use App\Annotations\OnlyDebug;
 use TheCodingMachine\GraphQLite\Middlewares\FieldMiddlewareInterface;
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 /**
@@ -123,14 +199,9 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
  */
 class OnlyDebugFieldMiddleware implements FieldMiddlewareInterface
 {
-    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): ?FieldDefinition
+    public function processField(QueryFieldDescriptor $field): ?QueryFieldDescriptor
     {
-        $annotations = $queryFieldDescriptor->getMiddlewareAnnotations();
-
-        /**
-         * @var OnlyDebug $onlyDebug
-         */
-        $onlyDebug = $annotations->getAnnotationByType(OnlyDebug::class);
+        $onlyDebug = $field->getAttributes()->get(OnlyDebug::class);
 
         if ($onlyDebug !== null && !DEBUG) {
             // If the onlyDebug attribute is present, returns null.
@@ -138,8 +209,8 @@ class OnlyDebugFieldMiddleware implements FieldMiddlewareInterface
             return null;
         }
 
-        // Otherwise, let's continue the middleware pipe without touching anything.
-        return $fieldHandler->handle($queryFieldDescriptor);
+        // Otherwise, the field is published as it is.
+        return $field;
     }
 }
 ```
@@ -150,3 +221,16 @@ GraphQLite, you can register the field middleware using:
 ```php
 $schemaFactory->addFieldMiddleware(new OnlyDebugFieldMiddleware());
 ```
+
+Input fields work the same way, with an `InputFieldMiddlewareInterface` registered by `addInputFieldMiddleware()`. Its method is
+`processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null`. One class can implement both interfaces.
+
+To read attributes outside a middleware, for instance from a class, use `AttributeReader`:
+
+```php
+use TheCodingMachine\GraphQLite\AttributeReader;
+
+$onlyDebug = AttributeReader::first(new ReflectionMethod(ProductController::class, 'products'), OnlyDebug::class);
+```
+
+`AttributeReader::all()` returns every attribute of the class instead of the first one.

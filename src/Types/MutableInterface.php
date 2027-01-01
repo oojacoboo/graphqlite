@@ -15,8 +15,8 @@ use GraphQL\Type\Definition\FieldDefinition;
 interface MutableInterface
 {
     // In pending state, we can still add fields.
-    public const STATUS_PENDING = 'pending';
-    public const STATUS_FROZEN  = 'frozen';
+    public const string STATUS_PENDING = 'pending';
+    public const string STATUS_FROZEN = 'frozen';
 
     public function freeze(): void;
 

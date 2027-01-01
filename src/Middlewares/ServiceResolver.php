@@ -8,36 +8,46 @@ use function get_class;
 
 /**
  * Resolves field by calling a callable.
- *
- * @internal
  */
 final class ServiceResolver implements ResolverInterface
 {
-    /** @var callable&array{0:object, 1:string} */
+    /**
+     * @var callable
+     * @psalm-var callable-array&array{0:object, 1:string}
+     */
     private $callable;
 
-    /** @param callable&array{0:object, 1:string} $callable */
-    public function __construct(callable $callable)
+    /**
+     * @param callable-array&array{0:object, 1:string} $callable
+     * @param bool $passesSource Whether the method takes the object it extends as its first parameter
+     */
+    public function __construct(callable $callable, private readonly bool $passesSource = false)
     {
         $this->callable = $callable;
     }
 
-    /** @return callable&array{0:object, 1:string} */
+    /** @return callable-array&array{0:object, 1:string} */
     public function callable(): callable
     {
         return $this->callable;
     }
 
-    public function executionSource(object|null $source): object
+    public function passesSource(): bool
     {
-        return $this->callable[0];
+        return $this->passesSource;
+    }
+
+    /** The object being resolved when the method takes it, the service otherwise */
+    public function executionSource(object|null $source): object|null
+    {
+        return $this->passesSource ? $source : $this->callable[0];
     }
 
     public function __invoke(object|null $source, mixed ...$args): mixed
     {
         $callable = $this->callable;
 
-        return $callable(...$args);
+        return $this->passesSource ? $callable($source, ...$args) : $callable(...$args);
     }
 
     public function toString(): string

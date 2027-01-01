@@ -7,7 +7,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesIntegration\Direc
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\BehavioralEnumTypeDirective;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Types\EnumType;
 
 #[Attribute(Attribute::TARGET_CLASS)]
@@ -21,7 +20,6 @@ final class SummarizedDirective implements BehavioralEnumTypeDirective
     {
         return new DirectiveDefinition(
             name: 'summarized',
-            locations: [DirectiveLocation::ENUM],
         );
     }
 

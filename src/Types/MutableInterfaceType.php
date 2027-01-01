@@ -7,7 +7,7 @@ namespace TheCodingMachine\GraphQLite\Types;
 use GraphQL\Type\Definition\InterfaceType;
 
 /**
- * An object type built from the Type annotation
+ * An object type built from the #[Type] attribute
  *
  * @phpstan-import-type InterfaceConfig from InterfaceType
  */

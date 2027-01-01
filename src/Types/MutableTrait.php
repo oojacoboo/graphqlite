@@ -4,29 +4,32 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Types;
 
-use Exception;
-use GraphQL\Error\InvariantViolation;
 use GraphQL\Type\Definition\FieldDefinition;
+use GraphQL\Type\Definition\UnresolvedFieldDefinition;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\HiddenField;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
+use TheCodingMachine\GraphQLite\QueryField;
+use Throwable;
 
+use function array_diff_key;
+use function array_fill_keys;
+use function array_filter;
 use function array_keys;
-use function array_merge;
-use function array_unique;
 use function assert;
 
 trait MutableTrait
 {
+    use DropsFailedExtension;
+
     private string|null $status = null;
 
-    /** @var array<int,callable> */
+    /** @var array<int|class-string,callable> By the extension class; by position for a callable given without one */
     private array $fieldsCallables = [];
 
-    /**
-     * The fields added through addFields(), kept apart from the config fields webonyx holds in its own `$fields`
-     *
-     * @var array<string,FieldDefinition>|null
-     */
-    private array|null $addedFields = null;
+    /** @var array<string,HiddenField> By name, as of the first reading of the fields */
+    private array $hiddenFields = [];
+
     /** @var class-string|null */
     private string|null $className  = null;
 
@@ -41,61 +44,17 @@ trait MutableTrait
         return $this->status;
     }
 
-    public function addFields(callable $fields): void
+    /** @param class-string|null $extensionClassName The class that adds the fields, which counts once however often it is given */
+    public function addFields(callable $fields, string|null $extensionClassName = null): void
     {
         if ($this->status !== MutableInterface::STATUS_PENDING) {
             throw new RuntimeException('Tried to add fields to a frozen MutableObjectType.');
         }
-        $this->fieldsCallables[] = $fields;
-    }
-
-    /**
-     * @param string $name
-     *
-     * @throws Exception
-     *
-     * @phpcsSuppress SlevomatCodingStandard.TypeHints.ParameterTypeHint
-     */
-    public function getField(string $name): FieldDefinition
-    {
-        $this->initializeAddedFields();
-
-        return $this->addedFields[$name] ?? parent::getField($name);
-    }
-
-    public function findField(string $name): FieldDefinition|null
-    {
-        $this->initializeAddedFields();
-
-        return $this->addedFields[$name] ?? parent::findField($name);
-    }
-
-    public function hasField(string $name): bool
-    {
-        $this->initializeAddedFields();
-
-        return isset($this->addedFields[$name]) || parent::hasField($name);
-    }
-
-    /**
-     * @return array<string,FieldDefinition>
-     *
-     * @throws InvariantViolation
-     */
-    public function getFields(): array
-    {
-        $this->initializeAddedFields();
-        assert($this->addedFields !== null);
-        return array_merge(parent::getFields(), $this->addedFields);
-    }
-
-    /** @return array<int,string> */
-    public function getFieldNames(): array
-    {
-        $this->initializeAddedFields();
-        assert($this->addedFields !== null);
-
-        return array_unique([...parent::getFieldNames(), ...array_keys($this->addedFields)]);
+        if ($extensionClassName === null) {
+            $this->fieldsCallables[] = $fields;
+        } else {
+            $this->fieldsCallables[$extensionClassName] ??= $fields;
+        }
     }
 
     /**
@@ -120,7 +79,26 @@ trait MutableTrait
         $this->className ??= $className;
     }
 
-    private function initializeAddedFields(): void
+    /**
+     * Returns the fields that a middleware leaves out of this type, which take the place of the inherited ones too
+     *
+     * @internal
+     *
+     * @return array<string,HiddenField>
+     */
+    public function getHiddenFields(): array
+    {
+        $this->initializeFields();
+
+        return $this->hiddenFields;
+    }
+
+    /**
+     * Joins the added fields to those of the config, whose place they take when they have the same name
+     *
+     * @throws DuplicateMappingException When two definitions of a field are added, because one may have a guard that the other lacks.
+     */
+    protected function initializeFields(): void
     {
         if ($this->status === MutableInterface::STATUS_PENDING) {
             throw new RuntimeException(
@@ -128,19 +106,58 @@ trait MutableTrait
             );
         }
 
-        if (isset($this->addedFields)) {
+        /** @psalm-suppress RedundantPropertyInitializationCheck webonyx leaves it unset until the fields are first read */
+        if (isset($this->fields)) {
             return;
         }
 
-        $this->addedFields = [];
-        foreach ($this->fieldsCallables as $fieldsCallable) {
-            /** @var FieldDefinition[] $newFields */
-            $newFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
-            $this->addedFields +=  $newFields;
+        try {
+            parent::initializeFields();
+
+            $this->separateHiddenFields();
+
+            $added = [];
+            $extensions = [];
+            foreach ($this->fieldsCallables as $extension => $fieldsCallable) {
+                $extensionFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
+                foreach (HiddenField::findCounterparts($extensionFields, $added) as $name => $otherField) {
+                    if (! self::isReadFromSameMember($extensionFields[$name], $otherField)) {
+                        throw DuplicateMappingException::createForExtendedField($this->name, $name, $extensions[$otherField->getName()], $extension);
+                    }
+                }
+
+                $extensions += array_fill_keys(array_keys($extensionFields), $extension);
+                $added += $extensionFields;
+            }
+            $this->fields = [...HiddenField::withoutReplaced($this->fields + $this->hiddenFields, $added), ...$added];
+            $this->separateHiddenFields();
+        } catch (Throwable $e) {
+            // The next caller would take an incomplete list for the whole one, and miss the field that guards another
+            unset($this->fields);
+
+            throw $e;
         }
 
-        if (empty($this->addedFields) && empty(parent::getFieldNames())) {
+        if ($this->fields === []) {
             throw NoFieldsException::create($this->name);
         }
+    }
+
+    /** Whether two extension classes have the field from a parent class of both, with the same guard */
+    private static function isReadFromSameMember(FieldDefinition|UnresolvedFieldDefinition $field, FieldDefinition|UnresolvedFieldDefinition $otherField): bool
+    {
+        return ($field instanceof QueryField || $field instanceof HiddenField)
+            && ($otherField instanceof QueryField || $otherField instanceof HiddenField)
+            && $field->origin !== null
+            && $otherField->origin !== null
+            && $field->origin['class'] === $otherField->origin['class']
+            && $field->origin['member'] === $otherField->origin['member'];
+    }
+
+    /** Takes the fields that a middleware leaves out from those of the type */
+    private function separateHiddenFields(): void
+    {
+        $this->hiddenFields = array_filter($this->fields, static fn (FieldDefinition|UnresolvedFieldDefinition $field): bool => $field instanceof HiddenField);
+        $this->fields = array_diff_key($this->fields, $this->hiddenFields);
     }
 }

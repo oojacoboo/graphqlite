@@ -32,4 +32,9 @@ class TestObject
     {
         return new self('foo');
     }
+
+    public function selfOrOther(): self|TestObject2
+    {
+        return $this;
+    }
 }

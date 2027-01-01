@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Tests\Fixtures\DescriptionItems;
 
-use TheCodingMachine\GraphQLite\InputField;
 use TheCodingMachine\GraphQLite\InputFieldDescriptor;
-use TheCodingMachine\GraphQLite\Middlewares\InputFieldHandlerInterface;
 use TheCodingMachine\GraphQLite\Middlewares\InputFieldMiddlewareInterface;
 
 class AudienceInputFieldMiddleware implements InputFieldMiddlewareInterface
 {
-    public function process(InputFieldDescriptor $inputFieldDescriptor, InputFieldHandlerInterface $inputFieldHandler): InputField|null
+    public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor
     {
-        foreach ($inputFieldDescriptor->getMiddlewareAnnotations()->getAnnotationsByType(Audience::class) as $audience) {
-            $inputFieldDescriptor = $inputFieldDescriptor->withAddedDescriptionItem('Audience: ' . $audience->name);
+        foreach ($field->getAttributes()->all(Audience::class) as $audience) {
+            $field = $field->withAddedDescriptionItem('Audience: ' . $audience->name);
         }
 
-        return $inputFieldHandler->handle($inputFieldDescriptor);
+        return $field;
     }
 }

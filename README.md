@@ -26,7 +26,7 @@
 
 ---
 
-A GraphQL library for PHP that allows you to use attributes (or annotations) to define your schema and write your queries and mutations using simple-to-write controllers.
+A GraphQL library for PHP that allows you to use attributes to define your schema and write your queries and mutations using simple-to-write controllers.
 
 ## Features
 
@@ -54,7 +54,7 @@ Then, annotate the `Product` class to declare what fields are exposed to the Gra
 
 ```php
 #[Type]
-#[Input(update: true)]
+#[Input]
 class Product
 {
     #[Field]

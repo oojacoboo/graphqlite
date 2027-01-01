@@ -23,6 +23,6 @@ class FailedResolvingInputType extends RuntimeException
 
     public static function createForNotInstantiableClass(string $class): self
     {
-        return new self(sprintf("Class '%s' annotated with @Input must be instantiable.", $class));
+        return new self(sprintf("Class '%s' annotated with #[Input] must be instantiable.", $class));
     }
 }

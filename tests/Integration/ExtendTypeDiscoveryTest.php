@@ -12,17 +12,16 @@ use Psr\SimpleCache\CacheInterface;
 use ReflectionClass;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\SchemaFactory;
 use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
 use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Integration\Types\ExtendedContactType;
 
 use function array_filter;
 use function count;
 use function filemtime;
-use function str_starts_with;
+use function str_contains;
 use function touch;
 
 /** The classes with #[ExtendType] are found in one pass over the files, however many types they extend. */
@@ -35,6 +34,7 @@ final class ExtendTypeDiscoveryTest extends TestCase
         yield 'prod mode' => [false];
     }
 
+    /** The scan maps no type, because mapping one asks for its extensions and starts the scan again */
     #[DataProvider('modes')]
     public function testGoesThroughTheFilesOnce(bool $devMode): void
     {
@@ -58,8 +58,7 @@ final class ExtendTypeDiscoveryTest extends TestCase
         $this->printedSchema($cache, $devMode);
 
         // A pass over the files stores what it found once it is through them.
-        $this->assertSame(1, $this->writes($writes, 'classToExtendAnnotations.'));
-        $this->assertSame(1, $this->writes($writes, 'extendTypeClasses.'));
+        $this->assertSame(1, $this->writes($writes, 'typeExtensions.'));
     }
 
     #[DataProvider('modes')]
@@ -86,18 +85,19 @@ final class ExtendTypeDiscoveryTest extends TestCase
 
     private function printedSchema(CacheInterface $cache, bool $devMode): string
     {
-        $factory = new SchemaFactory($cache, new BasicAutoWiringContainer(new EmptyContainer()));
-        $factory->setAuthenticationService(new VoidAuthenticationService());
-        $factory->setAuthorizationService(new VoidAuthorizationService());
-        $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration');
-        $factory->devMode($devMode);
+        $schema = (new SchemaFactory($cache, new AutowiringContainer()))
+            ->devMode($devMode)
+            ->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\Integration')
+            ->setAuthenticationService(new VoidAuthenticationService())
+            ->setAuthorizationService(new VoidAuthorizationService())
+            ->createSchema();
 
-        return SchemaPrinter::doPrint($factory->createSchema());
+        return SchemaPrinter::doPrint($schema);
     }
 
     /** @param ArrayObject<int, string> $writes */
-    private function writes(ArrayObject $writes, string $keyPrefix): int
+    private function writes(ArrayObject $writes, string $scanKey): int
     {
-        return count(array_filter($writes->getArrayCopy(), static fn (string $key): bool => str_starts_with($key, $keyPrefix)));
+        return count(array_filter($writes->getArrayCopy(), static fn (string $key): bool => str_contains($key, $scanKey)));
     }
 }

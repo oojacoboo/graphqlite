@@ -6,7 +6,6 @@ namespace TheCodingMachine\GraphQLite\Tests\Fixtures\Directives;
 
 use Attribute;
 use TheCodingMachine\GraphQLite\Directives\DirectiveDefinition;
-use TheCodingMachine\GraphQLite\Directives\DirectiveLocation;
 use TheCodingMachine\GraphQLite\Directives\InputObjectTypeDirective;
 
 /** Input-object directive with one arg; specimen for the `INPUT_OBJECT` path. */
@@ -21,7 +20,6 @@ final class RevisionInputObjectDirective implements InputObjectTypeDirective
     {
         return new DirectiveDefinition(
             name: 'revision',
-            locations: [DirectiveLocation::INPUT_OBJECT],
         );
     }
 }

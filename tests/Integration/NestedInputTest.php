@@ -8,9 +8,8 @@ use GraphQL\GraphQL;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\NestedInput\Models\Address;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\NestedInput\Models\Parcel;
 use TheCodingMachine\GraphQLite\Types\InputTypeValidatorInterface;
@@ -35,7 +34,7 @@ final class NestedInputTest extends TestCase
             }
         };
 
-        $factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new BasicAutoWiringContainer(new EmptyContainer()));
+        $factory = new SchemaFactory(new Psr16Cache(new ArrayAdapter()), new AutowiringContainer());
         $factory->prodMode();
         $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\NestedInput');
         $factory->setInputTypeValidator($validator);

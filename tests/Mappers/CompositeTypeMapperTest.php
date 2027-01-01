@@ -1,216 +1,172 @@
 <?php
 
+declare(strict_types=1);
+
 namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 
-use GraphQL\Type\Definition\NamedType;
-use GraphQL\Type\Definition\OutputType;
 use GraphQL\Type\Definition\Type;
-use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use PHPUnit\Framework\TestCase;
+use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
-use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\MockResolvableInputObjectType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\TestTypeExtender;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
-use GraphQL\Type\Definition\InputObjectType;
-use GraphQL\Type\Definition\ObjectType;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject2;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 
-class CompositeTypeMapperTest extends AbstractQueryProvider
+use function array_map;
+
+/** Maps nothing */
+class PlainTypeMapper implements TypeMapperInterface
 {
-    /**
-     * @var CompositeTypeMapper
-     */
-    protected $composite;
-
-    public function setUp(): void
+    public function getSupportedClasses(): array
     {
-        $typeMapper1 = new class() implements TypeMapperInterface {
-            public function mapClassToType(string $className, ?OutputType $subType): \TheCodingMachine\GraphQLite\Types\MutableInterface
-            {
-                if ($className === TestObject::class) {
-                    return new MutableObjectType([
-                        'name'    => 'TestObject',
-                        'fields'  => [
-                            'test'   => Type::string(),
-                        ],
-                    ]);
-                } else {
-                    throw CannotMapTypeException::createForType(TestObject::class);
+        return [];
+    }
+
+    public function mapClassToType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapClassToInputType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapNameToType(string $typeName): null
+    {
+        return null;
+    }
+}
+
+final class CompositeTypeMapperTest extends TestCase
+{
+    private function compose(TypeMapperInterface ...$typeMappers): CompositeTypeMapper
+    {
+        $composite = new CompositeTypeMapper();
+        foreach ($typeMappers as $typeMapper) {
+            $composite->addTypeMapper($typeMapper);
+        }
+
+        return $composite;
+    }
+
+    private function objectType(string $name): MutableObjectType
+    {
+        return new MutableObjectType(['name' => $name, 'fields' => ['test' => Type::string()]]);
+    }
+
+    private function inputType(string $name): MockResolvableInputObjectType
+    {
+        return new MockResolvableInputObjectType(['name' => $name, 'fields' => ['test' => Type::string()]]);
+    }
+
+    /** Adds a field with this name to every type, and one decorator to every input type */
+    private function extender(string $fieldName): TestTypeExtender
+    {
+        return new TestTypeExtender(static function (string $target, MutableInterface|ResolvableMutableInputInterface $type) use ($fieldName): void {
+            if ($type instanceof MutableInterface) {
+                $type->addFields(static fn (): array => [$fieldName => Type::int()]);
+            } else {
+                $type->decorate(static fn (): string => $fieldName);
+            }
+        });
+    }
+
+    public function testTheFirstMapperWins(): void
+    {
+        $composite = $this->compose(
+            new StaticTypeMapper([TestObject::class => $first = $this->objectType('First')], [TestObject::class => $firstInput = $this->inputType('FirstInput')]),
+            new StaticTypeMapper([TestObject::class => $this->objectType('Second')], [TestObject::class => $this->inputType('SecondInput')]),
+            new StaticTypeMapper([TestObject2::class => $third = $this->objectType('Third')], notMappedTypes: [$this->objectType('First')]),
+        );
+
+        $this->assertSame($first, $composite->mapClassToType(TestObject::class));
+        $this->assertSame($firstInput, $composite->mapClassToInputType(TestObject::class));
+        $this->assertSame($first, $composite->mapNameToType('First'));
+        $this->assertSame($third, $composite->mapClassToType(TestObject2::class));
+        $this->assertSame($third, $composite->mapNameToType('Third'));
+        $this->assertEqualsCanonicalizing([TestObject::class, TestObject2::class], $composite->getSupportedClasses());
+    }
+
+    public function testOnlyAnOutputTypeIsExtendable(): void
+    {
+        $composite = $this->compose(
+            new StaticTypeMapper(inputTypes: [TestObject::class => $this->inputType('FirstInput')]),
+            $this->compose(new StaticTypeMapper(notMappedTypes: [$this->objectType('First')])),
+        );
+
+        $this->assertTrue($composite->isExtendable('First'));
+        $this->assertFalse($composite->isExtendable('FirstInput'));
+        $this->assertFalse($composite->isExtendable('Second'));
+    }
+
+    public function testNothingFound(): void
+    {
+        foreach ([$this->compose(), $this->compose(new StaticTypeMapper())] as $composite) {
+            $this->assertSame([], $composite->getSupportedClasses());
+            $this->assertNull($composite->mapClassToType(TestObject::class));
+            $this->assertNull($composite->mapClassToInputType(TestObject::class));
+            $this->assertNull($composite->mapNameToType('TestObject'));
+        }
+    }
+
+    public function testEveryMapperExtendsAType(): void
+    {
+        $composite = $this->compose($this->extender('second'), new StaticTypeMapper(), $this->extender('third'));
+
+        foreach (['extendTypeForClass', 'extendTypeForName'] as $method) {
+            $type = $this->objectType('TestObject');
+            $composite->{$method}(TestObject::class, $type);
+            $type->freeze();
+
+            $this->assertSame(['test', 'second', 'third'], $type->getFieldNames(), $method);
+        }
+
+        $inputType = $this->inputType('TestObjectInput');
+        $composite->decorateInputTypeForName('TestObjectInput', $inputType);
+
+        $this->assertSame(['second', 'third'], array_map(static fn (callable $decorator): string => $decorator(), $inputType->getDecorators()));
+    }
+
+    public function testAMapperThatExtendsOrDecoratesWithoutTypeExtenderInterfaceIsRefused(): void
+    {
+        $typeMappers = [
+            'extendTypeForClass' => new class extends PlainTypeMapper {
+                public function extendTypeForClass(string $className, MutableInterface $type): void
+                {
                 }
-            }
-
-            public function mapClassToInputType(string $className): ResolvableMutableInputInterface
-            {
-                if ($className === TestObject::class) {
-                    return new MockResolvableInputObjectType([
-                        'name'    => 'TestObject',
-                        'fields'  => [
-                            'test'   => Type::string(),
-                        ],
-                    ]);
-                } else {
-                    throw CannotMapTypeException::createForType(TestObject::class);
+            },
+            'extendTypeForName' => new class extends PlainTypeMapper {
+                public function extendTypeForName(string $typeName, MutableInterface $type): void
+                {
                 }
+            },
+            'decorateInputTypeForName' => new class extends PlainTypeMapper {
+                public function decorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): void
+                {
+                }
+            },
+        ];
+
+        $composite = new CompositeTypeMapper();
+        foreach ($typeMappers as $method => $typeMapper) {
+            try {
+                $composite->addTypeMapper($typeMapper);
+                $this->fail($method . '() was accepted');
+            } catch (UncalledMethodException $e) {
+                $this->assertStringContainsString('::' . $method . '() is not called in GraphQLite 9. ', $e->getMessage());
+                $this->assertStringContainsString('Implement ' . TypeExtenderInterface::class . ' in the type mapper.', $e->getMessage());
             }
+        }
 
-            public function canMapClassToType(string $className): bool
-            {
-                return $className === TestObject::class;
-            }
-
-            public function canMapClassToInputType(string $className): bool
-            {
-                return $className === TestObject::class;
-            }
-
-            /**
-             * Returns the list of classes that have matching input GraphQL types.
-             *
-             * @return string[]
-             */
-            public function getSupportedClasses(): array
-            {
-                return [TestObject::class];
-            }
-
-            /**
-             * Returns a GraphQL type by name (can be either an input or output type)
-             *
-             * @param string $typeName The name of the GraphQL type
-             * @return NamedType&Type&((ResolvableMutableInputInterface&InputObjectType)|MutableObjectType)
-             */
-            public function mapNameToType(string $typeName): Type&NamedType
-            {
-                return match ($typeName) {
-                    'TestObject' => new MutableObjectType([
-                        'name' => 'TestObject',
-                        'fields' => [
-                            'test' => Type::string(),
-                        ],
-                    ]),
-                    default => throw CannotMapTypeException::createForName($typeName),
-                };
-            }
-
-            /**
-             * Returns true if this type mapper can map the $typeName GraphQL name to a GraphQL type.
-             *
-             * @param string $typeName The name of the GraphQL type
-             * @return bool
-             */
-            public function canMapNameToType(string $typeName): bool
-            {
-                return $typeName === 'TestObject';
-            }
-
-            public function canExtendTypeForClass(string $className, MutableInterface $type): bool
-            {
-                return false;
-            }
-
-            public function extendTypeForClass(string $className, MutableInterface $type): void
-            {
-                throw CannotMapTypeException::createForExtendType($className, $type);
-            }
-
-            public function canExtendTypeForName(string $typeName, MutableInterface $type): bool
-            {
-                return true;
-            }
-
-            public function extendTypeForName(string $typeName, MutableInterface $type): void
-            {
-                $type->addFields(function() {
-                    return [
-                        'test2' => Type::int()
-                    ];
-                });
-                //throw CannotMapTypeException::createForExtendName($typeName, $type);
-            }
-
-            /**
-             * Returns true if this type mapper can decorate an existing input type for the $typeName GraphQL input type
-             *
-             * @param string $typeName
-             * @param ResolvableMutableInputInterface $type
-             * @return bool
-             */
-            public function canDecorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): bool
-            {
-                return false;
-            }
-
-            /**
-             * Decorates the existing GraphQL input type that is mapped to the $typeName GraphQL input type.
-             *
-             * @param string $typeName
-             * @param ResolvableMutableInputInterface $type
-             * @throws CannotMapTypeExceptionInterface
-             */
-            public function decorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): void
-            {
-                throw CannotMapTypeException::createForDecorateName($typeName, $type);
-            }
-        };
-
-        $this->composite = new CompositeTypeMapper();
-        $this->composite->addTypeMapper($typeMapper1);
-    }
-
-
-    public function testComposite(): void
-    {
-        $this->assertTrue($this->composite->canMapClassToType(TestObject::class));
-        $this->assertFalse($this->composite->canMapClassToType(\Exception::class));
-        $this->assertTrue($this->composite->canMapClassToInputType(TestObject::class));
-        $this->assertFalse($this->composite->canMapClassToInputType(\Exception::class));
-        $this->assertInstanceOf(ObjectType::class, $this->composite->mapClassToType(TestObject::class, null));
-        $this->assertInstanceOf(InputObjectType::class, $this->composite->mapClassToInputType(TestObject::class));
-        $this->assertSame([TestObject::class], $this->composite->getSupportedClasses());
-        $this->assertInstanceOf(ObjectType::class, $this->composite->mapNameToType('TestObject'));
-        $this->assertTrue($this->composite->canMapNameToType('TestObject'));
-        $this->assertFalse($this->composite->canMapNameToType('NotExists'));
-        $this->assertFalse($this->composite->canDecorateInputTypeForName('Foo', new MockResolvableInputObjectType(['name' => 'foo',
-            'fields' => [
-            'arg' => Type::string()
-        ]]
-        )));
-
-
-        $type = new MutableObjectType([
-            'name'    => 'TestObject',
-            'fields'  => [
-                'test'   => Type::string(),
-            ],
-        ]);
-
-        $this->assertFalse($this->composite->canExtendTypeForClass('foo', $type));
-        $this->assertTrue($this->composite->canExtendTypeForName('foo', $type));
-
-
-        $this->composite->extendTypeForName('foo', $type);
-
-        $type->freeze();
-        $this->assertCount(2, $type->getFields());
-    }
-
-    public function testException1(): void
-    {
-        $this->expectException(CannotMapTypeException::class);
-        $this->composite->mapClassToType(\Exception::class, null);
-    }
-
-    public function testException2(): void
-    {
-        $this->expectException(CannotMapTypeException::class);
-        $this->composite->mapClassToInputType(\Exception::class);
-    }
-
-    public function testException3(): void
-    {
-        $this->expectException(CannotMapTypeException::class);
-        $this->composite->mapNameToType('NotExists');
+        $composite->addTypeMapper(new PlainTypeMapper());
+        $this->assertSame([], $composite->getSupportedClasses());
     }
 }

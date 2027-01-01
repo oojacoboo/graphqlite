@@ -14,21 +14,24 @@ use GraphQL\Utils\SchemaPrinter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use TheCodingMachine\GraphQLite\Containers\BasicAutoWiringContainer;
-use TheCodingMachine\GraphQLite\Containers\EmptyContainer;
 use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
 use TheCodingMachine\GraphQLite\Schema;
 use TheCodingMachine\GraphQLite\SchemaFactory;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\BasicAutoWiringContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\Containers\EmptyContainer;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\DirectivesOnInterface\Marked;
 
 use function array_filter;
 use function assert;
 use function count;
 use function is_array;
+use function preg_match_all;
+use function sort;
 
 /**
  * End-to-end custom directives: builds a schema from the `DirectivesIntegration` fixtures and checks
  * definitions (SDL/introspection), runtime behavior, and applications on each element's AST node.
- * webonyx's SchemaPrinter doesn't render applications, so those are checked via `astNode->directives`.
+ * webonyx's SchemaPrinter doesn't render applications by default, so those are checked via `astNode->directives`.
  */
 final class DirectivesEndToEndTest extends TestCase
 {
@@ -58,6 +61,47 @@ final class DirectivesEndToEndTest extends TestCase
         // @oneOf is webonyx's: printed from the isOneOf flag, not re-declared in the custom list.
         $this->assertStringNotContainsString('directive @oneOf ', $sdl);
         $this->assertStringContainsString('input OneOfLookupInput @oneOf', $sdl);
+    }
+
+    public function testPrintsEveryDefinitionInFull(): void
+    {
+        preg_match_all('/^directive @.+$/m', SchemaPrinter::doPrint($this->buildSchema()), $matches);
+        $definitions = $matches[0];
+        sort($definitions);
+
+        $this->assertSame([
+            'directive @annotated(text: String!) on ENUM_VALUE',
+            'directive @audit(reason: String!) repeatable on FIELD_DEFINITION',
+            'directive @legacy on ENUM_VALUE',
+            'directive @palette(name: String!) on ENUM',
+            'directive @sanitized on INPUT_FIELD_DEFINITION',
+            'directive @suffix(text: String!) repeatable on ENUM_VALUE',
+            'directive @summarized(text: String!) on ENUM',
+            'directive @tagged(name: String!) on OBJECT',
+            'directive @uppercase on FIELD_DEFINITION',
+            'directive @versioned(version: Int!) on INPUT_OBJECT',
+        ], $definitions);
+    }
+
+    public function testDevModeReadsDirectivesBackFromTheCache(): void
+    {
+        $cache = new Psr16Cache(new ArrayAdapter());
+
+        $printDirectives = static function () use ($cache): array {
+            $factory = new SchemaFactory($cache, new BasicAutoWiringContainer(new EmptyContainer()));
+            $factory->devMode();
+            $factory->addNamespace('TheCodingMachine\\GraphQLite\\Tests\\Fixtures\\DirectivesIntegration');
+
+            preg_match_all('/^directive @.+$/m', SchemaPrinter::doPrint($factory->createSchema()), $matches);
+
+            return $matches[0];
+        };
+
+        $scanned = $printDirectives();
+
+        $this->assertContains('directive @uppercase on FIELD_DEFINITION', $scanned);
+        $this->assertContains('directive @palette(name: String!) on ENUM', $scanned);
+        $this->assertSame($scanned, $printDirectives());
     }
 
     public function testIntrospectionExposesEveryDirective(): void
@@ -145,7 +189,7 @@ final class DirectivesEndToEndTest extends TestCase
     {
         $schema = $this->buildSchema();
 
-        // Applications land on each element's AST node, though the printer omits them.
+        // Applications land on each element's AST node, though the printer omits them by default.
         $widget = $schema->getType('Widget');
         assert($widget instanceof ObjectType);
         $this->assertSame(['tagged' => ['name' => 'primary']], self::astDirectives($widget->astNode?->directives ?? []));
@@ -301,6 +345,29 @@ final class DirectivesEndToEndTest extends TestCase
 
         $this->assertNotNull($envelope->getValue('Open'));
         $this->assertNull($envelope->getValue('Sealed'));
+    }
+
+    public function testRejectsDirectiveOnAnInterface(): void
+    {
+        $schema = $this->buildSchema('DirectivesOnInterface');
+        $refusal = 'Directive "' . Marked::class . '" cannot be used on INTERFACE; it is declared for OBJECT.';
+
+        foreach (['first', 'second'] as $attempt) {
+            try {
+                $schema->assertValid();
+                $this->fail($attempt . ' attempt was accepted');
+            } catch (InvalidDirectiveException $e) {
+                $this->assertSame($refusal, $e->getMessage(), $attempt);
+            }
+        }
+    }
+
+    public function testRejectsObjectTypeDirectiveOnAnInput(): void
+    {
+        $this->expectException(InvalidDirectiveException::class);
+        $this->expectExceptionMessage('Directive "' . Marked::class . '" cannot be used on INPUT_OBJECT; it is declared for OBJECT.');
+
+        $this->buildSchema('DirectivesOnInput')->assertValid();
     }
 
     public function testRejectsMisplacedDirectiveOnAHiddenEnumCase(): void

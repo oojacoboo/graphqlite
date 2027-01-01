@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Middlewares;
 
-use GraphQL\Type\Definition\FieldDefinition;
 use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
 
 /**
- * A middleware use to process annotations when evaluating a field/query/mutation
+ * Changes the fields, queries, mutations and subscriptions while they are built, usually for an attribute on them
  *
  * @unstable See https://graphqlite.thecodingmachine.io/docs/semver.html
  */
 interface FieldMiddlewareInterface
 {
-    public function process(QueryFieldDescriptor $queryFieldDescriptor, FieldHandlerInterface $fieldHandler): FieldDefinition|null;
+    /** The field to publish, or null to leave it out of the schema, along with the field it replaces on its type */
+    public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null;
 }

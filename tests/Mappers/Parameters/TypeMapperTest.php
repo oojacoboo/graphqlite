@@ -5,24 +5,27 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Mappers\Parameters;
 
 use GraphQL\Type\Definition\NonNull;
+use GraphQL\Type\Definition\ObjectType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\UnionType;
 use phpDocumentor\Reflection\DocBlock\Tags\Param;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use ReflectionProperty;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\CannotHideParameterRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\Parameters\TypeHandler;
 use TheCodingMachine\GraphQLite\Tests\AbstractQueryProvider;
-use TheCodingMachine\GraphQLite\Annotations\HideParameter;
+use TheCodingMachine\GraphQLite\Attributes\HideParameter;
+use TheCodingMachine\GraphQLite\Tests\Fixtures\TestObject;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\UnionOutputType;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Parameters\DefaultValueParameter;
 use TheCodingMachine\GraphQLite\Parameters\InputTypeParameter;
 use TheCodingMachine\GraphQLite\Parameters\NullArgumentException;
 use TheCodingMachine\GraphQLite\Undefined;
+use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
 
+use function array_map;
 use function assert;
 use function count;
 use function reset;
@@ -47,6 +50,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'dummy');
@@ -66,6 +70,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod(UnionOutputType::class, 'objectUnion');
@@ -91,6 +96,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod(UnionOutputType::class, 'nullableObjectUnion');
@@ -116,6 +122,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withUndefinedList');
@@ -123,7 +130,7 @@ class TypeMapperTest extends AbstractQueryProvider
         $docBlockObj = $docBlockFactory->create($refMethod);
         $paramTags = $docBlockObj->getTagsByName('param');
         $paramTagType = reset($paramTags)->getType();
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAttributes($refParameter);
 
         $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagType, $annotations);
 
@@ -146,19 +153,19 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withUndefined');
         $docBlockObj = $docBlockFactory->create($refMethod);
         $resolveInfo = $this->createMock(ResolveInfo::class);
         [$refParameter, $refNullableParameter] = $refMethod->getParameters();
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter($refMethod->getParameters());
 
-        $nullableParameter = $typeMapper->mapParameter($refNullableParameter, $docBlockObj, null, $annotations['nullableFoo']);
+        $nullableParameter = $typeMapper->mapParameter($refNullableParameter, $docBlockObj, null, self::getParameterAttributes($refNullableParameter));
         $this->assertNull($nullableParameter->resolve(null, ['nullableFoo' => null], null, $resolveInfo));
         $this->assertSame(Undefined::VALUE, $nullableParameter->resolve(null, [], null, $resolveInfo));
 
-        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations['foo']);
+        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, self::getParameterAttributes($refParameter));
         $this->assertSame('Int', $parameter->getType()->toString());
         $this->assertSame(Undefined::VALUE, $parameter->resolve(null, [], null, $resolveInfo));
 
@@ -176,6 +183,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $resolveInfo = $this->createMock(ResolveInfo::class);
@@ -203,6 +211,7 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $resolveInfo = $this->createMock(ResolveInfo::class);
@@ -229,13 +238,14 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDocBlockUndefined');
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
         $paramTags = $docBlockObj->getTagsByName('param');
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAttributes($refParameter);
 
         $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, reset($paramTags)->getType(), $annotations);
         assert($parameter instanceof InputTypeParameter);
@@ -254,11 +264,11 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDefaultValues');
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter($refMethod->getParameters());
 
         $paramTagTypes = [];
         foreach ($docBlockObj->getTagsByName('param') as $paramTag) {
@@ -277,7 +287,7 @@ class TypeMapperTest extends AbstractQueryProvider
 
         foreach ($refMethod->getParameters() as $refParameter) {
             $name = $refParameter->getName();
-            $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagTypes[$name] ?? null, $annotations[$name]);
+            $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, $paramTagTypes[$name] ?? null, self::getParameterAttributes($refParameter));
             assert($parameter instanceof InputTypeParameter);
 
             $this->assertSame($expected[$name][0], $parameter->getType()->toString(), $name);
@@ -295,12 +305,13 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withDefaultValue');
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAttributes($refParameter);
 
         $param = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations);
 
@@ -319,13 +330,14 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withParamDescription');
         $docBlockObj = $docBlockFactory->create($refMethod);
         $refParameter = $refMethod->getParameters()[0];
 
-        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo']);
+        $parameter = $typeMapper->mapParameter($refParameter, $docBlockObj, null, self::getParameterAttributes($refParameter));
         $this->assertInstanceOf(InputTypeParameter::class, $parameter);
         assert($parameter instanceof InputTypeParameter);
         $this->assertEquals('Foo parameter', $parameter->getDescription());
@@ -340,17 +352,84 @@ class TypeMapperTest extends AbstractQueryProvider
             $this->getRootTypeMapper(),
             $this->getTypeResolver(),
             $docBlockFactory,
+            new DescriptionResolver(true),
         );
 
         $refMethod = new ReflectionMethod($this, 'withoutDefaultValue');
         $refParameter = $refMethod->getParameters()[0];
         $docBlockObj = $docBlockFactory->create($refMethod);
-        $annotations = $this->getAnnotationReader()->getParameterAnnotationsPerParameter([$refParameter])['foo'];
+        $annotations = self::getParameterAttributes($refParameter);
 
         $this->expectException(CannotHideParameterRuntimeException::class);
-        $this->expectExceptionMessage('For parameter $foo of method TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\TypeMapperTest::withoutDefaultValue(), cannot use the @HideParameter annotation. The parameter needs to provide a default value.');
+        $this->expectExceptionMessage('For parameter $foo of method TheCodingMachine\GraphQLite\Tests\Mappers\Parameters\TypeMapperTest::withoutDefaultValue(), cannot use the #[HideParameter] attribute. The parameter needs to provide a default value.');
 
         $typeMapper->mapParameter($refParameter, $docBlockObj, null, $annotations);
+    }
+
+    /** @return iterable<string, array{string, string, bool, mixed}> */
+    public static function provideInputProperties(): iterable
+    {
+        yield 'native type' => ['nativeProperty', 'Int!', false, null];
+        yield 'nullable native type' => ['nullableProperty', 'Int', true, null];
+        yield 'native type with a default' => ['defaultedProperty', 'Int!', true, 25];
+        yield 'nullable native type with a default' => ['nullableDefaultedProperty', 'Int', true, 25];
+        // Without a native type, the docblock alone decides
+        yield 'untyped' => ['untypedProperty', 'Int!', false, null];
+        yield 'untyped and nullable' => ['untypedNullableProperty', 'Int', true, null];
+        yield 'untyped with a default' => ['untypedDefaultedProperty', 'Int!', true, 25];
+        yield 'list named in the docblock' => ['listProperty', '[String!]!', false, null];
+        yield 'nullable list named in the docblock' => ['nullableListProperty', '[String!]', true, null];
+        // A @var tag also decides whether the property may be omitted
+        yield 'nullable list whose docblock is not' => ['nullableListWithPlainDocBlock', '[String!]!', false, null];
+    }
+
+    #[DataProvider('provideInputProperties')]
+    public function testMapInputProperty(string $name, string $type, bool $hasDefaultValue, mixed $defaultValue): void
+    {
+        $refProperty = new ReflectionProperty(InputProperties::class, $name);
+        $default = $refProperty->hasDefaultValue() ? $refProperty->getDefaultValue() : null;
+        $property = $this->createTypeHandler()->mapInputProperty(
+            $refProperty,
+            $this->getDocBlockFactory()->create($refProperty),
+            $name,
+            defaultValue: $default,
+            hasDefaultValue: $default !== null,
+        );
+
+        $this->assertSame($name, $property->getName());
+        $this->assertSame($type, $property->getType()->toString());
+        $this->assertSame($hasDefaultValue, $property->hasDefaultValue());
+        $this->assertSame($defaultValue, $property->getDefaultValue());
+    }
+
+    public function testAnUntypedInputPropertyWithoutADocBlockIsRefused(): void
+    {
+        $refProperty = new ReflectionProperty(InputProperties::class, 'undocumentedProperty');
+
+        $this->expectException(CannotMapTypeException::class);
+        $this->createTypeHandler()->mapInputProperty($refProperty, $this->getDocBlockFactory()->create($refProperty), 'undocumentedProperty');
+    }
+
+    public function testAUnionWithSelfNamesItsClass(): void
+    {
+        $refMethod = new ReflectionMethod(TestObject::class, 'selfOrOther');
+        $type = $this->createTypeHandler()->mapReturnType($refMethod, $this->getDocBlockFactory()->create($refMethod));
+
+        $this->assertInstanceOf(NonNull::class, $type);
+        $type = $type->getWrappedType();
+        $this->assertInstanceOf(UnionType::class, $type);
+        $this->assertSame(['TestObject', 'TestObject2'], array_map(static fn (ObjectType $member): string => $member->name, $type->getTypes()));
+    }
+
+    private function createTypeHandler(): TypeHandler
+    {
+        return new TypeHandler(
+            $this->getArgumentResolver(),
+            $this->getRootTypeMapper(),
+            $this->getTypeResolver(),
+            $this->getDocBlockFactory(),
+            new DescriptionResolver(true),
+        );
     }
 
     private function dummy(): int|string
@@ -404,4 +483,32 @@ class TypeMapperTest extends AbstractQueryProvider
     $foo,): void
     {
     }
+}
+
+class InputProperties
+{
+    public int $nativeProperty;
+    public int|null $nullableProperty;
+    public int $defaultedProperty = 25;
+    public int|null $nullableDefaultedProperty = 25;
+
+    /** @var int */
+    public $untypedProperty;
+
+    /** @var int|null */
+    public $untypedNullableProperty;
+
+    /** @var int */
+    public $untypedDefaultedProperty = 25;
+
+    /** @var list<string> */
+    public array $listProperty;
+
+    /** @var list<string>|null */
+    public array|null $nullableListProperty;
+
+    /** @var list<string> */
+    public array|null $nullableListWithPlainDocBlock;
+
+    public $undocumentedProperty;
 }
