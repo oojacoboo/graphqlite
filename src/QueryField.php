@@ -28,8 +28,12 @@ final class QueryField extends FieldDefinition
     /** The name before a middleware could change it */
     public readonly string $declaredName;
 
-    /** The class and the member or #[SourceField] it was read from; null when the class can tell only at run time */
-    public string|null $origin = null;
+    /**
+     * The class and the member or #[SourceField] it was read from; null when the class can tell only at run time
+     *
+     * @var array{class: class-string, member: string, isForType: bool}|null
+     */
+    public array|null $origin = null;
 
     public function __construct(QueryFieldDescriptor $descriptor, string|null $declaredName = null)
     {

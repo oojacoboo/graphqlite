@@ -178,8 +178,9 @@ class TypeGenerator
                 $fields = array_column($this->getAnnotatedFields($typeName, $className, $annotatedObject), null, 'name');
                 if ($parentType !== null && $parentClassName !== null) {
                     $parentFields = $parentType->getFields() + $parentType->getHiddenFields();
-                    $ownFields = array_filter($fields, function (FieldDefinition $field) use ($parentFields, $parentClassName): bool {
-                        $parentField = HiddenField::findCounterpart($field, $parentFields);
+                    $replacedFields = HiddenField::findCounterparts($fields, $parentFields);
+                    $ownFields = array_filter($fields, function (FieldDefinition $field) use ($replacedFields, $parentClassName): bool {
+                        $parentField = $replacedFields[$field->name] ?? null;
                         $originClassName = $parentField !== null ? $this->fieldsBuilder->findOtherOriginClass($field, $parentField) : null;
 
                         return $parentField === null || $originClassName === null || ! $this->isSettledAbove($parentClassName, $parentField, $originClassName);

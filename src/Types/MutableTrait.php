@@ -13,7 +13,9 @@ use TheCodingMachine\GraphQLite\QueryField;
 use Throwable;
 
 use function array_diff_key;
+use function array_fill_keys;
 use function array_filter;
+use function array_keys;
 use function assert;
 
 trait MutableTrait
@@ -118,15 +120,13 @@ trait MutableTrait
             $extensions = [];
             foreach ($this->fieldsCallables as $extension => $fieldsCallable) {
                 $extensionFields = FieldDefinition::defineFieldMap($this, $fieldsCallable());
-                foreach ($extensionFields as $name => $field) {
-                    $otherField = HiddenField::findCounterpart($field, $added);
-                    if ($otherField !== null && ! self::isReadFromSameMember($field, $otherField)) {
+                foreach (HiddenField::findCounterparts($extensionFields, $added) as $name => $otherField) {
+                    if (! self::isReadFromSameMember($extensionFields[$name], $otherField)) {
                         throw DuplicateMappingException::createForExtendedField($this->name, $name, $extensions[$otherField->getName()], $extension);
                     }
-
-                    $extensions[$name] ??= $extension;
                 }
 
+                $extensions += array_fill_keys(array_keys($extensionFields), $extension);
                 $added += $extensionFields;
             }
             $this->fields = [...HiddenField::withoutReplaced($this->fields + $this->hiddenFields, $added), ...$added];
@@ -149,7 +149,9 @@ trait MutableTrait
         return ($field instanceof QueryField || $field instanceof HiddenField)
             && ($otherField instanceof QueryField || $otherField instanceof HiddenField)
             && $field->origin !== null
-            && $field->origin === $otherField->origin;
+            && $otherField->origin !== null
+            && $field->origin['class'] === $otherField->origin['class']
+            && $field->origin['member'] === $otherField->origin['member'];
     }
 
     /** Takes the fields that a middleware leaves out from those of the type */

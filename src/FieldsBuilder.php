@@ -372,7 +372,7 @@ class FieldsBuilder
             return;
         }
 
-        $field->origin = $origin['class'] . '::' . $origin['member'];
+        $field->origin = $origin;
     }
 
     /**
@@ -769,16 +769,17 @@ class FieldsBuilder
                 static fn (AbstractSourceField $sourceField): bool => $sourceField instanceof SourceField || $sourceField instanceof MagicField,
             );
             $classFields = $this->getFieldsFromSourceFields($sourceFields, $refClass);
+            $replacedMemberFields = HiddenField::findCounterparts($classFields, $publishedMemberFields);
             foreach ($classFields as $name => $field) {
-                $memberField = HiddenField::findCounterpart($field, $publishedMemberFields);
+                $memberField = $replacedMemberFields[$name] ?? null;
                 $memberOrigin = $memberField !== null ? $this->origins[$memberField] ?? null : null;
                 if ($memberOrigin !== null && is_subclass_of($memberOrigin['class'], $declaringClass->getName())) {
                     unset($classFields[$name]);
                     continue;
                 }
 
-                $this->origins[$field] = ['class' => $declaringClass->getName(), 'member' => '@' . $name, 'isForType' => false];
-                $field->origin = $declaringClass->getName() . '::@' . $name;
+                $field->origin = ['class' => $declaringClass->getName(), 'member' => '@' . $name, 'isForType' => false];
+                $this->origins[$field] = $field->origin;
             }
 
             $fields += HiddenField::withoutReplaced($classFields, $fields);
@@ -786,10 +787,12 @@ class FieldsBuilder
 
         if ($controller instanceof FromSourceFieldsInterface) {
             $declaringClassName = $refClass->getMethod('getSourceFields')->getDeclaringClass()->getName();
-            foreach ($this->getFieldsFromSourceFields($controller->getSourceFields(), $refClass) as $name => $field) {
+            $listedFields = $this->getFieldsFromSourceFields($controller->getSourceFields(), $refClass);
+            foreach ($listedFields as $field) {
                 $this->origins[$field] = ['class' => $declaringClassName, 'member' => 'getSourceFields()', 'isForType' => false];
-                $fields = [...HiddenField::withoutReplaced($fields, [$name => $field]), $name => $field];
             }
+
+            $fields = HiddenField::withAdded($fields, $listedFields);
         }
 
         return [...HiddenField::withoutReplaced($memberFields, $fields), ...$fields];
@@ -851,11 +854,10 @@ class FieldsBuilder
                 );
             }
 
-            $field = $this->buildField($descriptor, $sourceField->getAttributes());
-            $fields = [...HiddenField::withoutReplaced($fields, [$field->name => $field]), $field->name => $field];
+            $fields[] = $this->buildField($descriptor, $sourceField->getAttributes());
         }
 
-        return $fields;
+        return HiddenField::withAdded([], $fields);
     }
 
     /**
