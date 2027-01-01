@@ -30,6 +30,9 @@ use function strtolower;
  */
 final class AttributeReader
 {
+    /** @var array<string, int> The targets of each attribute class, which a class cannot change */
+    private static array $targets = [];
+
     /**
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      * @param class-string<T> $attributeClass
@@ -204,15 +207,28 @@ final class AttributeReader
     /** The targets of the nearest class that names them, or 0 when there is none */
     private static function targetsOf(string $attributeClass): int
     {
-        $class = class_exists($attributeClass) ? new ReflectionClass($attributeClass) : false;
-        while ($class !== false) {
+        if (isset(self::$targets[$attributeClass])) {
+            return self::$targets[$attributeClass];
+        }
+
+        if (! class_exists($attributeClass)) {
+            return 0;
+        }
+
+        return self::$targets[$attributeClass] = self::readTargets(new ReflectionClass($attributeClass));
+    }
+
+    /** @param ReflectionClass<object> $class */
+    private static function readTargets(ReflectionClass $class): int
+    {
+        do {
             $declaration = self::first($class, Attribute::class);
             if ($declaration !== null) {
                 return $declaration->flags;
             }
 
             $class = $class->getParentClass();
-        }
+        } while ($class !== false);
 
         return 0;
     }
