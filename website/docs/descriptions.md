@@ -161,9 +161,7 @@ class: only the cases with the attribute are exposed. In the `Genre` example abo
 
 Add `#[EnumValue]` to every case you want in the public schema; omit it only from cases you want
 hidden, such as internal values that should never reach API consumers. When a field returns a
-hidden case, the client gets an error for that field instead of the case. A hidden case can be the PHP default of an
-argument or input field: the schema leaves the default out and publishes the argument or field as nullable (see
-[Nullability and default values](type-mapping.mdx#nullability-and-default-values)).
+hidden case, the client gets an error for that field instead of the case.
 
 ## Description uniqueness on `#[ExtendType]`
 

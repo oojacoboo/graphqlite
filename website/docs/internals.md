@@ -166,10 +166,9 @@ Queries, mutations and subscriptions come from classes implementing the [`QueryP
 Its `getFields(Operation $operation)` method returns the complete list of fields of one operation type, as `FieldDefinition`
 objects. A field is known by its own name; the keys of the list are ignored.
 
-GraphQLite 8 called `getQueries()`, `getMutations()` and `getSubscriptions()` instead. A subclass that adds or overrides one of them as
-a public method, and inherits `getFields()`, is refused with an `UncalledMethodException`, unless the class with `getFields()` declares
-that method abstract. The same goes for a subclass of `FieldsBuilder` that inherits `getOperations()`. If your own `getFields()` calls
-such a method and subclasses override it, make it protected.
+To change the fields of a provider that you extend, override `getFields()`, or `getOperations()` in a subclass of `FieldsBuilder`.
+GraphQLite does not call `getQueries()`, `getMutations()` or `getSubscriptions()`, and throws an `UncalledMethodException` if you
+override one of them instead.
 
 A provider that can build one field without the others also implements the [`LazyQueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/LazyQueryProviderInterface.php).
 Its `findField(Operation $operation, string $name)` method returns the field, or null when `getFields()` has no field of that

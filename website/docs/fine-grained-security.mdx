@@ -132,9 +132,9 @@ on the `$post` object, which the rule reads with `$context->argument('post')`.
 ## Accessing method parameters
 
 All parameters passed to the method are available on the context, by name, already resolved to their
-PHP values. The factories and input classes that build them have run by then, and an error they throw is
-answered in place of the refusal. Add [`#[Logged]` or `#[Right]`](authentication-authorization.mdx#logged-and-right-attributes),
-which are checked first, where a user must not get that far.
+PHP values. The factories and input classes that build them therefore run before the rule, even for a user it refuses.
+To stop a user earlier, add [`#[Logged]` or `#[Right]`](authentication-authorization.mdx#logged-and-right-attributes),
+which are checked first.
 
 ```php
 #[Query]

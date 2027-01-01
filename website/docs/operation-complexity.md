@@ -208,7 +208,7 @@ query {
 }
 ```
 
-A multiplier counts as at least `1`, so `take: 0` or a negative number costs as much as `take: 1`.
+A multiplier below `1` counts as `1`.
 
 ## Paginated results
 
@@ -228,21 +228,19 @@ query {
 
 The field that returns the result adds its own cost, here `1`.
 
-Without a `limit`, `items` returns every item but is counted once, and so is a negative `limit`, which some results answer with
-almost every item. A `#[Cost]` on the field that returns the result does not help: it adds the same points to a page of 5 items as
-to the whole list. If a result can be large, return one that caps both cases:
+Without a `limit`, `items` returns every item but is counted once. If a result can be large, wrap it in one that caps
+the number of items:
 
 ```php
 class CappedResult implements Porpaginas\Result
 {
     private const MAX_ITEMS = 100;
 
-    public function __construct(private readonly Porpaginas\Result $result)
-    {
-    }
+    public function __construct(private readonly Porpaginas\Result $result) {}
 
     public function take($offset, $limit): Porpaginas\Page
     {
+        // With some results, a negative limit returns almost every item
         return $this->result->take($offset, max(0, min($limit, self::MAX_ITEMS)));
     }
 
@@ -257,43 +255,15 @@ class CappedResult implements Porpaginas\Result
         return $this->result->take(0, self::MAX_ITEMS)->getIterator();
     }
 }
-
-class Controller
-{
-    /**
-     * @return Book[]
-     */
-    #[Query]
-    public function books(): CappedResult
-    {
-        return new CappedResult(new Porpaginas\Doctrine\ORM\ORMQueryResult($doctrineQuery));
-    }
-}
 ```
 
-`items` without a `limit` is still counted once, but returns at most 100 items.
+Then return `new CappedResult($result)` from your field, with `Porpaginas\Result` as its return type. The `@return` statement
+stays as it is.
 
 ## Interfaces and parent types
 
-A field is counted with the `#[Cost]` of the type it is selected on. When a query selects the field on an interface or on a parent
-type, a `#[Cost]` on the class that implements or overrides it is not counted. Put the highest cost on the field of the
-interface or of the parent type too:
-
-```php
-#[Type]
-interface Publication {
-    #[Field]
-    #[Cost(complexity: 50)]
-    public function getSummary(): string;
-}
-
-#[Type]
-class Book implements Publication {
-    #[Field]
-    #[Cost(complexity: 50)]
-    public function getSummary(): string {}
-}
-```
+A field is counted with the `#[Cost]` of the type it is selected on. A query that selects it on an interface or a parent type
+ignores the `#[Cost]` of the class, so put the highest cost on the field of the interface or parent type too.
 
 ## Cost in the schema description
 
@@ -321,9 +291,7 @@ $builder->limitQueryComplexity(1000);
 
 ### Introspection
 
-The `__schema` field and everything below it are not counted, so this limit does not hold back an introspection query, and a short
-one with nested `fields` can return a very large response. `__type` is counted like any other field.
-
+This limit does not count `__schema` or the fields below it, so a short introspection query can return a very large response.
 If your clients don't need introspection in production, turn it off:
 
 ```php
@@ -332,7 +300,5 @@ use GraphQL\Validator\Rules\DisableIntrospection;
 $builder->addValidationRule(new DisableIntrospection(DisableIntrospection::ENABLED));
 ```
 
-If they do, limit the query depth, which counts `__schema` as well. The standard introspection query is `11` levels
-deep, so a lower limit refuses it. A depth limit stops nested fields, but not many aliases of the same field: `200` aliases of
-`__schema` pass it and return a response of megabytes. Only turning introspection off closes this, so leave it on for trusted
-clients only, or limit the size of a request as well.
+If they do, [limit the query depth](#query-depth) to `11` or more, which the standard introspection query needs. A depth limit
+does not stop a query that repeats `__schema` under many aliases, so leave introspection on for trusted clients only.

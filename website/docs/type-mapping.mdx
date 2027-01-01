@@ -65,9 +65,8 @@ although their PHP type refuses `null`:
 - A setter carrying `#[Field]` on an `#[Input]` class, when its parameter has a default. The setter isn't called when
   its field is omitted, so its default never becomes the GraphQL default. A type named with `#[UseInputType]` is
   published as written.
-- An argument or input field whose default is, or holds, an enum case without
-  [`#[EnumValue]`](descriptions.md#enum-value-descriptions). The schema can't show that default; it still applies when
-  the argument or field is omitted.
+- An argument or input field whose default is an enum case without
+  [`#[EnumValue]`](descriptions.md#enum-value-descriptions). The schema can't show that default, but it still applies.
 
 Wherever the GraphQL type is nullable and the PHP parameter or property isn't, an explicit `null` is refused with a
 GraphQL error naming the argument or field.

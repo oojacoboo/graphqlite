@@ -71,8 +71,8 @@ that node.
 
 Your middlewares run in the order you register them, and before those of GraphQLite. When several of them wrap the resolver with
 `withResolver()`, the first wrapper is the innermost: at request time the checks of `#[Logged]`, `#[Right]` and `#[Security]` run
-first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver. The wrapper of a
-[directive](directives.md#wrapping-a-field-resolver) runs after `#[Logged]` and `#[Right]` and before `#[Security]`.
+first, then the wrapper of your last middleware, and the wrapper of your first middleware just before the resolver. See
+[the order at request time](directives.md#wrapping-a-field-resolver) for a field that also has directives.
 
 A resolver is called with the source object (for a query, mutation or subscription the root value, usually `null`), followed by one
 argument for each entry of `getParameters()`, in the same order. This also holds for a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`: the
@@ -107,21 +107,19 @@ Version 9 never calls `process()`, and the class loads without `FieldHandlerInte
 field middleware does the same with `processInputField()` and `InputFieldHandlerInterface`. `withComplexity()` and `withAstNode()`
 exist in version 9 only.
 
-Anything that only `process()` does is lost in version 9, without an error: a check that it puts around the resolver of the built
-field, or `visible = false`. Use `withResolver()` for the check, and return `null` to hide the field, both in `processField()`.
+Anything that only `process()` does is lost in version 9, without an error. Do it in `processField()`: add a check with
+`withResolver()`, and return `null` to hide the field.
 
-On a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`, GraphQLite 8 passes the source to a resolver wrapper twice, so
-its first argument is `$arguments[1]`. In version 9 it is `$arguments[0]`. To read an argument in both, count from the end:
+To check an argument, read it by name. Its position differs between the versions: on a field of a class with `#[ExtendType]` or
+`#[Type(class: ...)]`, GraphQLite 8 passes the source twice.
 
 ```php
 $resolver = $field->getResolver();
-$parameters = $field->getParameters();
+$names = array_keys($field->getParameters());
 
-return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver, $parameters): mixed {
-    $argumentsByName = array_combine(
-        array_keys($parameters),
-        array_slice($arguments, count($arguments) - count($parameters)),
-    );
+return $field->withResolver(static function (object|null $source, mixed ...$arguments) use ($resolver, $names): mixed {
+    // Count from the end, to leave out the second source of version 8
+    $argumentsByName = array_combine($names, array_slice($arguments, count($arguments) - count($names)));
 
     if (($argumentsByName['limit'] ?? 0) > 100) {
         throw new GraphQLException('The limit is 100 at most.');
@@ -143,16 +141,12 @@ and share the same Schema instance across requests, you will not be able to hide
 has built a query, mutation or subscription, every later request can use it. Call `$schema->getTypeMap()` when the worker
 starts to build all the fields before the first request.
 
-A field that is left out does not bring back a field it replaces. If `User` extends `Contact` and declares `email` again, or a
-[type extension](extend-type.mdx) of `User` does, and a middleware returns `null` for that `email`, then `User` and the types of the
-classes below it have no `email`, unless one of those classes declares it again. `Contact` keeps its own `email`, and so does the
-`ContactInterface` that `User` implements, which `$schema->assertValid()` reports as an error. Leave the field of `Contact` out as
-well if the schema has to be valid. A type whose only field is left out has no fields, and a request that uses it fails.
+Hiding a field does not bring back the one it replaces. If `User` extends `Contact` and declares `email` again, and your middleware
+hides that `email`, then `User` has none. Hide the `email` of `Contact` as well, or `$schema->assertValid()` reports an error, because
+`User` implements `ContactInterface`.
 
-Within one class, a middleware can give the name of a hidden field to another one: with `null` for `price` and
-`withName('price')` for `priceV2`, the type has `priceV2` under the name `price`. Register a middleware that renames fields before
-one that hides them. In the other order GraphQLite does not learn the new name of a hidden field, and a field that already has that
-name stays in the schema, without the guard of the hidden one.
+Register a middleware that renames fields before one that hides them. In the other order, a field that already has the new name can
+stay in the schema, without the guard of the hidden one.
 
 Middlewares run when a field is built. A query, mutation or subscription is built when a request uses it, so don't rely on
 your middleware having seen the other ones. They are all built, and may go through the middlewares a second time, when

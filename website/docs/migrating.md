@@ -25,8 +25,8 @@ ones, so you can change most of your code while everything still runs.
    their new form does not work on 8.6. When you deploy, clear the cache that you pass to `SchemaFactory`: version 9 uses new
    keys and never reads the old entries.
 8. Run your tests and print the schema again: `php print-schema.php > schema-9.graphql`. Compare the two files and check every
-   difference. A printed schema does not show guards, so also query your guarded fields as a user who must be refused. Then
-   generate the types of your clients again.
+   difference. The files do not show guards, so also query your guarded fields as a user who must be refused. Then generate the
+   types of your clients again.
 
 A package that supports both versions requires `^8.6 || ^9.0`.
 
@@ -65,8 +65,6 @@ Afterwards, search your code for `Annotation`. The command leaves a few forms fo
   `MissingAnnotationException` becomes `MissingAttributeException`. A `catch` of a name that does not exist never matches.
 - Names in a grouped import such as `use TheCodingMachine\GraphQLite\{Annotations\Query};`, behind an alias of a parent namespace
   such as `#[G\Annotations\Query]`, and in strings with doubled backslashes.
-- Attributes behind an alias whose import you remove, such as `use TheCodingMachine\GraphQLite\Annotations as GQL;` or
-  `use TheCodingMachine\GraphQLite as G;`. Search the file for the alias first.
 - The interfaces and classes that have no new name, such as `MiddlewareAnnotationInterface`, `ParameterAnnotationInterface`,
   `MiddlewareAnnotations` and `ParameterAnnotations`. Version 9 removes them, and
   [your own attributes](#middlewares-type-mappers-and-directives) no longer need them. If one stands in a grouped import,
@@ -77,7 +75,8 @@ PHP skips an attribute whose class does not exist. So that an old `#[Security]` 
 Two leftovers are still skipped without an error:
 
 - `#[HideIfUnauthorized]`, which 9 no longer has. Search for it and remove it.
-- An attribute behind an alias that is no longer imported, such as `#[GQL\Logged]` or `#[G\Annotations\Logged]`. Its field is open.
+- An attribute behind an alias that is no longer imported, such as `#[GQL\Logged]`. Its field is open, so search a file for the
+  alias before you remove the import.
 
 The attribute classes are final in version 9. A class of your own that extends one, such as `class AdminOnly extends Right`, stops
 PHP with "Class AdminOnly cannot extend final class" where GraphQLite reads it. Use the attribute itself. For a guard you can also
@@ -95,30 +94,20 @@ code for classes that extend an attribute.
 - **A field documented as `@return Closure(): Item` is no longer nullable.** Version 8 publishes `Item`, version 9 `Item!`. Write
   `Closure(): ?Item` where null is possible.
 - **Positional arguments of an attribute can change their meaning.** In 9 the second argument of `#[Security]` is `failWith`,
-  so `#[Security('...', null)]` answers null where it denied access. If you only remove the `[]` from
-  `#[Field([], 'title', null, null, 'PostInput')]`, `PostInput` becomes the description, and the field of the input type is
-  published on the output type too. Pass every argument after the first by name.
-- **Two `#[ExtendType]` classes cannot add the same field to a type.** Version 8 served one of the two. Version 9 throws a
-  `DuplicateMappingException` when the type is used. Keep the field in one class, with its guard, or in a
-  [parent class of both](extend-type.mdx).
-- **`#[ExtendType(name: 'ContactOther')]` extends only that type.** This concerns a class with a second type, declared with
-  `#[Type(class: Contact::class, name: 'ContactOther', default: false)]`. In GraphQLite 8 the fields of the extension also reach
-  the default type, `Contact`, and the types of its child classes, and replace a field of the same name there. In 9 those types
-  keep their own field. That matters when `Contact` declares a field without a guard and the extension declares it again with
-  `#[Logged]`, `#[Right]` or `#[Security]`: version 8 serves the guarded one on all of these types, version 9 serves the unguarded
-  one everywhere but on `ContactOther`, and the printed schema is the same. Put the guard on the field of `Contact`. A field that
-  only the extension declares leaves the other types in 9.
-- **A `#[SourceField]` skips a method that is not public.** If `Contact` has a private `card()` and a public property `$card`,
-  `#[SourceField(name: 'card')]` fails in version 8, or goes through `__call()` if the class has one. Version 9 publishes the
-  property, which can hold the raw value that the method masks. The same goes for a public `getCard()`. Make the method that you mean
-  public, or give it another name and pass that as `sourceName`.
+  so `#[Security('...', null)]` answers null where it denied access. Pass every argument after the first by name.
+- **Two `#[ExtendType]` classes cannot add the same field to a type.** Version 9 throws a `DuplicateMappingException` when the type
+  is used. Keep the field in one class, with its guard, or in a [parent class of both](extend-type.mdx).
+- **`#[ExtendType(name: 'ContactOther')]` extends only that type.** If `ContactOther` is a second type of the class `Contact`,
+  GraphQLite 8 also gave the fields of the extension, with their guards, to the default type. In 9 the default type serves its own
+  field of the same name, so put the `#[Logged]`, `#[Right]` or `#[Security]` on the field of `Contact` too.
+- **A `#[SourceField]` skips a method that is not public.** With a private `card()`, `#[SourceField(name: 'card')]` publishes a
+  public `getCard()` or `$card` instead. Make the method public.
 - **A class that PHP cannot load is skipped.** If an `#[ExtendType]` class uses something that version 9 removed, such as the trait
   `TheCodingMachine\GraphQLite\Utils\Cloneable`, its fields and their guards are gone without an error. PHPStan finds such classes at
   any level.
-- **Nothing calls `reset()` on your context.** GraphQLite 8 did so before each request. `Context` is final in 9, so PHP stops at
-  `class AppContext extends Context`. Remove `extends Context` and `reset()`, and give each operation a new object:
-  `$config->setContext(static fn () => new AppContext())`. In a long-running worker, a [context](other-frameworks.mdx#graphqlite-context)
-  that is reused keeps the user of the previous request.
+- **Nothing calls `reset()` on your [context](other-frameworks.mdx#graphqlite-context).** Give each operation a new object with
+  `$config->setContext(static fn () => new AppContext())`, or a long-running worker keeps the user of the previous request.
+  `Context` is final, so remove `extends Context` from your class.
 - **A prefetch method gets each object once.** GraphQLite 8 passed an object that is listed twice to it twice. Key its result by
   object or id, not by position. A prefetch method that fails is no longer run again with an empty list.
 
@@ -128,19 +117,16 @@ For changes in behavior that no schema shows, read the rows marked `none` in the
 
 ### Requests that are answered differently
 
-- **HTTP.** The PSR-15 middleware answers a `POST` request without `Content-Type: application/json` with status 415, so check what
-  your clients send. It answers only at its own URL, `/graphql` or the one you pass to `setUrl()`, where version 8 took a request
-  with the type `application/graphql` at any URL. For file uploads, put the
-  [upload middleware](file-uploads.mdx#if-you-are-using-a-psr-15-compatible-framework) before it.
+- **HTTP.** Clients must send `Content-Type: application/json` with a `POST` request, or the PSR-15 middleware answers with status
+  415. For file uploads, put the [upload middleware](file-uploads.mdx#if-you-are-using-a-psr-15-compatible-framework) before it.
 - **Persisted queries.** [`useAutomaticPersistedQueries()`](automatic-persisted-queries.mdx#setup) finds a query only by its
-  SHA-256 hash. If you store queries in that cache under names of your own, store them under their hash, or set your own loader with
-  `$builder->getConfig()->setPersistedQueryLoader()`.
-- **Enums.** A field that returns a case without `#[EnumValue]` answers with an error, where version 8 sent the case. Add the
-  attribute to every case that a field can return.
-- **`#[OneOf]` inputs.** A value whose only field is `null`, or a variable that was not sent, is refused before it reaches your code.
-- **Complexity.** With `limitQueryComplexity()`, check your limit if you use Porpaginas results: `items(limit: 100) { id name }`
-  counts 300 points instead of 3. `items` without a limit still counts once, so
-  [cap a result that can be large](operation-complexity.md#paginated-results). A `#[Cost]` multiplier of zero or less counts as 1.
+  SHA-256 hash. If your clients send another name, set your own loader with `$builder->getConfig()->setPersistedQueryLoader()`.
+- **Enums.** A field that returns a case without `#[EnumValue]` answers with an error. Add the attribute to every case that a field
+  can return.
+- **`#[OneOf]` inputs.** In `lookup: { sku: $sku }`, a `$sku` that is `null` or was not sent is refused.
+- **Complexity.** The `limit` of a paginated result multiplies its cost: `items(limit: 100) { id name }` counts 300 points instead
+  of 3. Check what you pass to `limitQueryComplexity()`. `items` without a limit still counts once, so
+  [cap a result that can be large](operation-complexity.md#paginated-results).
 
 ### The most common changes
 
@@ -164,7 +150,7 @@ Each notice of 8.6 says what to write instead. These are the ones most applicati
 | `new HideParameter(for: 'id')` in the list of a `#[SourceField]` | `parameterAttributes: ['id' => [new HideParameter()]]` |
 | `#[HideParameter(for: 'id')] $id`, `#[UseInputType(for: '$id', ...)] $id` | Without `for:`, as in `#[HideParameter] $id` |
 | `#[Logged]`, `#[Right]` or `#[Security]` on a class | On each method and property. On a class they never protected anything, so check these fields. |
-| `#[HideIfUnauthorized]` | Remove it. The field is listed in the schema for everybody, and `#[Logged]`, `#[Right]` or `#[Security]` still refuses the request. To hide a field, use a [field middleware that returns `null`](field-middlewares.md#descriptions-and-hidden-fields). In 9 this no longer brings back the inherited field that the hidden one replaces, so hide the field of the parent class too, or `assertValid()` fails. |
+| `#[HideIfUnauthorized]` | Remove it. The field is listed in the schema for everybody, and `#[Logged]`, `#[Right]` or `#[Security]` still refuses the request. To hide a field, use a [field middleware that returns `null`](field-middlewares.md#descriptions-and-hidden-fields). |
 
 ### Middlewares, type mappers and directives
 
@@ -173,45 +159,41 @@ interfaces change. The main changes:
 
 - **Field middlewares** have <code>processField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code> in place of
   `process()`, and input field middlewares have `processInputField()`. They return the descriptor, and the middlewares after yours
-  run unless you return `null`. Register one that renames fields before one that hides them.
+  run unless you return `null`. Register one that renames fields before one that hides them, or
+  [a field can lose its guard](field-middlewares.md#descriptions-and-hidden-fields).
   [One class can support both versions](field-middlewares.md#supporting-graphqlite-8-and-9).
 - **Directives** that change a field, an input field or a type lose `$next`, as in
   <code>applyToField(QueryFieldDescriptor $field): QueryFieldDescriptor&#124;null</code>. One class cannot have both forms, so a
   package with such a directive needs a release for 9. Directives without these methods, and those for enums, work in both once
   you remove `locations:` from their `DirectiveDefinition`. A directive that wraps the resolver does not run for a user that
-  `#[Logged]` or `#[Right]` refuses, so move code that must see refused calls. See
-  [the order at request time](directives.md#wrapping-a-field-resolver).
+  `#[Logged]` or `#[Right]` refuses: see [the order at request time](directives.md#wrapping-a-field-resolver).
 - **Type mappers** return null from `mapClassToType()` for a class that is not theirs, and the `can*()` methods go. A mapper that
-  extends types implements `TypeExtenderInterface`. One that has `extendTypeForClass()`, `extendTypeForName()` or
-  `decorateInputTypeForName()` without it is refused with an `UncalledMethodException`; delete these methods if they are empty. This
-  needs a release for 9 too.
+  extends types implements `TypeExtenderInterface`. Any other is refused while it still has `extendTypeForClass()`,
+  `extendTypeForName()` or `decorateInputTypeForName()`, so delete them, even if they are empty. This needs a release for 9 too.
 - **Query providers** have `getFields(Operation $operation)` in place of `getQueries()`, `getMutations()` and `getSubscriptions()`.
-  A subclass of `FieldsBuilder` has `getOperations()`. An override of an old method in a class that inherits the new one is
-  [refused](internals.md#root-fields) with an `UncalledMethodException`: move its code to the new method.
+  A subclass of `FieldsBuilder` has `getOperations()`.
 - **Your own attributes** need no interface of GraphQLite. Read them with `$descriptor->getAttributes()`, which gives an
   `AttributeBag`, or with `AttributeReader`.
-- **Your own parameter attributes** are only read on the parameter. Change them in this order, which you can do on 8.6. If the class
-  changes first, a use that is left on the method does nothing there: a validation stops, or an injected value becomes an argument
-  that the client fills.
-    1. Move every use from the method to the parameter: `#[CurrentAccount(for: 'accountId')]` on the method becomes
+- **Your own parameter attributes** are only read on the parameter. Change them on 8.6, in this order. If the class changes first, a
+  use that is left on the method is ignored: a validation stops, or an injected value becomes an argument that the client fills.
+    1. Move every use to the parameter: `#[CurrentAccount(for: 'accountId')]` on the method becomes
        `#[CurrentAccount] int $accountId`. For a `#[SourceField]` it goes to `parameterAttributes: ['accountId' => [...]]`.
-    2. Then remove `ParameterAnnotationInterface`, `getTarget()` and `Attribute::TARGET_METHOD` from the class. If you keep
-       `TARGET_METHOD` without `getTarget()`, version 9 does not refuse a use that is left on a method either.
+    2. Remove `ParameterAnnotationInterface`, `getTarget()` and `Attribute::TARGET_METHOD` from the class. Version 9 then refuses a
+       use that is left on a method.
 
 :::caution
 
 Check these first, because each can open a field without an error:
 
-- **A field middleware with both `process()` and `processField()`.** Version 9 never calls `process()`, so what only that
-  method does is lost, such as a check around the resolver or hiding the field. Move it to `processField()`: use `withResolver()`
-  for a check, and return `null` to hide the field. The same goes for `processInputField()`.
-- **A resolver wrapper that reads arguments by position.** On a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`,
-  version 8 passed the source twice, so the first argument was `$arguments[1]`. In 9 it is `$arguments[0]`, and a check of
-  `$arguments[1]` reads another argument or none. [Read the arguments by name](field-middlewares.md#supporting-graphqlite-8-and-9),
-  in a way that works on both versions.
-- **A query provider with a filter in `getQueries()`, `getMutations()` or `getSubscriptions()`.** It is not refused when the same
-  class or a subclass also declares `getFields()`. If that `getFields()` returns `parent::getFields()` without the filter, the fields
-  are published. The same goes for `getOperations()` in a subclass of `FieldsBuilder`.
+- **A field middleware with both `process()` and `processField()`.** Version 9 never calls `process()`. Move a check that only
+  `process()` adds to `processField()`, with `withResolver()`, and return `null` there to hide a field. The same goes for
+  `processInputField()`.
+- **A resolver wrapper that reads arguments by position.** On a field of a class with `#[ExtendType]` or `#[Type(class: ...)]`, the
+  first argument moves from `$arguments[1]` to `$arguments[0]`.
+  [Read the arguments by name](field-middlewares.md#supporting-graphqlite-8-and-9), which works on both versions.
+- **A query provider that removes fields in `getQueries()`, `getMutations()` or `getSubscriptions()`.** Version 9 never calls these
+  methods, and does not always refuse them. Remove the fields in `getFields()`, or in `getOperations()` of a subclass of
+  `FieldsBuilder`.
 - **A `FieldsBuilder` that you construct yourself.** It gets its middlewares as arrays in 9. With yours alone, `#[Logged]`,
   `#[Right]` and `#[Security]` are not checked. `SchemaFactory` adds GraphQLite's own: give it yours with `addFieldMiddleware()`
   and `addInputFieldMiddleware()`.
@@ -238,10 +220,8 @@ Most applications need no change. Check these points, because no notice tells yo
   twice. If yours renames a field to the name of another one, a request for that name now runs the other one, without the
   `#[Logged]`, `#[Right]` or `#[Security]` of the renamed field. Return `null` for the other one as well. See
   [hidden fields](field-middlewares.md#descriptions-and-hidden-fields).
-- **A type serves the field that replaced an inherited one**, with the guard of the replacement. 8.5 served the original in two
-  cases: on a type two or more levels below the class that declares the field, when an `#[ExtendType]`, a `#[Type(class: ...)]`
-  class, a `#[SourceField]` or a method of another name replaced it in between; and on a child type, when the original is a
-  `#[SourceField]` or `#[MagicField]` of a class above.
+- **A type serves the field that replaced an inherited one**, with the guard of the replacement. 8.5 could serve the original on a
+  type two or more levels below the class that declares it, or on any child type when it is a `#[SourceField]` or `#[MagicField]`.
   If only the original has a `#[Logged]`, `#[Right]` or `#[Security]`, the field is now open on that type, so check these fields.
   The printed schema of such a type can change.
 - **`#[SourceField]` and `#[MagicField]` apply a list of attributes**, both as `attributes: [new Logged()]` and as a plain list in

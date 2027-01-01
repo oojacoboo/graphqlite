@@ -138,16 +138,13 @@ This has a few limits:
 Webonyx allows you pass a "context" object when running a query.
 GraphQLite keeps the data of the [prefetch feature](prefetch-method.mdx) with it. It can be any object of your own, such as
 one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you have nothing to
-put in it. That class is final: a class of your own extends nothing.
+put in it.
 
-Create a new object for each operation. GraphQLite never resets it, so what your code stores in an object that a
-long-running worker reuses, such as the current user, is still there in the next request.
+Create a new object for each operation. GraphQLite never resets it: in a long-running worker, a reused object still holds
+what the previous request stored in it, such as the current user.
 
-The prefetched data is kept for one context and one parsed query. A query passed as a string is parsed for each
-execution, so nothing is shared, even between operations that share an object or have none. If you execute one parsed
-`DocumentNode` more than once, pass a new context each time: executions with the same object, or without one, get the
-prefetched data of the first. The [PSR-15 middleware](#psr-15-middleware) needs no such care: when your persisted query
-loader returns a `DocumentNode`, each request executes a copy of it.
+If you execute a parsed `DocumentNode` more than once, pass a new context each time. Otherwise an execution can get the
+prefetched data of an earlier one.
 
 For instance:
 
@@ -238,9 +235,9 @@ $zendMiddlewarePipe->pipe($middleware);
 
 The middleware answers `GET` and `POST` requests for its URL, `/graphql` by default, and passes any other request on.
 
-A `POST` request must have the content type `application/json`. An HTML form, or a request without a content type, is
-answered with status 415: a form on another site could otherwise run a mutation with the cookies of the visitor. A `GET`
-request runs queries only. See [file uploads](file-uploads.mdx) for multipart requests.
+A `POST` request must have the content type `application/json`. An HTML form is answered with status 415, so that a form on
+another site cannot run a mutation with the cookies of the visitor. A `GET` request runs queries only. For multipart
+requests, see [file uploads](file-uploads.mdx).
 
 The builder offers a number of setters to modify its behaviour:
 

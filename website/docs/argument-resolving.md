@@ -62,9 +62,8 @@ For instance, if we want GraphQLite to inject a service in an argument, we can u
 
 We only need to declare that the attribute can target parameters: `#[Attribute(Attribute::TARGET_PARAMETER)]`.
 
-GraphQLite does not look for it on the method, and throws `InvalidParameterException` when it is there. If the class allows methods too,
-it throws only when the attribute has a public `getTarget(): string` that returns the name of a parameter of that method, by which
-GraphQLite 8 found the parameter.
+GraphQLite reads it on the parameter only, and throws an `InvalidParameterException` if it is on the method. Do not add
+`Attribute::TARGET_METHOD`: with it, an attribute on the method can be ignored without an error.
 
 The class looks like this:
 

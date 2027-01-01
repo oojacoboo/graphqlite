@@ -116,12 +116,11 @@ input ProductLookupInput @oneOf {
 ```
 
 The input is checked before your resolver runs, so your code can rely on exactly one of the
-properties being set. In `product(lookup: { sku: $sku })`, a `$sku` that is `null` or not sent is refused
-as well. The fields of a OneOf input must be nullable, and their default values are dropped from the
-schema (the spec does not allow them).
+properties being set. The fields of a OneOf input must be nullable, and their default values are
+dropped from the schema (the spec does not allow them).
 
-`#[OneOf]` is only valid on `#[Input]` classes and on classes with a `#[Factory]`, where it applies to the
-input type of every factory in the class. Putting it on a `#[Type]` throws an
+`#[OneOf]` goes on an `#[Input]` class, or on a class with a `#[Factory]`, where it applies to every
+factory of the class. Putting it on a `#[Type]` throws an
 `InvalidDirectiveException` when the type is built (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 ### Other specification directives
@@ -385,26 +384,24 @@ and after `#[Logged]`, `#[Right]`, `#[Security]` and `#[Cost]`. If one of your m
 field out, the directive doesn't run. A directive that sets the complexity with `withComplexity()` replaces
 the one of `#[Cost]`.
 
-At request time, for a field with all of them:
+At request time, a field runs in this order:
 
-1. `#[Logged]` and `#[Right]` are checked. For a user they refuse, nothing after this runs.
-2. The arguments of the field are built, by its factories, input classes and prefetch methods.
-3. The wrappers that directives add with `withResolver()` run. The directive declared last has the outermost one.
-4. `#[Security]` is checked, when the innermost directive calls the wrapped resolver (`$resolver(...$args)` above).
+1. `#[Logged]` and `#[Right]` are checked. Nothing else runs for a user they refuse.
+2. The arguments are built, by factories, input classes and prefetch methods.
+3. The wrappers of the directives run. The directive declared last is the outermost.
+4. `#[Security]` is checked, when the directives call the wrapped resolver (`$resolver(...$args)` above).
 5. The wrappers of your middlewares run, and then the resolver.
 
-So a directive never sees a call that `#[Logged]` or `#[Right]` refuses: it cannot count or log it, and it cannot change the
-`#[FailWith]` value, which the user gets as it is written on the field. If the directive changes the type of the field, that value
-has to fit the new type. To see every call, put that code in your
+A user that `#[Security]` refuses still reaches the directives:
+
+- Code before the call to the wrapped resolver runs before the check. A directive that answers without that
+  call, such as a cache, skips the check: repeat it in the directive, or add `#[Logged]` or `#[Right]` to the
+  field if that is enough.
+- Code after the call runs once the check passes. If the field has a fallback value (`#[FailWith]`,
+  `#[Security(failWith: ...)]`), it also runs for a refused user and receives that value.
+
+A directive never sees a call that `#[Logged]` or `#[Right]` refuses. To log those calls, use your
 [authentication or authorization service](implementing-security.md).
-
-A user that `#[Security]` refuses does reach the directive:
-
-- Code placed before the call to the wrapped resolver runs before the check. A directive that answers without that call, from a
-  cache for instance, skips `#[Security]`. Add `#[Logged]` or `#[Right]` to the field, or repeat the check yourself.
-- Code placed after the call runs once the check passes. On a field, it also runs when the check fails with a fallback value
-  (`#[Security(failWith: ...)]`, or `#[FailWith]`), and receives that value. Input fields have no fallback, so a refused check
-  throws before it.
 
 #### Changing a type
 

@@ -21,16 +21,14 @@ $ composer require ecodev/graphql-upload
 
 In order to use this, you must first be sure that the `ecodev/graphql-upload` PSR-15 middleware is part of your middleware pipe.
 
-Add `GraphQL\Upload\UploadMiddleware` to your middleware pipe, before the GraphQLite middleware. GraphQLite refuses a
-multipart request with status 415. The upload middleware reads it and passes it on as `application/json`.
+Add `GraphQL\Upload\UploadMiddleware` to your middleware pipe, before the GraphQLite middleware. In the other order, uploads are
+answered with status 415.
 
 :::caution
 
-A form on another site can send a multipart request with the cookies of the visitor, and the upload middleware passes it on
-like any other. If your users are signed in with a cookie, set its `SameSite` attribute to `Lax` or `Strict`, or refuse
-every `POST` request that lacks a header of your own before it reaches the upload middleware. A form cannot set a header.
-Do not check only requests of the type `multipart/form-data`: the upload middleware also reads a request of another type
-that has this text in a parameter of its `Content-Type`.
+With the upload middleware, a form on another site can run a mutation with the cookies of the visitor. If your users sign in
+with a cookie, set its `SameSite` attribute to `Lax` or `Strict`. Or add a check before the upload middleware that refuses every
+`POST` request without a header of your own, whatever its content type: a form cannot send one.
 
 :::
 
