@@ -7,6 +7,7 @@ namespace TheCodingMachine\GraphQLite\Security;
 use Closure;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\ExpressionLanguage\SyntaxError;
+use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
@@ -41,62 +42,50 @@ final class AccessCheck
     ) {
     }
 
-    /** Whether the field carries one of the three attributes */
-    public function guards(QueryFieldDescriptor|InputFieldDescriptor $descriptor): bool
-    {
-        $attributes = $descriptor->getAttributes();
-
-        return $attributes->get(Logged::class) !== null
-            || $attributes->all(Right::class) !== []
-            || $attributes->all(Security::class) !== [];
-    }
-
     /**
      * The first Logged or Right that refuses, which takes none of the field's arguments to know
      *
-     * @return Closure(): (Logged|Right|null)
+     * @param list<Right> $rights
      */
-    public function forCaller(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    public function findCallerRefusal(Logged|null $logged, array $rights): Logged|Right|null
     {
-        $logged = $descriptor->getAttributes()->get(Logged::class);
-        $rights = $descriptor->getAttributes()->all(Right::class);
+        if ($logged !== null && ! $this->authenticationService->isLogged()) {
+            return $logged;
+        }
 
-        return function () use ($logged, $rights): Logged|Right|null {
-            if ($logged !== null && ! $this->authenticationService->isLogged()) {
-                return $logged;
+        foreach ($rights as $right) {
+            if (! $this->authorizationService->isAllowed($right->getName())) {
+                return $right;
             }
+        }
 
-            foreach ($rights as $right) {
-                if (! $this->authorizationService->isAllowed($right->getName())) {
-                    return $right;
-                }
-            }
-
-            return null;
-        };
+        return null;
     }
 
     /**
      * The first Security that refuses, which can read the field's arguments
      *
+     * @param non-empty-list<Security> $securities
+     *
      * @return Closure(object|null $source, array<int|string, mixed> $arguments): (Security|null)
      *
      * @throws BadExpressionInSecurityException for an expression that cannot be parsed.
      */
-    public function forArguments(QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    public function forArguments(array $securities, QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
     {
-        $securities = $descriptor->getAttributes()->all(Security::class);
-        $securityChecks = array_map(fn (Security $security): Closure => $this->forSecurity($security, $descriptor), $securities);
+        $rules = array_map(fn (Security $security): Closure|null => $this->prepare($security, $descriptor), $securities);
+        // Kept for as long as the field, and its attributes are not read again
+        $descriptor = $descriptor->withAttributes(new AttributeBag());
 
-        return static function (object|null $source, array $arguments) use ($securities, $securityChecks, $descriptor): Security|null {
-            if ($securities === []) {
-                return null;
-            }
-
+        return function (object|null $source, array $arguments) use ($securities, $rules, $descriptor): Security|null {
             $executionSource = $descriptor->getOriginalResolver()->executionSource($source);
             $namedArguments = self::nameArguments($descriptor, $arguments);
             foreach ($securities as $position => $security) {
-                if (! $securityChecks[$position]($executionSource, $namedArguments)) {
+                $rule = $rules[$position];
+                $isAllowed = $rule !== null
+                    ? $this->askRule($security, $rule, $descriptor, $executionSource, $namedArguments)
+                    : $this->evaluate($security, $descriptor, $executionSource, $namedArguments);
+                if (! $isAllowed) {
                     return $security;
                 }
             }
@@ -124,42 +113,60 @@ final class AccessCheck
         return new MissingAuthorizationException($message, $refusal->getStatusCode());
     }
 
-    /** @return Closure(object|null $source, array<string, mixed> $arguments): bool */
-    private function forSecurity(Security $security, QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure
+    /** The rule as a closure, or null for an expression, which must parse */
+    private function prepare(Security $security, QueryFieldDescriptor|InputFieldDescriptor $descriptor): Closure|null
     {
         $rule = $security->getRule();
         if ($rule !== null) {
-            [$callable] = $this->callableResolver->resolve($rule);
-
-            return function (object|null $source, array $arguments) use ($callable, $rule, $descriptor): bool {
-                $isAllowed = $callable(new SecurityRuleContext(
-                    $this->authenticationService->getUser(),
-                    $source,
-                    $arguments,
-                    $this->authenticationService,
-                    $this->authorizationService,
-                ));
-
-                return is_bool($isAllowed)
-                    ? $isAllowed
-                    : throw NonBooleanSecurityResultException::fromRule($rule, $descriptor, $isAllowed);
-            };
+            return $this->callableResolver->resolve($rule)[0];
         }
 
+        $this->lint($security->getExpression(), $descriptor);
+
+        return null;
+    }
+
+    /** @param array<string, mixed> $arguments */
+    private function askRule(
+        Security $security,
+        Closure $rule,
+        QueryFieldDescriptor|InputFieldDescriptor $descriptor,
+        object|null $source,
+        array $arguments,
+    ): bool
+    {
+        $isAllowed = $rule(new SecurityRuleContext(
+            $this->authenticationService->getUser(),
+            $source,
+            $arguments,
+            $this->authenticationService,
+            $this->authorizationService,
+        ));
+
+        return is_bool($isAllowed)
+            ? $isAllowed
+            : throw NonBooleanSecurityResultException::fromRule($security->getRule(), $descriptor, $isAllowed);
+    }
+
+    /** @param array<string, mixed> $arguments */
+    private function evaluate(
+        Security $security,
+        QueryFieldDescriptor|InputFieldDescriptor $descriptor,
+        object|null $source,
+        array $arguments,
+    ): bool
+    {
         $expression = $security->getExpression();
-        $this->lint($expression, $descriptor);
 
-        return function (object|null $source, array $arguments) use ($expression, $descriptor): bool {
-            try {
-                $isAllowed = $this->language->evaluate($expression, $this->getVariables($source, $arguments));
-            } catch (Throwable $e) {
-                throw BadExpressionInSecurityException::wrapException($e, $descriptor);
-            }
+        try {
+            $isAllowed = $this->language->evaluate($expression, $this->getVariables($source, $arguments));
+        } catch (Throwable $e) {
+            throw BadExpressionInSecurityException::wrapException($e, $descriptor);
+        }
 
-            return is_bool($isAllowed)
-                ? $isAllowed
-                : throw NonBooleanSecurityResultException::fromExpression($expression, $descriptor, $isAllowed);
-        };
+        return is_bool($isAllowed)
+            ? $isAllowed
+            : throw NonBooleanSecurityResultException::fromExpression($expression, $descriptor, $isAllowed);
     }
 
     /** Parses the expression while the schema is built, so that a mistake in it does not wait for a request */

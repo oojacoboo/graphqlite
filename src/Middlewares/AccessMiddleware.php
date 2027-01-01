@@ -36,81 +36,101 @@ final class AccessMiddleware implements FieldMiddlewareInterface, InputFieldMidd
 
     public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null
     {
-        if (! $this->accessCheck->guards($field)) {
+        $attributes = $field->getAttributes();
+        $logged = $attributes->get(Logged::class);
+        $rights = $attributes->all(Right::class);
+        $securities = $attributes->all(Security::class);
+        if ($logged === null && $rights === [] && $securities === []) {
             return $this->directiveApplier->processField($field);
         }
 
-        $failWith = $field->getAttributes()->get(FailWith::class);
+        $failWith = $attributes->get(FailWith::class);
         $type = $field->getType();
-        if ($type instanceof NonNull && self::mayAnswerWithNull($field, $failWith)) {
+        if ($type instanceof NonNull && self::mayAnswerWithNull($failWith, $securities)) {
             $type = $type->getWrappedType();
             assert($type instanceof OutputType);
             $field = $field->withType($type);
         }
 
-        $findCallerRefusal = $this->accessCheck->forCaller($field);
-        $findSecurityRefusal = $this->accessCheck->forArguments($field);
-        $refuse = fn (Logged|Right|Security $refusal): mixed => match (true) {
-            $refusal instanceof Security && $refusal->isFailWithSet() => $refusal->getFailWith(),
-            $failWith !== null => $failWith->getValue(),
-            default => throw $this->accessCheck->toException($refusal),
-        };
+        $resolver = $field->getResolver();
+        if ($securities === []) {
+            $resolver = self::toClosure($resolver);
+        } else {
+            $findRefusal = $this->accessCheck->forArguments($securities, $field);
+            $resolver = function (object|null $source, mixed ...$arguments) use ($findRefusal, $failWith, $resolver): mixed {
+                $refusal = $findRefusal($source, $arguments);
 
-        $field = $this->directiveApplier->processField(
-            $field->withResolver(self::guardAdmittedCaller($findSecurityRefusal, $refuse, $field->getResolver())),
-        );
-
-        if ($field === null) {
-            return null;
+                return match (true) {
+                    $refusal === null => $resolver($source, ...$arguments),
+                    $refusal->isFailWithSet() => $refusal->getFailWith(),
+                    $failWith !== null => $failWith->getValue(),
+                    default => throw $this->accessCheck->toException($refusal),
+                };
+            };
         }
 
-        return $field->withResolver(new AccessResolver($findCallerRefusal, $refuse, $field->getResolver()));
+        $field = $this->directiveApplier->processField($field->withResolver($resolver));
+        if ($field === null || ($logged === null && $rights === [])) {
+            return $field;
+        }
+
+        return $field->withResolver(new AccessResolver($this->accessCheck, $logged, $rights, $failWith, $field->getResolver()));
     }
 
     /** An input field has no fallback */
     public function processInputField(InputFieldDescriptor $field): InputFieldDescriptor|null
     {
-        if (! $this->accessCheck->guards($field)) {
+        $attributes = $field->getAttributes();
+        $logged = $attributes->get(Logged::class);
+        $rights = $attributes->all(Right::class);
+        $securities = $attributes->all(Security::class);
+        if ($logged === null && $rights === [] && $securities === []) {
             return $this->directiveApplier->processInputField($field);
         }
 
-        $findCallerRefusal = $this->accessCheck->forCaller($field);
-        $findSecurityRefusal = $this->accessCheck->forArguments($field);
-        $refuse = fn (Logged|Right|Security $refusal): never => throw $this->accessCheck->toException($refusal);
+        $resolver = $field->getResolver();
+        if ($securities === []) {
+            $resolver = self::toClosure($resolver);
+        } else {
+            $findRefusal = $this->accessCheck->forArguments($securities, $field);
+            $resolver = function (object|null $source, mixed ...$arguments) use ($findRefusal, $resolver): mixed {
+                $refusal = $findRefusal($source, $arguments);
 
-        $field = $this->directiveApplier->processInputField(
-            $field->withResolver(self::guardAdmittedCaller($findSecurityRefusal, $refuse, $field->getResolver())),
-        );
-
-        if ($field === null) {
-            return null;
+                return $refusal === null
+                    ? $resolver($source, ...$arguments)
+                    : throw $this->accessCheck->toException($refusal);
+            };
         }
 
-        return $field->withResolver(new AccessResolver($findCallerRefusal, $refuse, $field->getResolver()));
+        $field = $this->directiveApplier->processInputField($field->withResolver($resolver));
+        if ($field === null || ($logged === null && $rights === [])) {
+            return $field;
+        }
+
+        return $field->withResolver(new AccessResolver($this->accessCheck, $logged, $rights, null, $field->getResolver()));
     }
 
     /**
-     * The resolver behind #[Security], the one check left for a caller that #[Logged] and #[Right] let through
+     * The resolver of a field without #[Security], as a closure, so that the error for a missing argument does not name its PHP method
      *
-     * @param Closure(object|null, array<int|string, mixed>): (Security|null) $findRefusal
-     * @param Closure(Security): mixed $refuse
+     * A resolver that a middleware has set may have scalar parameters, which are checked strictly when this file makes
+     * the call. That of a directive, or of a middleware after this one, may be in a file without strict_types.
      */
-    private static function guardAdmittedCaller(Closure $findRefusal, Closure $refuse, callable $resolver): Closure
+    private static function toClosure(callable $resolver): Closure
     {
-        return static function (object|null $source, mixed ...$arguments) use ($findRefusal, $refuse, $resolver): mixed {
-            $refusal = $findRefusal($source, $arguments);
-
-            return $refusal === null ? $resolver($source, ...$arguments) : $refuse($refusal);
-        };
+        return $resolver instanceof ResolverInterface
+            ? $resolver(...)
+            : static fn (object|null $source, mixed ...$arguments): mixed => $resolver($source, ...$arguments);
     }
 
-    private static function mayAnswerWithNull(QueryFieldDescriptor $field, FailWith|null $failWith): bool
+    /** @param list<Security> $securities */
+    private static function mayAnswerWithNull(FailWith|null $failWith, array $securities): bool
     {
         if ($failWith !== null && $failWith->getValue() === null) {
             return true;
         }
 
-        foreach ($field->getAttributes()->all(Security::class) as $security) {
+        foreach ($securities as $security) {
             if ($security->isFailWithSet() && $security->getFailWith() === null) {
                 return true;
             }

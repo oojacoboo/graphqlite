@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Middlewares;
 
-use Closure;
+use TheCodingMachine\GraphQLite\Attributes\FailWith;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
 use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\Security\AccessCheck;
 
 /**
  * The #[Logged] and #[Right] checks of a field, around its resolver and what its directives wrap it with
@@ -22,12 +23,14 @@ final class AccessResolver
     private $resolver;
 
     /**
-     * @param Closure(): (Logged|Right|null) $findRefusal
-     * @param Closure(Logged|Right): mixed $refuse Returns the fallback of the field, or throws when it has none
+     * @param list<Right> $rights
+     * @param FailWith|null $failWith The fallback of the field
      */
     public function __construct(
-        private readonly Closure $findRefusal,
-        private readonly Closure $refuse,
+        private readonly AccessCheck $accessCheck,
+        private readonly Logged|null $logged,
+        private readonly array $rights,
+        private readonly FailWith|null $failWith,
         callable $resolver,
     ) {
         $this->resolver = $resolver;
@@ -36,13 +39,17 @@ final class AccessResolver
     /** The attribute that refuses the caller */
     public function findRefusal(): Logged|Right|null
     {
-        return ($this->findRefusal)();
+        return $this->accessCheck->findCallerRefusal($this->logged, $this->rights);
     }
 
     /** The fallback of the field, or an exception when it has none */
     public function refuse(Logged|Right $refusal): mixed
     {
-        return ($this->refuse)($refusal);
+        if ($this->failWith === null) {
+            throw $this->accessCheck->toException($refusal);
+        }
+
+        return $this->failWith->getValue();
     }
 
     /** The resolver without the check */

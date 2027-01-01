@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace TheCodingMachine\GraphQLite\Tests\Middlewares;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use TheCodingMachine\GraphQLite\Attributes\FailWith;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
-use TheCodingMachine\GraphQLite\Attributes\Right;
+use TheCodingMachine\GraphQLite\CallableResolver;
 use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
+use TheCodingMachine\GraphQLite\Security\AccessCheck;
+use TheCodingMachine\GraphQLite\Security\VoidAuthenticationService;
+use TheCodingMachine\GraphQLite\Security\VoidAuthorizationService;
+use TheCodingMachine\GraphQLite\Tests\AutowiringContainer;
 
 final class AccessResolverTest extends TestCase
 {
@@ -18,11 +24,13 @@ final class AccessResolverTest extends TestCase
         $this->assertSame('Dune', $this->createResolver(null)(null, 'Dune'));
     }
 
-    private function createResolver(Logged|null $refusal): AccessResolver
+    private function createResolver(Logged|null $logged): AccessResolver
     {
         return new AccessResolver(
-            static fn (): Logged|null => $refusal,
-            static fn (Logged|Right $refusal): string => 'hidden',
+            new AccessCheck(new ExpressionLanguage(), new VoidAuthenticationService(), new VoidAuthorizationService(), new CallableResolver(new AutowiringContainer())),
+            $logged,
+            [],
+            new FailWith('hidden'),
             static fn (object|null $source, string $title): string => $title,
         );
     }

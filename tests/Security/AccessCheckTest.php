@@ -14,7 +14,6 @@ use ReflectionMethod;
 use stdClass;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use TheCodingMachine\GraphQLite\Attributes\Logged;
-use TheCodingMachine\GraphQLite\Attributes\AttributeBag;
 use TheCodingMachine\GraphQLite\Attributes\Right;
 use TheCodingMachine\GraphQLite\Attributes\Security;
 use TheCodingMachine\GraphQLite\CallableResolver;
@@ -39,52 +38,34 @@ use function class_exists;
 /** What the check does with attributes that a fixture cannot carry; AccessTest covers the others on a schema. */
 final class AccessCheckTest extends TestCase
 {
-    /** @param list<object> $attributes */
-    #[DataProvider('provideGuards')]
-    public function testAFieldWithAnAccessAttributeIsGuarded(array $attributes, bool $expected): void
-    {
-        $this->assertSame($expected, $this->createCheck()->guards($this->createField($attributes)));
-        $this->assertSame($expected, $this->createCheck()->guards($this->createInputField($attributes)));
-    }
-
-    /** @return iterable<string, array{list<object>, bool}> */
-    public static function provideGuards(): iterable
-    {
-        yield 'none' => [[], false];
-        yield 'logged' => [[new Logged()], true];
-        yield 'right' => [[new Right('READ')], true];
-        yield 'security' => [[new Security('is_logged()')], true];
-    }
-
-    /** @param list<object> $attributes */
+    /** @param list<Right> $rights */
     #[DataProvider('provideCallerRefusals')]
-    public function testLoggedAndThenEveryRightRefuseTheCaller(array $attributes, int|null $expected): void
+    public function testLoggedAndThenEveryRightRefuseTheCaller(Logged|null $logged, array $rights, Logged|Right|null $expected): void
     {
-        foreach ([$this->createField($attributes), $this->createInputField($attributes)] as $descriptor) {
-            $this->assertSame($expected === null ? null : $attributes[$expected], $this->createCheck()->forCaller($descriptor)());
-        }
+        $this->assertSame($expected, $this->createCheck()->findCallerRefusal($logged, $rights));
     }
 
-    /** @return iterable<string, array{list<object>, int|null}> The position of the one that refuses */
+    /** @return iterable<string, array{Logged|null, list<Right>, Logged|Right|null}> */
     public static function provideCallerRefusals(): iterable
     {
-        $deny = static fn (): bool => false;
+        $logged = new Logged();
+        $read = new Right('READ');
 
-        yield 'login first' => [[new Security(rule: $deny), new Right('READ'), new Logged()], 2];
-        yield 'first right' => [[new Security(rule: $deny), new Right('READ'), new Right('WRITE')], 1];
-        yield 'security is left out' => [[new Security(rule: $deny)], null];
+        yield 'login first' => [$logged, [$read], $logged];
+        yield 'first right' => [null, [$read, new Right('WRITE')], $read];
+        yield 'neither' => [null, [], null];
     }
 
-    /** @param list<object> $attributes */
+    /** @param non-empty-list<Security> $securities */
     #[DataProvider('provideRefusals')]
-    public function testTheSecurityThatRefusesIsReturned(array $attributes, int|null $expected): void
+    public function testTheSecurityThatRefusesIsReturned(array $securities, int|null $expected): void
     {
-        foreach ([$this->createField($attributes), $this->createInputField($attributes)] as $descriptor) {
-            $this->assertSame($expected === null ? null : $attributes[$expected], $this->createCheck()->forArguments($descriptor)(null, []));
+        foreach ([$this->createField(), $this->createInputField()] as $descriptor) {
+            $this->assertSame($expected === null ? null : $securities[$expected], $this->createCheck()->forArguments($securities, $descriptor)(null, []));
         }
     }
 
-    /** @return iterable<string, array{list<object>, int|null}> The position of the one that refuses */
+    /** @return iterable<string, array{non-empty-list<Security>, int|null}> The position of the one that refuses */
     public static function provideRefusals(): iterable
     {
         $allow = static fn (): bool => true;
@@ -95,8 +76,6 @@ final class AccessCheckTest extends TestCase
         yield 'closure from a callable' => [[new Security(rule: Closure::fromCallable([self::class, 'denyEverything']))], 0];
         yield 'second rule' => [[new Security(rule: $allow), new Security(rule: $deny), new Security(rule: $deny)], 1];
         yield 'expression after a rule' => [[new Security(rule: $allow), new Security('is_logged()')], 1];
-        yield 'login and right are left out' => [[new Logged(), new Right('READ')], null];
-        yield 'rule beside login and right' => [[new Logged(), new Right('READ'), new Security(rule: $deny)], 2];
     }
 
     /**
@@ -125,7 +104,7 @@ final class AccessCheckTest extends TestCase
         $security = (new ReflectionMethod('FirstClassCallableRuleProbe', 'guarded'))->getAttributes(Security::class)[0]->newInstance();
 
         $this->assertSame('denyEverything', (new ReflectionFunction($security->getRule()))->getName());
-        $this->assertSame($security, $this->createCheck()->forArguments($this->createField([$security]))(null, []));
+        $this->assertSame($security, $this->createCheck()->forArguments([$security], $this->createField())(null, []));
     }
 
     public static function denyEverything(SecurityRuleContext $context): bool
@@ -142,10 +121,10 @@ final class AccessCheckTest extends TestCase
             return true;
         });
         $source = new stdClass();
-        $field = $this->createField([$security], passesSource: true)
+        $field = $this->createField(passesSource: true)
             ->withParameters(['id' => $this->createStub(ParameterInterface::class)]);
 
-        $this->assertNull($this->createCheck()->forArguments($field)($source, [12]));
+        $this->assertNull($this->createCheck()->forArguments([$security], $field)($source, [12]));
 
         $this->assertInstanceOf(SecurityRuleContext::class, $seen);
         $this->assertSame($source, $seen->source);
@@ -170,11 +149,11 @@ final class AccessCheckTest extends TestCase
         $parameters = ['user' => $this->createStub(ParameterInterface::class), 'this' => $this->createStub(ParameterInterface::class)];
 
         $descriptors = [
-            $this->createField([$security], passesSource: true)->withParameters($parameters),
-            $this->createInputField([$security], passesSource: true)->withParameters($parameters),
+            $this->createField(passesSource: true)->withParameters($parameters),
+            $this->createInputField(passesSource: true)->withParameters($parameters),
         ];
         foreach ($descriptors as $descriptor) {
-            $this->assertNull($check->forArguments($descriptor)($source, [$fake, $fake]));
+            $this->assertNull($check->forArguments([$security], $descriptor)($source, [$fake, $fake]));
         }
     }
 
@@ -183,8 +162,8 @@ final class AccessCheckTest extends TestCase
     {
         $security = new Security($variable . ' == ' . $variable);
 
-        $this->assertNull($this->createCheck()->forArguments($this->createField([$security]))(null, []));
-        $this->assertNull($this->createCheck()->forArguments($this->createInputField([$security]))(null, []));
+        $this->assertNull($this->createCheck()->forArguments([$security], $this->createField())(null, []));
+        $this->assertNull($this->createCheck()->forArguments([$security], $this->createInputField())(null, []));
     }
 
     /** @return iterable<string, array{string}> */
@@ -199,7 +178,7 @@ final class AccessCheckTest extends TestCase
     {
         $language = new ExpressionLanguage();
         $language->registerProvider(new SecurityExpressionLanguageProvider());
-        $this->createCheck(language: $language)->forArguments($this->createField([new Security("is_granted('READ')")]));
+        $this->createCheck(language: $language)->forArguments([new Security("is_granted('READ')")], $this->createField());
 
         $language->register('registered_afterwards', static fn (): string => 'true', static fn (array $variables): bool => true);
 
@@ -209,7 +188,7 @@ final class AccessCheckTest extends TestCase
     public function testARuleThatCannotBeCalledFailsTheSchemaBuild(): void
     {
         $this->expectException(InvalidCallableRuntimeException::class);
-        $this->createCheck()->forArguments($this->createField([new Security(rule: [self::class, 'missing'])]));
+        $this->createCheck()->forArguments([new Security(rule: [self::class, 'missing'])], $this->createField());
     }
 
     #[DataProvider('provideExceptions')]
@@ -263,8 +242,7 @@ final class AccessCheckTest extends TestCase
         );
     }
 
-    /** @param list<object> $attributes */
-    private function createField(array $attributes, bool $passesSource = false): QueryFieldDescriptor
+    private function createField(bool $passesSource = false): QueryFieldDescriptor
     {
         $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
 
@@ -273,12 +251,10 @@ final class AccessCheckTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: $resolver,
-            attributes: new AttributeBag($attributes),
         );
     }
 
-    /** @param list<object> $attributes */
-    private function createInputField(array $attributes, bool $passesSource = false): InputFieldDescriptor
+    private function createInputField(bool $passesSource = false): InputFieldDescriptor
     {
         $resolver = new ServiceResolver([new VoidAuthorizationService(), 'isAllowed'], $passesSource);
 
@@ -287,7 +263,6 @@ final class AccessCheckTest extends TestCase
             type: Type::string(),
             resolver: $resolver,
             originalResolver: $resolver,
-            attributes: new AttributeBag($attributes),
         );
     }
 }
