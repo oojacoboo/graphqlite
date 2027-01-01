@@ -70,8 +70,8 @@ class PostType {
 ```
 
 When a `#[Prefetch]` attribute is detected on a parameter of `#[Field]` attribute, the method is called automatically.
-The prefetched data of an operation is kept with its [context](other-frameworks.mdx#graphqlite-context): any object, new
-for each operation. Without one it is kept with the parsed query.
+The prefetched data is kept for one operation. Pass a new [context](other-frameworks.mdx#graphqlite-context) object with
+each one.
 
 The prefetch callable must be one of the following:
   - a static method in the same class: `#[Prefetch('prefetchMethod')]`

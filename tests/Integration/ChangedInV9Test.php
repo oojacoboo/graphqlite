@@ -17,6 +17,7 @@ use Symfony\Component\Cache\Psr16Cache;
 use TheCodingMachine\GraphQLite\Context\Context;
 use TheCodingMachine\GraphQLite\Discovery\StaticClassFinder;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
+use TheCodingMachine\GraphQLite\Mappers\DuplicateMappingException;
 use TheCodingMachine\GraphQLite\Mappers\StaticClassListTypeMapperFactory;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
@@ -41,16 +42,13 @@ final class ChangedInV9Test extends TestCase
     private const FIXTURES = 'TheCodingMachine\GraphQLite\Tests\Fixtures\ChangedInV9\\';
 
     /** @param list<class-string> $extensions In the order they are found */
-    #[TestWith([[FirstExtension::class, SecondExtension::class], 'first'])]
-    #[TestWith([[SecondExtension::class, FirstExtension::class], 'second'])]
-    public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions, string $winner): void
+    #[TestWith([[FirstExtension::class, SecondExtension::class]])]
+    #[TestWith([[SecondExtension::class, FirstExtension::class]])]
+    public function testOneFieldFromTwoExtensionsOfAHandBuiltType(array $extensions): void
     {
-        $schema = $this->createLampSchema($extensions);
-
-        $this->assertSame(
-            ['lamp' => ['label' => 'own', 'price' => 'first', 'shout' => $winner, 'whisper' => 'second']],
-            $this->query($schema, '{ lamp { label price shout whisper } }'),
-        );
+        $this->expectException(DuplicateMappingException::class);
+        $this->expectExceptionMessage("The field 'shout' is added to the type 'Lamp' twice: by class '" . $extensions[0] . "' and by class '" . $extensions[1] . "'.");
+        $this->createLampSchema($extensions);
     }
 
     public function testOneExtensionOfAHandBuiltTypeRegisteredTwice(): void

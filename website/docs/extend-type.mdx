@@ -133,3 +133,9 @@ Extend type Product {
 <div class="alert alert--success">Type extension is a very powerful tool. Use it to add fields that needs to be
 computed from services not available in the entity.
 </div>
+
+A field of the extension replaces a field of the same name in the type. The `#[Logged]`, `#[Right]` and `#[Security]`
+attributes of the replaced field no longer apply, so repeat them on the new one.
+
+Two `#[ExtendType]` classes cannot add the same field to one type: GraphQLite throws a `DuplicateMappingException`. Declare
+the field in one of them, or in a parent class of both.

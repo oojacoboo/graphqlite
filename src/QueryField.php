@@ -11,6 +11,7 @@ use GraphQL\Type\Definition\FieldDefinition;
 use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
+use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Parameters\MissingArgumentException;
 use TheCodingMachine\GraphQLite\Utils\DescriptionResolver;
@@ -24,11 +25,24 @@ use function in_array;
  */
 final class QueryField extends FieldDefinition
 {
-    public function __construct(QueryFieldDescriptor $descriptor)
+    /** The name before a middleware could change it */
+    public readonly string $declaredName;
+
+    /**
+     * The class and the member or #[SourceField] it was read from; null when the class can tell only at run time
+     *
+     * @var array{class: class-string, member: string, isForType: bool}|null
+     */
+    public array|null $origin = null;
+
+    public function __construct(QueryFieldDescriptor $descriptor, string|null $declaredName = null)
     {
         $name = $descriptor->getName();
+        $this->declaredName = $declaredName ?? $name;
         $parameters = $descriptor->getParameters();
         $resolver = $descriptor->getResolver();
+        $accessResolver = $resolver instanceof AccessResolver ? $resolver : null;
+        $resolver = $accessResolver?->getResolver() ?? $resolver;
         $originalResolver = $descriptor->getOriginalResolver();
 
         $config = [
@@ -50,7 +64,14 @@ final class QueryField extends FieldDefinition
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument): mixed {
+        $config['resolve'] = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $accessResolver): mixed {
+            if ($accessResolver !== null) {
+                $refusal = $accessResolver->findRefusal();
+                if ($refusal !== null) {
+                    return $this->resolveWithPromise($accessResolver->refuse($refusal), $originalResolver);
+                }
+            }
+
             $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $callResolver = function (...$args) use ($originalResolver, $source, $resolver) {
@@ -110,8 +131,9 @@ final class QueryField extends FieldDefinition
     }
 
     /**
-     * @param array<int, mixed> $toPassArgs
      * Create Deferred if any of arguments contain promise
+     *
+     * @param array<int, mixed> $toPassArgs
      */
     public static function deferred(array $toPassArgs, Closure $callResolver): mixed
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheCodingMachine\GraphQLite\Http;
 
+use GraphQL\Error\Error;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\Executor\Promise\Promise;
 use GraphQL\Server\ServerConfig;
@@ -16,6 +17,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use TheCodingMachine\GraphQLite\Server\PersistedQuery\CopyingPersistedQueryLoader;
 
 use function array_map;
 use function explode;
@@ -27,14 +29,18 @@ use function json_last_error;
 use function json_last_error_msg;
 use function max;
 use function strtolower;
+use function trim;
 
 use const JSON_ERROR_NONE;
 
 final class WebonyxGraphqlMiddleware implements MiddlewareInterface
 {
     private StandardServer $standardServer;
-    /** @var array<int,string> */
-    private array $graphqlHeaderList = ['application/graphql'];
+    /** @var array<int,string> A browser sends any other type than those of an HTML form cross-site only after a preflight */
+    private array $allowedMediaTypes = [
+        'application/json',
+        'application/graphql',
+    ];
     /** @var array<int,string> */
     private array $allowedMethods = [
         'GET',
@@ -60,6 +66,14 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
             return $handler->handle($request);
         }
 
+        if ($request->getMethod() === 'POST' && ! $this->isMediaTypeAllowed($request)) {
+            $result = new ExecutionResult(null, [new Error('A POST request must have the content type "application/json".')]);
+            $result->setErrorFormatter($this->config->getErrorFormatter());
+            $result->setErrorsHandler($this->config->getErrorsHandler());
+
+            return $this->getJsonResponse($result->toArray($this->config->getDebugFlag()), 415);
+        }
+
         // Let's json deserialize if this is not already done.
         if (strtolower($request->getMethod()) === 'post' && empty($request->getParsedBody())) {
             $content = $request->getBody()->getContents();
@@ -70,6 +84,11 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
             }
 
             $request = $request->withParsedBody($data);
+        }
+
+        $loader = $this->config->getPersistedQueryLoader();
+        if ($loader !== null && ! $loader instanceof CopyingPersistedQueryLoader) {
+            $this->config->setPersistedQueryLoader(new CopyingPersistedQueryLoader($loader));
         }
 
         $result = $this->standardServer->executePsrRequest($request);
@@ -96,7 +115,7 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
 
     private function isGraphqlRequest(ServerRequestInterface $request): bool
     {
-        return $this->isMethodAllowed($request) && ($this->hasUri($request) || $this->hasGraphQLHeader($request));
+        return $this->isMethodAllowed($request) && $this->hasUri($request);
     }
 
     private function isMethodAllowed(ServerRequestInterface $request): bool
@@ -109,21 +128,11 @@ final class WebonyxGraphqlMiddleware implements MiddlewareInterface
         return $this->graphqlUri === $request->getUri()->getPath();
     }
 
-    private function hasGraphQLHeader(ServerRequestInterface $request): bool
+    private function isMediaTypeAllowed(ServerRequestInterface $request): bool
     {
-        if (! $request->hasHeader('content-type')) {
-            return false;
-        }
+        $mediaType = explode(';', $request->getHeaderLine('content-type'), 2)[0];
 
-        $requestHeaderList = array_map('trim', explode(',', $request->getHeaderLine('content-type')));
-
-        foreach ($this->graphqlHeaderList as $allowedHeader) {
-            if (in_array($allowedHeader, $requestHeaderList, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return in_array(strtolower(trim($mediaType)), $this->allowedMediaTypes, true);
     }
 
     /** @param mixed[] $array */

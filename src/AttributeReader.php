@@ -13,9 +13,11 @@ use ReflectionParameter;
 use ReflectionProperty;
 use TheCodingMachine\GraphQLite\Attributes\Exceptions\OldAttributeNameException;
 
+use function array_column;
 use function array_map;
 use function class_exists;
 use function in_array;
+use function method_exists;
 use function preg_match;
 use function stripos;
 use function strtolower;
@@ -28,6 +30,9 @@ use function strtolower;
  */
 final class AttributeReader
 {
+    /** @var array<string, int> The targets of each attribute class, which a class cannot change */
+    private static array $targets = [];
+
     /**
      * @param ReflectionClass<C>|ReflectionMethod|ReflectionProperty|ReflectionParameter|ReflectionClassConstant $element
      * @param class-string<T> $attributeClass
@@ -100,8 +105,9 @@ final class AttributeReader
     /**
      * The name in the Attributes namespace of an attribute that PHP would skip, as its class in an Annotations namespace is gone
      *
-     * That namespace is GraphQLite 8's, or the one of the class the attribute is written in: `#[Annotations\Logged]` resolves to
-     * it below an import that was renamed or removed. A class of that name in any other namespace belongs to another package.
+     * That namespace is GraphQLite 8's, or the one of the class or trait the attribute is written in: `#[Annotations\Logged]`
+     * resolves to it below an import that was renamed or removed, and `#[GraphQLite\Annotations\Logged]` to a GraphQLite namespace
+     * in it. A class of that name in any other namespace belongs to another package.
      *
      * @internal
      *
@@ -126,29 +132,104 @@ final class AttributeReader
 
         $class = $element instanceof ReflectionClass ? $element : $element->getDeclaringClass();
         // A member that comes from a trait is declared by the class that uses the trait
-        $writtenIn = $class === null ? [] : [$class, ...$class->getTraits()];
-        $namespaces = [__NAMESPACE__, ...array_map(static fn (ReflectionClass $class): string => $class->getNamespaceName(), $writtenIn)];
+        $writtenIn = $class === null ? [] : [$class, ...self::traitsOf($class)];
+        $namespaces = [__NAMESPACE__];
+        foreach ($writtenIn as $classOrTrait) {
+            $namespace = $classOrTrait->getNamespaceName();
+            $namespaces[] = $namespace;
+            $namespaces[] = $namespace === '' ? 'GraphQLite' : $namespace . '\\GraphQLite';
+        }
 
         return in_array(strtolower($match[1]), array_map(strtolower(...), $namespaces), true) ? $newName : null;
     }
 
     /**
-     * Whether PHP allows the attribute on a parameter but not on a method, going by the nearest class that names its targets
+     * The traits of the class, and those that they use themselves
+     *
+     * @param ReflectionClass<object> $class
+     *
+     * @return list<ReflectionClass<object>>
+     */
+    private static function traitsOf(ReflectionClass $class): array
+    {
+        $traits = [];
+        foreach ($class->getTraits() as $trait) {
+            $traits = [...$traits, $trait, ...self::traitsOf($trait)];
+        }
+
+        return $traits;
+    }
+
+    /**
+     * Whether PHP allows the attribute on a parameter but not on a method
      *
      * @internal
      */
     public static function isOnlyForParameters(string $attributeClass): bool
     {
-        $class = class_exists($attributeClass) ? new ReflectionClass($attributeClass) : false;
-        while ($class !== false) {
+        return (self::targetsOf($attributeClass) & (Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD)) === Attribute::TARGET_PARAMETER;
+    }
+
+    /**
+     * Whether the attribute tells by getTarget(), as in GraphQLite 8, that it is for one of the parameters
+     *
+     * GraphQLite 8 took no other name than that of a parameter, so an attribute that answers something else is for the method.
+     * So is one that is not allowed on parameters, or whose getTarget() has another signature than the interface of GraphQLite 8.
+     *
+     * @internal
+     *
+     * @param ReflectionAttribute<object>|object $attribute Built only when its class has such a getTarget()
+     * @param ReflectionParameter[] $refParameters
+     */
+    public static function namesParameter(object $attribute, array $refParameters): bool
+    {
+        $attributeClass = $attribute instanceof ReflectionAttribute ? $attribute->getName() : $attribute::class;
+        $both = Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD;
+        if (! class_exists($attributeClass) || (self::targetsOf($attributeClass) & $both) !== $both || ! method_exists($attributeClass, 'getTarget')) {
+            return false;
+        }
+
+        $getTarget = new ReflectionMethod($attributeClass, 'getTarget');
+        if (
+            ! $getTarget->isPublic()
+            || $getTarget->isStatic()
+            || $getTarget->getNumberOfRequiredParameters() !== 0
+            || (string) $getTarget->getReturnType() !== 'string'
+        ) {
+            return false;
+        }
+
+        $target = $getTarget->invoke($attribute instanceof ReflectionAttribute ? $attribute->newInstance() : $attribute);
+
+        return in_array($target, array_column($refParameters, 'name'), true);
+    }
+
+    /** The targets of the nearest class that names them, or 0 when there is none */
+    private static function targetsOf(string $attributeClass): int
+    {
+        if (isset(self::$targets[$attributeClass])) {
+            return self::$targets[$attributeClass];
+        }
+
+        if (! class_exists($attributeClass)) {
+            return 0;
+        }
+
+        return self::$targets[$attributeClass] = self::readTargets(new ReflectionClass($attributeClass));
+    }
+
+    /** @param ReflectionClass<object> $class */
+    private static function readTargets(ReflectionClass $class): int
+    {
+        do {
             $declaration = self::first($class, Attribute::class);
             if ($declaration !== null) {
-                return ($declaration->flags & (Attribute::TARGET_PARAMETER | Attribute::TARGET_METHOD)) === Attribute::TARGET_PARAMETER;
+                return $declaration->flags;
             }
 
             $class = $class->getParentClass();
-        }
+        } while ($class !== false);
 
-        return false;
+        return 0;
     }
 }

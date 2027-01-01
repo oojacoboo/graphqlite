@@ -140,13 +140,11 @@ GraphQLite keeps the data of the [prefetch feature](prefetch-method.mdx) with it
 one that holds the current user, or an instance of `TheCodingMachine\GraphQLite\Context\Context` if you have nothing to
 put in it.
 
-Create a new object for each operation: GraphQLite keeps the prefetched data of an operation with its context. Operations of
-one batch that share an object also share their calls of the prefetch methods. In a long-running worker, a request that reuses
-the object of an earlier one may get the data of that request.
+Create a new object for each operation. GraphQLite never resets it: in a long-running worker, a reused object still holds
+what the previous request stored in it, such as the current user.
 
-Without a context object, GraphQLite keeps the prefetched data with the parsed query. A query passed as a string is
-parsed for each execution, so nothing is shared. Pass a context when you execute one parsed `DocumentNode` more than
-once.
+If you execute a parsed `DocumentNode` more than once, pass a new context each time. Otherwise an execution can get the
+prefetched data of an earlier one.
 
 For instance:
 
@@ -234,6 +232,12 @@ $middleware = $builder->createMiddleware();
 // For instance:
 $zendMiddlewarePipe->pipe($middleware);
 ```
+
+The middleware answers `GET` and `POST` requests for its URL, `/graphql` by default, and passes any other request on.
+
+A `POST` request must have the content type `application/json`. An HTML form is answered with status 415, so that a form on
+another site cannot run a mutation with the cookies of the visitor. A `GET` request runs queries only. For multipart
+requests, see [file uploads](file-uploads.mdx).
 
 The builder offers a number of setters to modify its behaviour:
 

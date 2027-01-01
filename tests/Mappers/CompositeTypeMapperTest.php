@@ -6,8 +6,10 @@ namespace TheCodingMachine\GraphQLite\Tests\Mappers;
 
 use GraphQL\Type\Definition\Type;
 use PHPUnit\Framework\TestCase;
+use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\Mappers\CompositeTypeMapper;
 use TheCodingMachine\GraphQLite\Mappers\StaticTypeMapper;
+use TheCodingMachine\GraphQLite\Mappers\TypeExtenderInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeMapperInterface;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\MockResolvableInputObjectType;
 use TheCodingMachine\GraphQLite\Tests\Fixtures\Mocks\TestTypeExtender;
@@ -18,6 +20,30 @@ use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
 
 use function array_map;
+
+/** Maps nothing */
+class PlainTypeMapper implements TypeMapperInterface
+{
+    public function getSupportedClasses(): array
+    {
+        return [];
+    }
+
+    public function mapClassToType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapClassToInputType(string $className): null
+    {
+        return null;
+    }
+
+    public function mapNameToType(string $typeName): null
+    {
+        return null;
+    }
+}
 
 final class CompositeTypeMapperTest extends TestCase
 {
@@ -109,53 +135,38 @@ final class CompositeTypeMapperTest extends TestCase
         $this->assertSame(['second', 'third'], array_map(static fn (callable $decorator): string => $decorator(), $inputType->getDecorators()));
     }
 
-    public function testAMapperWithoutTypeExtenderInterfaceIsNeverAskedToExtendOrDecorate(): void
+    public function testAMapperThatExtendsOrDecoratesWithoutTypeExtenderInterfaceIsRefused(): void
     {
-        $typeMapper = new class implements TypeMapperInterface {
-            /** @var list<string> */
-            public array $calls = [];
+        $typeMappers = [
+            'extendTypeForClass' => new class extends PlainTypeMapper {
+                public function extendTypeForClass(string $className, MutableInterface $type): void
+                {
+                }
+            },
+            'extendTypeForName' => new class extends PlainTypeMapper {
+                public function extendTypeForName(string $typeName, MutableInterface $type): void
+                {
+                }
+            },
+            'decorateInputTypeForName' => new class extends PlainTypeMapper {
+                public function decorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): void
+                {
+                }
+            },
+        ];
 
-            public function getSupportedClasses(): array
-            {
-                return [];
+        $composite = new CompositeTypeMapper();
+        foreach ($typeMappers as $method => $typeMapper) {
+            try {
+                $composite->addTypeMapper($typeMapper);
+                $this->fail($method . '() was accepted');
+            } catch (UncalledMethodException $e) {
+                $this->assertStringContainsString('::' . $method . '() is not called in GraphQLite 9. ', $e->getMessage());
+                $this->assertStringContainsString('Implement ' . TypeExtenderInterface::class . ' in the type mapper.', $e->getMessage());
             }
+        }
 
-            public function mapClassToType(string $className): null
-            {
-                return null;
-            }
-
-            public function mapClassToInputType(string $className): null
-            {
-                return null;
-            }
-
-            public function mapNameToType(string $typeName): null
-            {
-                return null;
-            }
-
-            public function extendTypeForClass(string $className, MutableInterface $type): void
-            {
-                $this->calls[] = __FUNCTION__;
-            }
-
-            public function extendTypeForName(string $typeName, MutableInterface $type): void
-            {
-                $this->calls[] = __FUNCTION__;
-            }
-
-            public function decorateInputTypeForName(string $typeName, ResolvableMutableInputInterface $type): void
-            {
-                $this->calls[] = __FUNCTION__;
-            }
-        };
-        $composite = $this->compose($typeMapper);
-
-        $composite->extendTypeForClass(TestObject::class, $this->objectType('TestObject'));
-        $composite->extendTypeForName('TestObject', $this->objectType('TestObject'));
-        $composite->decorateInputTypeForName('TestObjectInput', $this->inputType('TestObjectInput'));
-
-        $this->assertSame([], $typeMapper->calls);
+        $composite->addTypeMapper(new PlainTypeMapper());
+        $this->assertSame([], $composite->getSupportedClasses());
     }
 }

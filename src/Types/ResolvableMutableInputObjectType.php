@@ -113,6 +113,8 @@ class ResolvableMutableInputObjectType extends MutableInputObjectType implements
     /** @param array<string, mixed> $args */
     public function resolve(object|null $source, array $args, mixed $context, ResolveInfo $resolveInfo): object
     {
+        $this->assertOneOf($args);
+
         $toPassArgs = ResolveUtils::resolveParameters(
             $this->getParameters(),
             $source,

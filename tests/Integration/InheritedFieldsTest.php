@@ -313,7 +313,7 @@ final class InheritedFieldsTest extends TestCase
 
     #[TestWith(['dog'])]
     #[TestWith(['puppy'])]
-    public function testHiddenFieldStillLeavesTheFieldItWouldReplace(string $queryName): void
+    public function testHiddenFieldDoesNotLeaveTheFieldItReplaces(string $queryName): void
     {
         $query = '{ ' . $queryName . ' { secret } }';
         $hideSecretOfExtension = new class implements FieldMiddlewareInterface {
@@ -324,7 +324,8 @@ final class InheritedFieldsTest extends TestCase
         };
 
         $anonymous = GraphQL::executeQuery($this->createSchema(false, 'InheritedFieldsReplaced', fieldMiddleware: $hideSecretOfExtension), $query)->toArray();
-        $this->assertSame(['data' => [$queryName => ['secret' => 'open']]], $anonymous);
+        $this->assertStringStartsWith('Cannot query field "secret" on type ', $anonymous['errors'][0]['message'] ?? '');
+        $this->assertArrayNotHasKey('data', $anonymous);
         $this->assertSame(['data' => [$queryName => ['secret' => 'guarded open']]], $this->execute($query, true));
     }
 

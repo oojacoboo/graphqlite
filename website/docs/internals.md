@@ -97,7 +97,8 @@ first type found wins.
 
 A type mapper that also adds fields to the types of other mappers, or decorates input types, implements
 [`TypeExtenderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/Mappers/TypeExtenderInterface.php)
-as well. All such type mappers are called for each type, and return without doing anything when nothing applies.
+as well. All such type mappers are called for each type, and return without doing anything when nothing applies. A type mapper
+that has a method of this interface without implementing it is refused with an `UncalledMethodException`.
 
 Class type mappers do not know the item type of a class, such as `User` in `Connection|User[]` or in `Connection<User>`. Write a
 root type mapper when you need it. It gets the class as `$type` and the item type as `$subType`, except for `Connection<User>` with
@@ -164,6 +165,10 @@ You can register your own parameter middlewares using the `SchemaFactory::addPar
 Queries, mutations and subscriptions come from classes implementing the [`QueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/QueryProviderInterface.php).
 Its `getFields(Operation $operation)` method returns the complete list of fields of one operation type, as `FieldDefinition`
 objects. A field is known by its own name; the keys of the list are ignored.
+
+To change the fields of a provider that you extend, override `getFields()`, or `getOperations()` in a subclass of `FieldsBuilder`.
+GraphQLite does not call `getQueries()`, `getMutations()` or `getSubscriptions()`, and throws an `UncalledMethodException` if you
+override one of them instead.
 
 A provider that can build one field without the others also implements the [`LazyQueryProviderInterface`](https://github.com/thecodingmachine/graphqlite/blob/master/src/LazyQueryProviderInterface.php).
 Its `findField(Operation $operation, string $name)` method returns the field, or null when `getFields()` has no field of that

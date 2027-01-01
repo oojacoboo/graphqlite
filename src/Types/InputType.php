@@ -41,6 +41,8 @@ class InputType extends MutableInputObjectType implements ResolvableMutableInput
     /** @param array<string, mixed> $args */
     public function resolve(object|null $source, array $args, mixed $context, ResolveInfo $resolveInfo): object
     {
+        $this->assertOneOf($args);
+
         // Sometimes developers may wish to pull the source from somewhere (like a model from a database)
         // instead of actually creating a new instance. So if given, we'll use that.
         $source = $this->createInstance($this->makeConstructorArgs($source, $args, $context, $resolveInfo));

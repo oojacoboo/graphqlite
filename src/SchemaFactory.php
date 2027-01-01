@@ -391,12 +391,13 @@ class SchemaFactory
         $authorizationService = $this->authorizationService ?: new FailAuthorizationService();
         $expressionLanguage = $this->expressionLanguage ?: new ExpressionLanguage(new Psr16Adapter($this->cache, $cachePrefix));
         $expressionLanguage->registerProvider(new SecurityExpressionLanguageProvider());
+        $directiveApplier = new DirectiveApplier($directiveRegistry, $directiveAstBuilder);
         $accessMiddleware = new AccessMiddleware(
             new AccessCheck($expressionLanguage, $authenticationService, $authorizationService, $callableResolver),
+            $directiveApplier,
         );
-        $directiveApplier = new DirectiveApplier($directiveRegistry, $directiveAstBuilder);
-        $fieldMiddlewares = [...$this->fieldMiddlewares, $accessMiddleware, new CostFieldMiddleware(), $directiveApplier];
-        $inputFieldMiddlewares = [...$this->inputFieldMiddlewares, $accessMiddleware, $directiveApplier];
+        $fieldMiddlewares = [...$this->fieldMiddlewares, new CostFieldMiddleware(), $accessMiddleware];
+        $inputFieldMiddlewares = [...$this->inputFieldMiddlewares, $accessMiddleware];
 
         // 3. The builders of fields and types, and the context that gives them to the factories
         $compositeTypeMapper = new CompositeTypeMapper();

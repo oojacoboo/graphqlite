@@ -13,6 +13,6 @@ use TheCodingMachine\GraphQLite\QueryFieldDescriptor;
  */
 interface FieldMiddlewareInterface
 {
-    /** The field to publish, or null to leave it out of the schema */
+    /** The field to publish, or null to leave it out of the schema, along with the field it replaces on its type */
     public function processField(QueryFieldDescriptor $field): QueryFieldDescriptor|null;
 }

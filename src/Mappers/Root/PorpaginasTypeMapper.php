@@ -17,12 +17,16 @@ use phpDocumentor\Reflection\Types\Object_;
 use Porpaginas\Result;
 use ReflectionMethod;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Attributes\Cost;
+use TheCodingMachine\GraphQLite\Directives\Exceptions\InvalidDirectiveException;
+use TheCodingMachine\GraphQLite\FailedResolvingInputType;
 use TheCodingMachine\GraphQLite\GraphQLRuntimeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeException;
 use TheCodingMachine\GraphQLite\Mappers\CannotMapTypeExceptionInterface;
 use TheCodingMachine\GraphQLite\Mappers\PorpaginasMissingParameterException;
 use TheCodingMachine\GraphQLite\Mappers\RecursiveTypeMapperInterface;
 use TheCodingMachine\GraphQLite\Mappers\TypeNotFoundException;
+use TheCodingMachine\GraphQLite\Middlewares\CostFieldMiddleware;
 use TheCodingMachine\GraphQLite\TypeRegistry;
 
 use function is_a;
@@ -71,15 +75,19 @@ final class PorpaginasTypeMapper implements RootTypeMapperInterface
             // First, because a type of the application may have the prefix in its name
             return $this->next->mapNameToType($typeName);
         } catch (TypeNotFoundException $e) {
-            if (! str_starts_with($typeName, self::NAME_PREFIX)) {
+            if (! str_starts_with($typeName, self::NAME_PREFIX) || $e->getMistake() !== null) {
                 throw $e;
             }
         }
 
         $itemTypeName = substr($typeName, strlen(self::NAME_PREFIX));
-        $itemType = $this->recursiveTypeMapper->mapNameToType($itemTypeName);
+        try {
+            $itemType = $this->recursiveTypeMapper->mapNameToType($itemTypeName);
+        } catch (FailedResolvingInputType | InvalidDirectiveException $e) {
+            throw TypeNotFoundException::createForMistake($typeName, $e);
+        }
         if (! $itemType instanceof OutputType) {
-            throw CannotMapTypeException::mustBeOutputType($itemTypeName);
+            throw TypeNotFoundException::createForMistake($typeName, CannotMapTypeException::mustBeOutputType($itemTypeName));
         }
 
         return $this->getResultType($itemType);
@@ -119,6 +127,7 @@ final class PorpaginasTypeMapper implements RootTypeMapperInterface
                         'limit' => GraphQLType::int(),
                         'offset' => GraphQLType::int(),
                     ],
+                    'complexity' => static fn (int $childrenComplexity, array $args): int => CostFieldMiddleware::calculateComplexity(new Cost(multipliers: ['limit']), $childrenComplexity, $args),
                     'resolve' => static function (Result $root, array $args) {
                         if (! isset($args['limit']) && isset($args['offset'])) {
                             throw PorpaginasMissingParameterException::missingLimit();

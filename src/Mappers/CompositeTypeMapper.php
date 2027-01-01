@@ -7,10 +7,12 @@ namespace TheCodingMachine\GraphQLite\Mappers;
 use GraphQL\Type\Definition\InputObjectType;
 use GraphQL\Type\Definition\NamedType;
 use GraphQL\Type\Definition\Type;
+use TheCodingMachine\GraphQLite\Exceptions\UncalledMethodException;
 use TheCodingMachine\GraphQLite\Types\MutableInterface;
 use TheCodingMachine\GraphQLite\Types\MutableInterfaceType;
 use TheCodingMachine\GraphQLite\Types\MutableObjectType;
 use TheCodingMachine\GraphQLite\Types\ResolvableMutableInputInterface;
+use TheCodingMachine\GraphQLite\Utils\UncalledMethods;
 
 use function array_map;
 use function array_merge;
@@ -25,8 +27,11 @@ class CompositeTypeMapper implements TypeMapperInterface, TypeExtenderInterface
     /** @var array<int,class-string>|null */
     private array|null $supportedClasses = null;
 
+    /** @throws UncalledMethodException */
     public function addTypeMapper(TypeMapperInterface $typeMapper): void
     {
+        UncalledMethods::refuseInTypeMapper($typeMapper);
+
         $this->typeMappers[] = $typeMapper;
         $this->supportedClasses = null;
     }

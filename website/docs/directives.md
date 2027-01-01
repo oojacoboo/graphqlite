@@ -115,11 +115,12 @@ input ProductLookupInput @oneOf {
 { product(lookup: { sku: "ABC-123", id: 42 }) { name } }
 ```
 
-GraphQL validates the input before your resolver runs, so your code can rely on exactly one of the
+The input is checked before your resolver runs, so your code can rely on exactly one of the
 properties being set. The fields of a OneOf input must be nullable, and their default values are
 dropped from the schema (the spec does not allow them).
 
-`#[OneOf]` is only valid on `#[Input]` classes. Putting it on a `#[Type]` throws an
+`#[OneOf]` goes on an `#[Input]` class, or on a class with a `#[Factory]`, where it applies to every
+factory of the class. Putting it on a `#[Type]` throws an
 `InvalidDirectiveException` when the type is built (see [Checking the whole schema](internals.md#checking-the-whole-schema)).
 
 ### Other specification directives
@@ -191,7 +192,7 @@ locations, each paired with an interface and with the PHP attribute targets that
 | `FIELD_DEFINITION`       | `FieldDirective`           | `#[Field]`, `#[Query]`, `#[Mutation]`, `#[Subscription]`      | `TARGET_METHOD`, `TARGET_PROPERTY`                      |
 | `INPUT_FIELD_DEFINITION` | `InputFieldDirective`      | `#[Field]` of an `#[Input]` class                             | `TARGET_METHOD`, `TARGET_PROPERTY`, `TARGET_PARAMETER`  |
 | `OBJECT`                 | `ObjectTypeDirective`      | `#[Type]` classes                                             | `TARGET_CLASS`                                          |
-| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes                                            | `TARGET_CLASS`                                          |
+| `INPUT_OBJECT`           | `InputObjectTypeDirective` | `#[Input]` classes, classes with a `#[Factory]`               | `TARGET_CLASS`                                          |
 | `ENUM`                   | `EnumTypeDirective`        | Enums mapped to GraphQL                                       | `TARGET_CLASS`                                          |
 | `ENUM_VALUE`             | `EnumValueDirective`       | Cases of those enums                                          | `TARGET_CLASS_CONSTANT`                                 |
 
@@ -383,14 +384,24 @@ and after `#[Logged]`, `#[Right]`, `#[Security]` and `#[Cost]`. If one of your m
 field out, the directive doesn't run. A directive that sets the complexity with `withComplexity()` replaces
 the one of `#[Cost]`.
 
-At request time the order is reversed. The access checks wrap the resolver, and a directive that wraps the
-resolver with `withResolver()` wraps theirs, so its wrapper runs first. Code placed before the call to
-the wrapped resolver (`$resolver(...$args)` above) runs before the `#[Logged]`, `#[Right]` and
-`#[Security]` checks, even for a user who will be refused.
-Code placed after the call only runs once the checks pass. On a field, it also runs when a check is
-set to fail with a fallback value (`#[FailWith]`, `#[Security(failWith: ...)]`), and receives that
-value; input fields have no fallback, so a refused check throws before it. Keep side effects after the
-call, or repeat the check yourself.
+At request time, a field runs in this order:
+
+1. `#[Logged]` and `#[Right]` are checked. Nothing else runs for a user they refuse.
+2. The arguments are built, by factories, input classes and prefetch methods.
+3. The wrappers of the directives run. The directive declared last is the outermost.
+4. `#[Security]` is checked, when the directives call the wrapped resolver (`$resolver(...$args)` above).
+5. The wrappers of your middlewares run, and then the resolver.
+
+A user that `#[Security]` refuses still reaches the directives:
+
+- Code before the call to the wrapped resolver runs before the check. A directive that answers without that
+  call, such as a cache, skips the check: repeat it in the directive, or add `#[Logged]` or `#[Right]` to the
+  field if that is enough.
+- Code after the call runs once the check passes. If the field has a fallback value (`#[FailWith]`,
+  `#[Security(failWith: ...)]`), it also runs for a refused user and receives that value.
+
+A directive never sees a call that `#[Logged]` or `#[Right]` refuses. To log those calls, use your
+[authentication or authorization service](implementing-security.md).
 
 #### Changing a type
 

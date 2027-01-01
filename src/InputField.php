@@ -9,6 +9,7 @@ use GraphQL\Type\Definition\ListOfType;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use ReflectionProperty;
+use TheCodingMachine\GraphQLite\Middlewares\AccessResolver;
 use TheCodingMachine\GraphQLite\Middlewares\ResolverInterface;
 use TheCodingMachine\GraphQLite\Middlewares\SourceConstructorParameterResolver;
 use TheCodingMachine\GraphQLite\Middlewares\SourceInputPropertyResolver;
@@ -32,6 +33,8 @@ final class InputField extends InputObjectField
         $name = $descriptor->getName();
         $parameters = $descriptor->getParameters();
         $resolver = $descriptor->getResolver();
+        $accessResolver = $resolver instanceof AccessResolver ? $resolver : null;
+        $resolver = $accessResolver?->getResolver() ?? $resolver;
         $originalResolver = $descriptor->getOriginalResolver();
         $this->originalResolver = $originalResolver;
         $this->undefinedWhenOmitted = $descriptor->isUndefinedWhenOmitted();
@@ -48,7 +51,14 @@ final class InputField extends InputObjectField
 
         $wrapMissingArgument = static fn (MissingArgumentException $e): MissingArgumentException => MissingArgumentException::wrapWithFieldContext($e, $name, $resolver);
 
-        $this->resolve = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument): mixed {
+        $this->resolve = function (object|null $source, array $args, mixed $context, ResolveInfo $info) use ($parameters, $originalResolver, $resolver, $wrapMissingArgument, $accessResolver): mixed {
+            if ($accessResolver !== null) {
+                $refusal = $accessResolver->findRefusal();
+                if ($refusal !== null) {
+                    return $accessResolver->refuse($refusal);
+                }
+            }
+
             $toPassArgs = ResolveUtils::resolveParameters($parameters, $source, $args, $context, $info, $wrapMissingArgument);
 
             $result = $resolver($source, ...$toPassArgs);

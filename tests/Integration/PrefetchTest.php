@@ -7,11 +7,14 @@ namespace TheCodingMachine\GraphQLite\Tests\Integration;
 use GraphQL\Error\Error;
 use GraphQL\Executor\ExecutionResult;
 use GraphQL\GraphQL;
+use GraphQL\Language\AST\DocumentNode;
+use GraphQL\Language\Parser;
 use GraphQL\Server\Helper;
 use GraphQL\Server\OperationParams;
 use GraphQL\Server\ServerConfig;
 use Laminas\Diactoros\Response\TextResponse;
 use Laminas\Diactoros\ServerRequest;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -119,10 +122,16 @@ final class PrefetchTest extends TestCase
         $this->assertSame([['first', 'second'], ['first', 'second']], Track::$calls);
     }
 
-    public function testRequestsThroughOnePsr15MiddlewareShareNothing(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRequestsThroughOnePsr15MiddlewareShareNothing(bool $oneContext): void
     {
         $builder = new Psr15GraphQLMiddlewareBuilder($this->createSchema([new Track('first')]));
         $builder->getConfig()->setQueryBatching(true);
+        if ($oneContext) {
+            $builder->getConfig()->setContext(new Context());
+        }
+
         $middleware = $builder->createMiddleware();
         $handler = new class implements RequestHandlerInterface {
             public function handle(ServerRequestInterface $request): ResponseInterface
@@ -143,6 +152,33 @@ final class PrefetchTest extends TestCase
                 $message,
             );
             $this->assertSame([['first'], ['first'], ['first']], Track::$calls, $message);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testRequestsForOneKeptDocumentShareNothing(bool $hasContext): void
+    {
+        $document = Parser::parse('{ tracks { plays } }');
+        $builder = new Psr15GraphQLMiddlewareBuilder($this->createSchema([new Track('first')]));
+        $middleware = $builder->createMiddleware();
+        $builder->getConfig()
+            ->setQueryBatching(true)
+            ->setContext($hasContext ? new Context() : null)
+            ->setPersistedQueryLoader(static fn (string $queryId): DocumentNode => $document);
+        $request = new ServerRequest([], [], '/graphql', 'POST', 'php://memory', ['content-type' => 'application/json'], parsedBody: [
+            ['queryId' => 'plays'],
+            ['queryId' => 'plays'],
+        ]);
+
+        foreach (['first request', 'second request'] as $message) {
+            Track::$calls = [];
+            $this->assertSame(
+                '[{"data":{"tracks":[{"plays":1}]}},{"data":{"tracks":[{"plays":1}]}}]',
+                (string) $middleware->process($request, $this->createStub(RequestHandlerInterface::class))->getBody(),
+                $message,
+            );
+            $this->assertSame([['first'], ['first']], Track::$calls, $message);
         }
     }
 
